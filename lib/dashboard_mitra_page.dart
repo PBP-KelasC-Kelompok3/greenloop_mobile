@@ -27,6 +27,7 @@ class DashboardMitraPage extends StatefulWidget {
 class _DashboardMitraPageState extends State<DashboardMitraPage> {
   late final MitraDashboardService _service;
   MitraDashboardSummary? _summary;
+  MitraActivePickup? _displayPickup;
   bool _loading = true;
   String? _error;
 
@@ -46,9 +47,24 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
     });
     try {
       final summary = await _service.fetch();
+      MitraActivePickup? latestPickup;
+      try {
+        latestPickup = await _service.latestPickup();
+      } catch (_) {
+        // Keep dashboard data usable if the pickup-history request fails.
+      }
       if (!mounted) return;
+      final activePickup = summary.activePickup;
+      final displayedPickup = activePickup == null
+          ? latestPickup
+          : latestPickup == null || activePickup.id >= latestPickup.id
+          ? activePickup
+          : latestPickup;
       setState(() {
         _summary = summary;
+        // Keep the latest pickup card populated after completion. A newer
+        // active request from the dashboard API replaces the previous one.
+        _displayPickup = displayedPickup;
         _loading = false;
       });
     } catch (error) {
@@ -179,14 +195,43 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ],
             ),
             _ActivePickupCard(
-              pickup: _summary?.activePickup,
+              pickup: _displayPickup,
               loading: _loading,
               onTap: widget.onShowHistory,
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Dampak Kamu',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Dampak Kamu',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE7E5),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.circle, size: 6, color: Color(0xFFE35B55)),
+                      SizedBox(width: 5),
+                      Text(
+                        'LIVE',
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: Color(0xFFD9534F),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(
@@ -244,62 +289,180 @@ class _PointsCard extends StatelessWidget {
   final bool loading;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: GreenLoopColors.deepForest,
-          borderRadius: BorderRadius.circular(18),
+  Widget build(BuildContext context) {
+    final progress = summary == null
+        ? 0.0
+        : (summary!.levelProgress.clamp(0, 100) / 100).toDouble();
+    final pointsToNext = summary == null
+        ? 0
+        : (summary!.targetPoints - summary!.points).clamp(0, 1 << 30);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF123A20), Color(0xFF0D321B)],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Saldo Waste Points',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              loading
-                  ? 'Memuat…'
-                  : summary == null
-                      ? 'Belum tersedia'
-                      : '${_formatInteger(summary!.points)} poin',
-              style: const TextStyle(
-                color: GreenLoopColors.leaf,
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24123A20),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: 5,
+            top: 5,
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: const BoxDecoration(
+                color: Color(0x401D6035),
+                shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              loading
-                  ? 'Mengambil saldo dari akun kamu…'
-                  : summary == null
-                      ? 'Saldo belum dapat dimuat. Tarik layar untuk mencoba lagi.'
-                      : 'Level ${summary!.currentTier} · ${summary!.levelProgress}% menuju ${summary!.nextTier}',
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
-            ),
-            if (summary != null) ...[
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Saldo Waste Points',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 112),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GreenLoopColors.leaf,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      loading ? 'Memuat' : 'Level ${summary?.currentTier ?? '—'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: GreenLoopColors.deepForest,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: summary!.levelProgress.clamp(0, 100) / 100,
-                  minHeight: 6,
-                  backgroundColor: Colors.white24,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(GreenLoopColors.leaf),
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        loading
+                            ? '…'
+                            : summary == null
+                            ? 'Belum tersedia'
+                            : _formatInteger(summary!.points),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: GreenLoopColors.leaf,
+                          fontSize: 25,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!loading && summary != null) ...[
+                    const SizedBox(width: 5),
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        'poin',
+                        style: TextStyle(color: Colors.white, fontSize: 10),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 8),
               Text(
-                '${_formatInteger(summary!.points)} / ${_formatInteger(summary!.targetPoints)} poin',
-                style: const TextStyle(color: Colors.white70, fontSize: 9),
+                loading
+                    ? 'Mengambil saldo dari akun kamu…'
+                    : summary == null
+                    ? 'Saldo belum dapat dimuat. Tarik layar untuk mencoba lagi.'
+                    : pointsToNext == 0
+                    ? 'Kamu sudah mencapai target level berikutnya.'
+                    : '$pointsToNext poin lagi ke ${summary!.nextTier}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 10),
               ),
+              if (summary != null) ...[
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 5,
+                    backgroundColor: Colors.white24,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      GreenLoopColors.leaf,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      summary!.currentTier,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 8,
+                      ),
+                    ),
+                    Text(
+                      '${_formatInteger(summary!.points)} / ${_formatInteger(summary!.targetPoints)}',
+                      style: const TextStyle(
+                        color: GreenLoopColors.leaf,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      summary!.nextTier,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 8,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _QuickAction extends StatelessWidget {
@@ -360,7 +523,7 @@ class _ImpactCard extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         child: Container(
           margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
             color: Colors.white,
             border: Border.all(color: GreenLoopColors.border),
@@ -369,8 +532,20 @@ class _ImpactCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: GreenLoopColors.circleGreen),
-              const SizedBox(height: 14),
+              Container(
+                width: 27,
+                height: 27,
+                decoration: BoxDecoration(
+                  color: switch (label) {
+                    'Limbah' => const Color(0xFFE5F2E3),
+                    'CO₂e dicegah' => const Color(0xFFE4F0FC),
+                    _ => const Color(0xFFFFF0D9),
+                  },
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 16, color: GreenLoopColors.circleGreen),
+              ),
+              const SizedBox(height: 9),
               Text(
                 value,
                 maxLines: 1,
@@ -489,6 +664,8 @@ class _ActivePickupCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    _DashboardPickupProgress(pickup: pickup!),
                   ],
                 ),
     );
@@ -498,6 +675,137 @@ class _ActivePickupCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: content,
+    );
+  }
+}
+
+class _DashboardPickupProgress extends StatelessWidget {
+  const _DashboardPickupProgress({required this.pickup});
+
+  final MitraActivePickup pickup;
+
+  int get _completedSteps => switch (pickup.status) {
+    'COMPLETED' => 4,
+    'IN_PROGRESS' || 'SCHEDULED' => 2,
+    'APPROVED' => (pickup.courierName?.trim().isNotEmpty ?? false) ? 2 : 1,
+    _ => 0,
+  };
+
+  bool get _stopped =>
+      pickup.status == 'REJECTED' || pickup.status == 'CANCELLED';
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Verifikasi foto', 'Kurir ditugaskan', 'Dijemput', 'Selesai'];
+    const icons = [
+      Icons.verified_outlined,
+      Icons.local_shipping_outlined,
+      Icons.recycling,
+      Icons.check,
+    ];
+    final completed = _completedSteps;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 10, 9, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F8F3),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SizedBox(
+        height: 43,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final lineInset = constraints.maxWidth / 8 + 10;
+            return Stack(
+              children: [
+                Positioned(
+                  left: lineInset,
+                  right: lineInset,
+                  top: 9,
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < labels.length - 1; index++)
+                        Expanded(
+                          child: Container(
+                            height: 2,
+                            color: index < completed
+                                ? GreenLoopColors.circleGreen
+                                : GreenLoopColors.border,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var index = 0; index < labels.length; index++)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _stopped && index == 0
+                                    ? GreenLoopColors.red100
+                                    : index < completed
+                                    ? GreenLoopColors.circleGreen
+                                    : index == completed && !_stopped
+                                    ? const Color(0xFFDCEFE0)
+                                    : Colors.white,
+                                border: index == completed && !_stopped
+                                    ? Border.all(
+                                        color: GreenLoopColors.circleGreen,
+                                        width: 1.4,
+                                      )
+                                    : null,
+                              ),
+                              child: Icon(
+                                _stopped && index == 0
+                                    ? Icons.close
+                                    : index < completed
+                                    ? Icons.check
+                                    : icons[index],
+                                size: 11,
+                                color: _stopped && index == 0
+                                    ? GreenLoopColors.red
+                                    : index < completed
+                                    ? Colors.white
+                                    : index == completed
+                                    ? GreenLoopColors.circleGreen
+                                    : GreenLoopColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              labels[index],
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: TextStyle(
+                                fontSize: 7,
+                                height: 1.15,
+                                fontWeight: index == completed && !_stopped
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: index < completed
+                                    ? GreenLoopColors.forest2
+                                    : index == completed && !_stopped
+                                    ? GreenLoopColors.circleGreen
+                                    : GreenLoopColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

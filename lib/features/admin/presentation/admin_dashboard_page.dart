@@ -159,10 +159,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Sampah'),
+            Text(
+              'Sampah',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
             Text(
               'Verifikasi penjemputan',
-              style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+              style: TextStyle(
+                fontSize: 10,
+                height: 1.2,
+                color: GreenLoopColors.muted,
+              ),
             ),
           ],
         ),
@@ -183,37 +190,46 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             const Text(
               'Periksa foto limbah sebelum penugasan kurir.',
-              style: TextStyle(color: GreenLoopColors.muted, fontSize: 13),
+              style: TextStyle(
+                color: GreenLoopColors.muted,
+                fontSize: 12,
+                height: 1.35,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: _CountCard(label: 'Menunggu', count: pending),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _CountCard(
                     label: 'Menunggu kurir',
                     count: waitingCourier,
                   ),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _CountCard(label: 'Total', count: _items.length),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 13),
             TextField(
               controller: _searchController,
+              style: const TextStyle(fontSize: 13),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Cari ID, mitra, atau jenis limbah',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: GreenLoopColors.muted,
+                ),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
@@ -228,7 +244,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 38,
+              height: 36,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: _filters.entries.map((entry) {
@@ -236,9 +252,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 7),
                     child: ChoiceChip(
-                      label: Text(entry.key),
+                      label: Text(
+                        entry.key,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       selected: selected,
                       onSelected: (_) => setState(() => _filter = entry.value),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: const VisualDensity(
+                        horizontal: -2,
+                        vertical: -2,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                   );
                 }).toList(),
@@ -312,25 +340,30 @@ class _CountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
+    constraints: const BoxConstraints(minHeight: 72),
+    padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: GreenLoopColors.border),
-      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: GreenLoopColors.cardBorder),
+      borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '$count',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          style: const TextStyle(
+            fontSize: 10,
+            height: 1.15,
+            color: GreenLoopColors.muted,
+          ),
         ),
       ],
     ),
@@ -346,11 +379,17 @@ class _PickupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
+    color: Colors.white,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(17),
+      side: const BorderSide(color: GreenLoopColors.cardBorder),
+    ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(13),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -360,7 +399,7 @@ class _PickupCard extends StatelessWidget {
                   child: Text(
                     item.code,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -373,37 +412,37 @@ class _PickupCard extends StatelessWidget {
               item.businessName.isEmpty
                   ? item.mitraName
                   : '${item.businessName} · ${item.mitraName}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 3),
             Text(
               '${_dateLabel(item.pickupDate)} · ${item.timeSlot}',
               style: const TextStyle(
                 color: GreenLoopColors.muted,
-                fontSize: 12,
+                fontSize: 11,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               '${item.wasteTypeLabel} · ${_weightLabel(item.estimatedWeight)} kg',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 3),
             Text(
               'Armada: ${item.vehicle}',
               style: const TextStyle(
                 color: GreenLoopColors.muted,
-                fontSize: 12,
+                fontSize: 11,
               ),
             ),
             if (item.photoUrl != null) ...[
               const SizedBox(height: 10),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: Image.network(
                   item.photoUrl!,
                   width: double.infinity,
-                  height: 150,
+                  height: 132,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const _NoPhoto(),
                 ),
@@ -423,7 +462,7 @@ class _PickupCard extends StatelessWidget {
                     'Buka untuk periksa foto dan detail',
                     style: TextStyle(
                       color: GreenLoopColors.forest2,
-                      fontSize: 11,
+                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -434,7 +473,7 @@ class _PickupCard extends StatelessWidget {
                 'Kurir: ${item.courierName}',
                 style: const TextStyle(
                   color: GreenLoopColors.forest2,
-                  fontSize: 12,
+                  fontSize: 11,
                 ),
               ),
             ],

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/network/api_client.dart';
 import '../../auth/services/auth_service.dart';
+import 'mitra_pickup_service.dart';
 
 class MitraActivePickup {
   const MitraActivePickup({
@@ -39,6 +40,19 @@ class MitraActivePickup {
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
         courierName: json['courier_name'] as String?,
+      );
+
+  factory MitraActivePickup.fromHistory(MitraPickupItem item) =>
+      MitraActivePickup(
+        id: item.id,
+        wasteTypeLabel: item.wasteTypeLabel,
+        estimatedWeight: item.estimatedWeight,
+        pickupDate: item.pickupDate,
+        timeSlot: item.timeSlot,
+        vehicle: item.vehicle,
+        status: item.status,
+        statusLabel: item.statusLabel,
+        courierName: item.courierName,
       );
 }
 
@@ -96,5 +110,15 @@ class MitraDashboardService {
       );
     }
     throw ApiException.fromResponse(response);
+  }
+
+  /// Returns the newest pickup for the dashboard's persistent summary card.
+  /// The dashboard endpoint's active pickup takes precedence; this fallback
+  /// keeps the last pickup visible after it reaches a terminal status.
+  Future<MitraActivePickup?> latestPickup() async {
+    final items = await MitraPickupService(_authService).history();
+    if (items.isEmpty) return null;
+    final latest = items.reduce((a, b) => a.id >= b.id ? a : b);
+    return MitraActivePickup.fromHistory(latest);
   }
 }

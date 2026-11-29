@@ -5,19 +5,28 @@ import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
 import '../data/admin_pickup_service.dart';
+import 'admin_profile_page.dart';
+import 'admin_vouchers_page.dart';
 
+/// Dashboard Admin utama yang terhubung dengan data operasional.
 class AdminOverviewPage extends StatefulWidget {
   const AdminOverviewPage({
     this.authService,
     this.onWaste,
     this.onCouriers,
     this.onCatalog,
+    this.onOrders,
+    this.onProfile,
     super.key,
   });
+
   final AuthService? authService;
   final VoidCallback? onWaste;
   final VoidCallback? onCouriers;
   final VoidCallback? onCatalog;
+  final VoidCallback? onOrders;
+  final VoidCallback? onProfile;
+
   @override
   State<AdminOverviewPage> createState() => _AdminOverviewPageState();
 }
@@ -25,20 +34,11 @@ class AdminOverviewPage extends StatefulWidget {
 class _AdminOverviewPageState extends State<AdminOverviewPage> {
   int? _pendingPickups;
   int? _waitingCouriers;
-  int? _products;
+  int? _newCouriers;
+  int? _paidOrders;
   bool _loading = true;
 
-  Future<void> _logout() async {
-    final auth = widget.authService ?? defaultAuthService;
-    try {
-      await auth.logout();
-    } catch (_) {}
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => LoginPage(authService: auth)),
-      (_) => false,
-    );
-  }
+  AuthService get _auth => widget.authService ?? defaultAuthService;
 
   @override
   void initState() {
@@ -48,264 +48,398 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final auth = widget.authService ?? defaultAuthService;
-    final management = AdminManagementService(auth);
+    final management = AdminManagementService(_auth);
+    final pickupService = AdminPickupService(_auth);
+    final results = await Future.wait<Object?>([
+      _safe(() => pickupService.list()),
+      _safe(() => management.couriers()),
+      _safe(() => management.orders()),
+    ]);
+    if (!mounted) return;
+
+    final pickups = results[0] as List<AdminPickupItem>?;
+    final couriers = results[1] as List<AdminCourierItem>?;
+    final orders = results[2] as List<AdminShopOrder>?;
+    setState(() {
+      _pendingPickups = pickups
+          ?.where((item) => item.status == 'PENDING')
+          .length;
+      _waitingCouriers = pickups
+          ?.where((item) => item.status == 'APPROVED')
+          .length;
+      _newCouriers = couriers?.where((item) => !item.isApproved).length;
+      _paidOrders = orders?.where((order) => order.paymentStatus == 'PAID').length;
+      _loading = false;
+    });
+  }
+
+  Future<List<T>?> _safe<T>(Future<List<T>> Function() request) async {
     try {
-      final results = await Future.wait([
-        AdminPickupService(auth).list(),
-        management.couriers(),
-        management.products(),
-      ]);
-      if (!mounted) return;
-      final pickups = results[0] as List<AdminPickupItem>;
-      final couriers = results[1] as List<AdminCourierItem>;
-      final products = results[2] as List<AdminProduct>;
-      setState(() {
-        _pendingPickups = pickups
-            .where((item) => item.status == 'PENDING')
-            .length;
-        _waitingCouriers = couriers.where((item) => !item.isApproved).length;
-        _products = products.length;
-      });
+      return await request();
     } catch (_) {
-      if (mounted)
-        setState(() {
-          _pendingPickups = null;
-          _waitingCouriers = null;
-          _products = null;
-        });
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return null;
     }
   }
 
+  Future<void> _logout() async {
+    try {
+      await _auth.logout();
+    } catch (_) {
+      // Layar masuk tetap dapat dibuka saat server sedang tidak tersedia.
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => LoginPage(authService: _auth)),
+      (_) => false,
+    );
+  }
+
+  void _openProfile() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AdminProfilePage(
+          authService: _auth,
+          onBack: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _openVouchers() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AdminVouchersPage()),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: GreenLoopColors.surface,
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Dashboard Admin'),
-          Text(
-            'Ringkasan operasional GreenLoop',
-            style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+  Widget build(BuildContext context) {
+    final adminName = _auth.currentUser?.user.displayName.trim();
+    final greetingName = adminName == null || adminName.isEmpty
+        ? 'Admin GreenLoop'
+        : adminName;
+
+    return Scaffold(
+      backgroundColor: GreenLoopColors.background,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        toolbarHeight: 68,
+        titleSpacing: 16,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Dashboard Admin', style: TextStyle(fontSize: 19)),
+            SizedBox(height: 2),
+            Text(
+              'Area Pilot: Kota Depok',
+              style: TextStyle(
+                fontSize: 12,
+                color: GreenLoopColors.muted,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Perbarui ringkasan',
+            onPressed: _loading ? null : _load,
+            icon: Badge(
+              isLabelVisible: (_pendingPickups ?? 0) > 0,
+              smallSize: 7,
+              child: const Icon(Icons.notifications_none_rounded, size: 21),
+            ),
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      actions: [
-        IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Muat ulang',
-          icon: const Icon(Icons.refresh),
-        ),
-        IconButton(
-          onPressed: _logout,
-          tooltip: 'Keluar',
-          icon: const Icon(Icons.logout),
-        ),
-      ],
-    ),
-    body: RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(
-              color: GreenLoopColors.deepForest,
-              borderRadius: BorderRadius.circular(17),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
+          children: [
+            _welcomeCard(
+              name: greetingName,
+              onVerify: widget.onWaste,
             ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 9,
+              crossAxisSpacing: 9,
+              childAspectRatio: 1.38,
               children: [
-                Icon(
-                  Icons.admin_panel_settings_outlined,
-                  color: GreenLoopColors.leaf,
-                  size: 28,
+                _DashboardMetric(
+                  count: _pendingPickups,
+                  loading: _loading,
+                  label: 'Menunggu Verifikasi',
+                  icon: Icons.photo_camera_outlined,
+                  color: const Color(0xFFE9A73B),
+                  onTap: widget.onWaste,
                 ),
-                SizedBox(height: 9),
-                Text(
-                  'Pusat pengelolaan',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                _DashboardMetric(
+                  count: _waitingCouriers,
+                  loading: _loading,
+                  label: 'Menunggu Kurir',
+                  icon: Icons.local_shipping_outlined,
+                  color: GreenLoopColors.blue,
+                  onTap: widget.onWaste,
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Tinjau pengajuan limbah, verifikasi akun Kurir, dan kelola produk katalog dari satu tempat.',
-                  style: TextStyle(
-                    color: Color(0xFFD8E6DA),
-                    fontSize: 12,
-                    height: 1.45,
-                  ),
+                _DashboardMetric(
+                  count: _newCouriers,
+                  loading: _loading,
+                  label: 'Kurir Baru',
+                  icon: Icons.person_outline_rounded,
+                  color: GreenLoopColors.forest2,
+                  onTap: widget.onCouriers,
+                ),
+                _DashboardMetric(
+                  count: _paidOrders,
+                  loading: _loading,
+                  label: 'Pesanan Dibayar',
+                  icon: Icons.format_list_bulleted_rounded,
+                  color: GreenLoopColors.forest2,
+                  onTap: widget.onOrders,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Perlu ditangani',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                child: _Metric(
-                  label: 'Pengajuan menunggu',
-                  value: _loading ? '…' : _show(_pendingPickups),
-                  icon: Icons.recycling_outlined,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Metric(
-                  label: 'Kurir menunggu',
-                  value: _loading ? '…' : _show(_waitingCouriers),
-                  icon: Icons.delivery_dining_outlined,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          _Metric(
-            label: 'Produk dalam katalog',
-            value: _loading ? '…' : _show(_products),
-            icon: Icons.inventory_2_outlined,
-            horizontal: true,
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Modul Admin',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 9),
-          _ModuleTile(
-            icon: Icons.recycling_outlined,
-            title: 'Sampah',
-            subtitle: 'Periksa foto, setujui atau tolak pengajuan Mitra.',
-            onTap: widget.onWaste,
-          ),
-          _ModuleTile(
-            icon: Icons.delivery_dining_outlined,
-            title: 'Kurir',
-            subtitle: 'Verifikasi akun dan lihat status bertugas Kurir.',
-            onTap: widget.onCouriers,
-          ),
-          _ModuleTile(
-            icon: Icons.storefront_outlined,
-            title: 'Katalog',
-            subtitle: 'Tambah produk, harga bersama, stok, dan berat.',
-            onTap: widget.onCatalog,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-String _show(int? value) => value?.toString() ?? '—';
-
-class _Metric extends StatelessWidget {
-  const _Metric({
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.horizontal = false,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final bool horizontal;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: GreenLoopColors.border),
-      borderRadius: BorderRadius.circular(15),
-    ),
-    child: horizontal
-        ? Row(
-            children: [
-              Icon(icon, color: GreenLoopColors.forest2),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: GreenLoopColors.muted,
-                  ),
-                ),
-              ),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 19,
+            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.only(left: 1, bottom: 7),
+              child: Text(
+                'Lainnya',
+                style: TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: GreenLoopColors.forest2),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 10,
-                  height: 1.3,
                   color: GreenLoopColors.muted,
                 ),
               ),
+            ),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: GreenLoopColors.border),
+              ),
+              child: Column(
+                children: [
+                  _DashboardAction(
+                    icon: Icons.confirmation_num_outlined,
+                    title: 'Voucher Reward',
+                    onTap: _openVouchers,
+                  ),
+                  const Divider(height: 1, indent: 48),
+                  _DashboardAction(
+                    icon: Icons.person_outline_rounded,
+                    title: 'Profil Admin',
+                    onTap: widget.onProfile ?? _openProfile,
+                  ),
+                  const Divider(height: 1, indent: 48),
+                  _DashboardAction(
+                    icon: Icons.logout_rounded,
+                    title: 'Keluar',
+                    danger: true,
+                    onTap: _logout,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _welcomeCard({required String name, required VoidCallback? onVerify}) {
+    final pending = _pendingPickups;
+    final newCouriers = _newCouriers;
+    final summary = _loading
+        ? 'Memuat ringkasan operasional...'
+        : pending == null || newCouriers == null
+        ? 'Ringkasan belum dapat dimuat. Tarik layar ke bawah untuk mencoba lagi.'
+        : 'Ada $pending foto limbah menunggu verifikasi dan $newCouriers pendaftar kurir baru.';
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GreenLoopColors.deepForest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -42,
+            top: -60,
+            child: Container(
+              width: 142,
+              height: 142,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .055),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Halo, $name 👋',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                summary,
+                style: const TextStyle(
+                  color: Color(0xFFD8E6DA),
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 34,
+                child: FilledButton(
+                  onPressed: onVerify,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: GreenLoopColors.lime,
+                    foregroundColor: GreenLoopColors.deepForest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Verifikasi Sekarang', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      SizedBox(width: 5),
+                      Icon(Icons.chevron_right, size: 17),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardMetric extends StatelessWidget {
+  const _DashboardMetric({
+    required this.count,
+    required this.loading,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final int? count;
+  final bool loading;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(13),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: GreenLoopColors.border),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 29,
+              height: 29,
+              decoration: BoxDecoration(
+                color: GreenLoopColors.green100,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Icon(icon, color: color, size: 17),
+            ),
+            const Spacer(),
+            Text(
+              loading ? '…' : count?.toString() ?? '—',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
-class _ModuleTile extends StatelessWidget {
-  const _ModuleTile({
+class _DashboardAction extends StatelessWidget {
+  const _DashboardAction({
     required this.icon,
     required this.title,
-    required this.subtitle,
-    this.onTap,
+    required this.onTap,
+    this.danger = false,
   });
+
   final IconData icon;
   final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
+  final bool danger;
+
   @override
-  Widget build(BuildContext context) => Card(
-    color: Colors.white,
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: GreenLoopColors.border),
-    ),
-    child: ListTile(
-      onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: GreenLoopColors.mint,
-        child: Icon(icon, color: GreenLoopColors.forest2),
+  Widget build(BuildContext context) => ListTile(
+    dense: false,
+    visualDensity: const VisualDensity(vertical: -2),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+    onTap: onTap,
+    leading: Container(
+      width: 29,
+      height: 29,
+      decoration: BoxDecoration(
+        color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
+        borderRadius: BorderRadius.circular(7),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
-      trailing: const Icon(Icons.chevron_right),
+      child: Icon(
+        icon,
+        size: 17,
+        color: danger ? Colors.white : GreenLoopColors.forest2,
+      ),
+    ),
+    title: Text(
+      title,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: danger ? GreenLoopColors.red : GreenLoopColors.ink,
+      ),
+    ),
+    trailing: Icon(
+      Icons.chevron_right,
+      size: 17,
+      color: danger ? GreenLoopColors.red : GreenLoopColors.muted,
     ),
   );
 }

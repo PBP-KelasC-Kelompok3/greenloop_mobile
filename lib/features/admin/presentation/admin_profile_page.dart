@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/widgets/gl_components.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_dummy.dart';
 import 'admin_vouchers_page.dart';
-import 'admin_widgets.dart';
 
-/// M37 · Profil Admin.
-///
-/// Username dan email diambil dari user yang login; kalau tidak ada (mode
-/// demo) memakai contoh dari Figma.
 class AdminProfilePage extends StatelessWidget {
   const AdminProfilePage({this.authService, this.onBack, super.key});
 
@@ -26,7 +20,7 @@ class AdminProfilePage extends StatelessWidget {
     try {
       await auth.logout();
     } catch (_) {
-      // Tetap kembali ke onboarding walau server tidak bisa dihubungi.
+      // Arahkan kembali ke layar masuk walau server sedang tidak tersedia.
     }
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
@@ -40,131 +34,123 @@ class AdminProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = _auth.currentUser?.user;
-    String or(String? v, String fallback) =>
-        v == null || v.trim().isEmpty ? fallback : v;
-    final username = or(user?.username, AdminDummy.adminUsername);
-    final email = or(user?.email, AdminDummy.adminEmail);
-    final name = or(user?.displayName, AdminDummy.adminName);
+    final username = user?.username.trim().isNotEmpty == true
+        ? user!.username
+        : '—';
+    final email = user?.email.trim().isNotEmpty == true ? user!.email : '—';
+    final name = user?.displayName.trim().isNotEmpty == true
+        ? user!.displayName
+        : 'Admin GreenLoop';
 
     return Scaffold(
       backgroundColor: GreenLoopColors.background,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      appBar: AppBar(
+        toolbarHeight: 60,
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back, size: 19),
+        ),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GLScreenHeader(
-              title: 'Profil Admin',
-              subtitle: 'Akun yang mengelola GreenLoop',
-              showBack: true,
-              onBack: onBack,
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: adminCardDecoration(),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 76,
-                          height: 76,
-                          decoration: const BoxDecoration(
-                            color: GreenLoopColors.green900,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(LucideIcons.shieldCheck,
-                              size: 34, color: GreenLoopColors.lime),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(name, style: adminText(17, FontWeight.w700)),
-                        const SizedBox(height: 8),
-                        Text(email,
-                            style: adminText(12, FontWeight.w400,
-                                color: GreenLoopColors.textMuted)),
-                        const SizedBox(height: 8),
-                        const GLStatusBadge(
-                          label: 'Administrator',
-                          tone: GLTone.lime,
-                          fontSize: 11,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: adminCardDecoration(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Informasi Akun',
-                            style: adminText(13, FontWeight.w600)),
-                        const SizedBox(height: 10),
-                        const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: GreenLoopColors.cardBorder),
-                        for (final (label, value) in [
-                          ('Username', username),
-                          ('Email', email),
-                          ('Role', 'Administrator'),
-                          ('Area Pilot', AdminDummy.pilotArea),
-                        ]) ...[
-                          const SizedBox(height: 10),
-                          AdminInfoRow(label: label, value: value),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    decoration: adminCardDecoration(),
-                    clipBehavior: Clip.antiAlias,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Column(
-                        children: [
-                          _MenuRow(
-                            icon: LucideIcons.ticket,
-                            label: 'Voucher Reward',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const AdminVouchersPage()),
-                            ),
-                          ),
-                          const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: GreenLoopColors.cardBorder),
-                          _MenuRow(
-                            icon: LucideIcons.logOut,
-                            label: 'Keluar',
-                            danger: true,
-                            onTap: () => _logout(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+            Text('Profil Admin', style: TextStyle(fontSize: 16)),
+            Text(
+              'Akun yang mengelola GreenLoop',
+              style: TextStyle(
+                fontSize: 10,
+                color: GreenLoopColors.muted,
+                fontWeight: FontWeight.w400,
               ),
             ),
           ],
         ),
       ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: _profileCard(),
+            child: Column(children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: GreenLoopColors.green900,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(LucideIcons.shieldCheck, size: 23, color: GreenLoopColors.lime),
+              ),
+              const SizedBox(height: 8),
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: GreenLoopColors.lime, borderRadius: BorderRadius.circular(20)),
+                child: const Text('Administrator', style: TextStyle(fontSize: 10, color: GreenLoopColors.forest2, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: _profileCard(),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Informasi Akun', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Divider(height: 1, color: GreenLoopColors.border),
+              _accountLine('Username', username),
+              _accountLine('Email', email),
+              _accountLine('Role', 'Administrator'),
+              _accountLine('Area Pilot', AdminDummy.pilotArea),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: _profileCard(),
+            child: Column(children: [
+              _ProfileAction(
+                icon: LucideIcons.ticket,
+                label: 'Voucher Reward',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AdminVouchersPage()),
+                ),
+              ),
+              const Divider(height: 1, indent: 42, color: GreenLoopColors.border),
+              _ProfileAction(
+                icon: LucideIcons.logOut,
+                label: 'Keluar',
+                danger: true,
+                onTap: () => _logout(context),
+              ),
+            ]),
+          ),
+        ],
+      ),
     );
   }
+
+  static BoxDecoration _profileCard() => BoxDecoration(
+    color: Colors.white,
+    border: Border.all(color: GreenLoopColors.border),
+    borderRadius: BorderRadius.circular(13),
+  );
+
+  static Widget _accountLine(String label, String value) => Padding(
+    padding: const EdgeInsets.only(top: 7),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted))),
+      Flexible(child: Text(value, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
+    ]),
+  );
 }
 
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-  });
+class _ProfileAction extends StatelessWidget {
+  const _ProfileAction({required this.icon, required this.label, required this.onTap, this.danger = false});
 
   final IconData icon;
   final String label;
@@ -172,37 +158,21 @@ class _MenuRow extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            danger
-                ? Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: GreenLoopColors.red,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 17, color: Colors.white),
-                  )
-                : GLIconTile(icon: icon, size: 34, iconSize: 17),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: adminText(13, FontWeight.w500,
-                      color: danger
-                          ? GreenLoopColors.red
-                          : GreenLoopColors.textInk)),
-            ),
-            const Icon(LucideIcons.chevronRight,
-                size: 16, color: GreenLoopColors.textInk),
-          ],
-        ),
+  Widget build(BuildContext context) => ListTile(
+    dense: true,
+    visualDensity: const VisualDensity(vertical: -2),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 9),
+    onTap: onTap,
+    leading: Container(
+    width: 28,
+    height: 28,
+      decoration: BoxDecoration(
+        color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
+        borderRadius: BorderRadius.circular(7),
       ),
-    );
-  }
+      child: Icon(icon, size: 15, color: danger ? Colors.white : GreenLoopColors.forest2),
+    ),
+    title: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: danger ? GreenLoopColors.red : GreenLoopColors.ink)),
+    trailing: Icon(Icons.chevron_right, size: 16, color: danger ? GreenLoopColors.red : GreenLoopColors.muted),
+  );
 }

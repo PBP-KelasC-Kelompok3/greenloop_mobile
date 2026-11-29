@@ -136,6 +136,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         _weight <= 0 ||
         _weight > 120 ||
         _vehicle == null ||
+        (_vehicle == 'Motor Box' && _weight > 20) ||
         _photo == null) {
       _showMessage('Lengkapi semua data wajib sebelum mengirim pengajuan.');
       return;
@@ -307,9 +308,10 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           children: [
             _VehicleTile(
               title: 'Motor Box',
-              limit: 'maks. 20 kg',
+              limit: _weight > 20 ? 'maks. 20 kg · tidak tersedia' : 'maks. 20 kg',
               icon: Icons.inventory_2_outlined,
               selected: _vehicle == 'Motor Box',
+              enabled: _weight <= 20,
               onTap: () => setState(() => _vehicle = 'Motor Box'),
             ),
             const SizedBox(width: 8),
@@ -318,10 +320,18 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
               limit: '20,1–120 kg',
               icon: Icons.local_shipping_outlined,
               selected: _vehicle == 'Pickup Bak',
+              enabled: true,
               onTap: () => setState(() => _vehicle = 'Pickup Bak'),
             ),
           ],
         ),
+        if (_weight > 20 && _weight <= 120) ...[
+          const SizedBox(height: 5),
+          const Text(
+            'Motor Box maksimal 20 kg. Untuk berat ini, gunakan Pickup Bak.',
+            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          ),
+        ],
         const SizedBox(height: 13),
         Row(
           children: [
@@ -475,21 +485,22 @@ class _SlotTile extends StatelessWidget {
 }
 
 class _VehicleTile extends StatelessWidget {
-  const _VehicleTile({required this.title, required this.limit, required this.icon, required this.selected, required this.onTap});
+  const _VehicleTile({required this.title, required this.limit, required this.icon, required this.selected, required this.enabled, required this.onTap});
   final String title;
   final String limit;
   final IconData icon;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Expanded(
     child: Material(
-      color: selected ? const Color(0xFFE5F2E7) : Colors.white,
+      color: selected ? const Color(0xFFE5F2E7) : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11), side: BorderSide(color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border, width: selected ? 1.4 : 1)),
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(11),
-        child: SizedBox(height: 58, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: GreenLoopColors.circleGreen), const SizedBox(width: 7), Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), Text(limit, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted))])])),
+        child: SizedBox(height: 58, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: enabled ? GreenLoopColors.circleGreen : GreenLoopColors.muted), const SizedBox(width: 7), Flexible(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: enabled ? GreenLoopColors.ink : GreenLoopColors.muted)), Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted))]))])),
       ),
     ),
   );

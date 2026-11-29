@@ -37,9 +37,10 @@ class ProfilePage extends StatelessWidget {
             : (account?.displayName ?? role.label);
         final email = account?.email ?? '';
         final subtitle = isMitra
-            ? [mitra?.businessType, mitra?.picName]
-                  .where((value) => value?.trim().isNotEmpty == true)
-                  .join(' · ')
+            ? [
+                mitra?.businessType,
+                mitra?.picName,
+              ].where((value) => value?.trim().isNotEmpty == true).join(' · ')
             : email;
         final menu = _menuFor(role);
 
@@ -86,44 +87,47 @@ class ProfilePage extends StatelessWidget {
                   child: Column(
                     children: [
                       for (var index = 0; index < menu.length; index++) ...[
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 1,
-                          ),
-                          leading: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: GreenLoopColors.mint,
-                            child: Icon(
-                              menu[index].icon,
-                              size: 19,
-                              color: GreenLoopColors.forest2,
+                        Material(
+                          color: Colors.transparent,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 1,
                             ),
-                          ),
-                          title: Text(
-                            menu[index].title,
-                            style: const TextStyle(
-                              color: GreenLoopColors.textInk,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                            leading: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: GreenLoopColors.mint,
+                              child: Icon(
+                                menu[index].icon,
+                                size: 19,
+                                color: GreenLoopColors.forest2,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            menu[index].subtitle,
-                            style: const TextStyle(
-                              color: GreenLoopColors.textMuted,
-                              fontSize: 12,
+                            title: Text(
+                              menu[index].title,
+                              style: const TextStyle(
+                                color: GreenLoopColors.textInk,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          trailing: const Icon(
-                            Icons.chevron_right,
-                            color: GreenLoopColors.muted,
-                          ),
-                          onTap: () => _openMenu(
-                            context,
-                            auth,
-                            role,
-                            menu[index].title,
+                            subtitle: Text(
+                              menu[index].subtitle,
+                              style: const TextStyle(
+                                color: GreenLoopColors.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: GreenLoopColors.muted,
+                            ),
+                            onTap: () => _openMenu(
+                              context,
+                              auth,
+                              role,
+                              menu[index].title,
+                            ),
                           ),
                         ),
                         if (index < menu.length - 1)
@@ -164,22 +168,50 @@ class ProfilePage extends StatelessWidget {
   static List<_ProfileMenuData> _menuFor(UserRole role) {
     if (role == UserRole.mitra) {
       return const [
-        _ProfileMenuData(Icons.business_outlined, 'Data Usaha', 'Informasi usaha'),
-        _ProfileMenuData(Icons.confirmation_num_outlined, 'Voucher Saya', 'Voucher dan reward'),
-        _ProfileMenuData(Icons.inventory_2_outlined, 'Pesanan Saya', 'Riwayat pesanan'),
+        _ProfileMenuData(
+          Icons.business_outlined,
+          'Data Usaha',
+          'Informasi usaha',
+        ),
+        _ProfileMenuData(
+          Icons.confirmation_num_outlined,
+          'Voucher Saya',
+          'Voucher dan reward',
+        ),
+        _ProfileMenuData(
+          Icons.inventory_2_outlined,
+          'Pesanan Saya',
+          'Riwayat pesanan',
+        ),
         _ProfileMenuData(Icons.info_outline, 'Bantuan & FAQ', 'Pusat bantuan'),
       ];
     }
     if (role == UserRole.courier) {
       return const [
-        _ProfileMenuData(Icons.directions_car_outlined, 'Informasi Kendaraan', 'Data kendaraan'),
-        _ProfileMenuData(Icons.receipt_long_outlined, 'Riwayat Jemput', 'Riwayat penjemputan'),
+        _ProfileMenuData(
+          Icons.directions_car_outlined,
+          'Informasi Kendaraan',
+          'Data kendaraan',
+        ),
+        _ProfileMenuData(
+          Icons.receipt_long_outlined,
+          'Riwayat Jemput',
+          'Riwayat penjemputan',
+        ),
         _ProfileMenuData(Icons.info_outline, 'Bantuan & FAQ', 'Pusat bantuan'),
       ];
     }
     return const [
-      _ProfileMenuData(Icons.shopping_bag_outlined, 'Pesanan Saya', 'Riwayat pesanan'),
-      _ProfileMenuData(Icons.card_giftcard_outlined, 'Reward Saya', 'Poin dan reward'),
+      _ProfileMenuData(
+        Icons.shopping_bag_outlined,
+        'Pesanan Saya',
+        'Riwayat pesanan',
+      ),
+      _ProfileMenuData(
+        Icons.card_giftcard_outlined,
+        'Reward Saya',
+        'Poin dan reward',
+      ),
       _ProfileMenuData(Icons.info_outline, 'Bantuan & FAQ', 'Pusat bantuan'),
     ];
   }
@@ -214,16 +246,14 @@ class ProfilePage extends StatelessWidget {
           // Reuse the same authenticated API service and order page as Belanja.
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => MitraOrdersPage(
-                service: MitraShopService(auth),
-              ),
+              builder: (_) => MitraOrdersPage(service: MitraShopService(auth)),
             ),
           );
           return;
         case 'Bantuan & FAQ':
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const MitraFaqPage()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const MitraFaqPage()));
           return;
       }
     }
@@ -274,21 +304,25 @@ class ProfilePage extends StatelessWidget {
       if (!context.mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
-          builder: (_) => WelcomePage(authService: auth, skipSessionCheck: true),
+          builder: (_) =>
+              WelcomePage(authService: auth, skipSessionCheck: true),
         ),
         (_) => false,
       );
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal keluar: $error')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal keluar: $error')));
     }
   }
 }
 
 class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({required this.name, required this.subtitle, required this.badge});
+  const _IdentityCard({
+    required this.name,
+    required this.subtitle,
+    required this.badge,
+  });
 
   final String name;
   final String subtitle;
@@ -309,21 +343,57 @@ class _IdentityCard extends StatelessWidget {
           CircleAvatar(
             radius: 25,
             backgroundColor: GreenLoopColors.forest2,
-            child: Text(initial, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            child: Text(
+              initial,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: GreenLoopColors.ink)),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: GreenLoopColors.ink,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted)),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: GreenLoopColors.muted,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: const BoxDecoration(color: GreenLoopColors.mint, borderRadius: BorderRadius.all(Radius.circular(20))),
-                  child: Text(badge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: GreenLoopColors.forest2)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: GreenLoopColors.mint,
+                    borderRadius: BorderRadius.all(Radius.circular(20)),
+                  ),
+                  child: Text(
+                    badge,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: GreenLoopColors.forest2,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -345,7 +415,9 @@ class _MitraAddressCard extends StatelessWidget {
     final latitude = profile?.latitude;
     final longitude = profile?.longitude;
     final hasPoint = latitude != null && longitude != null;
-    final point = hasPoint ? LatLng(latitude, longitude) : const LatLng(-6.3627, 106.82715);
+    final point = hasPoint
+        ? LatLng(latitude, longitude)
+        : const LatLng(-6.3627, 106.82715);
     final address = [
       profile?.addressDetail,
       profile?.kelurahan,
@@ -373,23 +445,36 @@ class _MitraAddressCard extends StatelessWidget {
                       options: MapOptions(
                         initialCenter: point,
                         initialZoom: 15,
-                        interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                        interactionOptions: const InteractionOptions(
+                          flags: InteractiveFlag.none,
+                        ),
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.greenloop.mobile',
                         ),
-                        MarkerLayer(markers: [
-                          Marker(
-                            point: point,
-                            width: 42,
-                            height: 48,
-                            child: const Icon(Icons.location_pin, size: 42, color: GreenLoopColors.forest2),
-                          ),
-                        ]),
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: point,
+                              width: 42,
+                              height: 48,
+                              child: const Icon(
+                                Icons.location_pin,
+                                size: 42,
+                                color: GreenLoopColors.forest2,
+                              ),
+                            ),
+                          ],
+                        ),
                         const RichAttributionWidget(
-                          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                          attributions: [
+                            TextSourceAttribution(
+                              '© OpenStreetMap contributors',
+                            ),
+                          ],
                         ),
                       ],
                     )
@@ -399,9 +484,19 @@ class _MitraAddressCard extends StatelessWidget {
                       child: const Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.location_on_outlined, size: 34, color: GreenLoopColors.forest2),
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 34,
+                            color: GreenLoopColors.forest2,
+                          ),
                           SizedBox(height: 5),
-                          Text('Titik alamat belum disimpan', style: TextStyle(color: GreenLoopColors.muted, fontSize: 12)),
+                          Text(
+                            'Titik alamat belum disimpan',
+                            style: TextStyle(
+                              color: GreenLoopColors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -411,19 +506,33 @@ class _MitraAddressCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.lock_outline, size: 17, color: GreenLoopColors.forest2),
+              const Icon(
+                Icons.lock_outline,
+                size: 17,
+                color: GreenLoopColors.forest2,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   address.isEmpty ? 'Alamat usaha belum tersedia.' : address,
-                  style: const TextStyle(fontSize: 12, height: 1.4, color: GreenLoopColors.muted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: GreenLoopColors.muted,
+                  ),
                 ),
               ),
             ],
           ),
           if (profile?.courierNotes?.trim().isNotEmpty == true) ...[
             const SizedBox(height: 4),
-            Text('Catatan kurir: ${profile!.courierNotes}', style: const TextStyle(fontSize: 11, color: GreenLoopColors.forest2)),
+            Text(
+              'Catatan kurir: ${profile!.courierNotes}',
+              style: const TextStyle(
+                fontSize: 11,
+                color: GreenLoopColors.forest2,
+              ),
+            ),
           ],
         ],
       ),
@@ -470,7 +579,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _email.text = account?.email ?? '';
     final courier = _auth.currentUser?.courierProfile;
     _plateNumber.text = courier?.plateNumber ?? '';
-    if (courier?.vehicleType == 'motor_box' || courier?.vehicleType == 'pickup_bak') {
+    if (courier?.vehicleType == 'motor_box' ||
+        courier?.vehicleType == 'pickup_bak') {
       _vehicleType = courier!.vehicleType!;
     }
   }
@@ -499,7 +609,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       await _auth.updateProfile(payload);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil berhasil diperbarui.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui.')),
+      );
       Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (mounted) _showError(error.message);
@@ -535,7 +647,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               final text = value?.trim() ?? '';
-              if (text.isEmpty || !text.contains('@')) return 'Masukkan email yang valid.';
+              if (text.isEmpty || !text.contains('@'))
+                return 'Masukkan email yang valid.';
               return null;
             },
           ),
@@ -548,7 +661,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
               decoration: const InputDecoration(labelText: 'Jenis kendaraan'),
               items: const [
                 DropdownMenuItem(value: 'motor_box', child: Text('Motor Box')),
-                DropdownMenuItem(value: 'pickup_bak', child: Text('Pickup Bak')),
+                DropdownMenuItem(
+                  value: 'pickup_bak',
+                  child: Text('Pickup Bak'),
+                ),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _vehicleType = value);
@@ -559,7 +675,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
           FilledButton(
             onPressed: _saving ? null : _save,
             child: _saving
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Text('Simpan perubahan'),
           ),
         ],

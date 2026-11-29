@@ -4,16 +4,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/theme/greenloop_theme.dart';
-import '../../admin/presentation/admin_courier_verification_page.dart';
+import '../../admin/presentation/admin_catalog_page.dart';
+import '../../admin/presentation/admin_courier_page.dart';
+import '../../admin/presentation/admin_overview_page.dart';
 import '../../admin/presentation/admin_orders_page.dart';
-import '../../admin/presentation/admin_products_page.dart';
+import '../../admin/presentation/admin_profile_page.dart';
 import '../../auth/services/auth_service.dart';
 import '../../admin/presentation/admin_dashboard_page.dart';
+import '../../consumer/presentation/consumer_shop_pages.dart';
 import '../../consumer/presentation/consumer_profile_page.dart';
 import '../../courier/presentation/courier_page.dart';
-import '../../mitra/data/mitra_shop_service.dart';
-import '../../mitra/presentation/mitra_cart_page.dart';
-import '../../mitra/presentation/mitra_orders_page.dart';
 import '../../mitra/presentation/mitra_pickup_history_page.dart';
 import '../../mitra/presentation/mitra_pickup_page.dart';
 import '../../mitra/presentation/mitra_shop_page.dart';
@@ -24,11 +24,11 @@ import '../../../dashboard_mitra_page.dart';
 /// Tab bar mana yang dipakai tiap role (komponen "Mobile / Tab Bar ..." di
 /// Figma).
 GLTabRole tabRoleFor(UserRole role) => switch (role) {
-      UserRole.mitra => GLTabRole.mitra,
-      UserRole.courier => GLTabRole.kurir,
-      UserRole.admin => GLTabRole.admin,
-      UserRole.consumer || UserRole.unknown => GLTabRole.konsumen,
-    };
+  UserRole.mitra => GLTabRole.mitra,
+  UserRole.courier => GLTabRole.kurir,
+  UserRole.admin => GLTabRole.admin,
+  UserRole.consumer || UserRole.unknown => GLTabRole.konsumen,
+};
 
 /// Shell untuk user yang sudah login, dengan tab bar bawah sesuai role.
 class RoleNavigationPage extends StatefulWidget {
@@ -50,6 +50,7 @@ class RoleNavigationPage extends StatefulWidget {
 class _RoleNavigationPageState extends State<RoleNavigationPage> {
   late int _selectedIndex = widget.initialIndex;
   bool _showMitraHistory = false;
+  bool _showAdminProfile = false;
 
   GLTabRole get _tabRole => tabRoleFor(widget.role);
 
@@ -57,14 +58,22 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   AuthService get _auth => widget.authService ?? defaultAuthService;
 
-  late final MitraShopService _shopService = MitraShopService(_auth);
-
-  void _selectTab(int index) => setState(() => _selectedIndex = index);
+  void _selectTab(int index) => setState(() {
+    _selectedIndex = index;
+    _showAdminProfile = false;
+  });
 
   void _selectTabLabel(String label) =>
       _selectTab(_tabs.indexWhere((tab) => tab.label == label));
 
   Widget _selectedPage() {
+    if (_tabRole == GLTabRole.admin && _showAdminProfile) {
+      return AdminProfilePage(
+        authService: widget.authService,
+        onBack: () => setState(() => _showAdminProfile = false),
+      );
+    }
+
     // Riwayat penjemputan Mitra (halaman Filza) tampil penuh tanpa tab bar.
     if (_tabRole == GLTabRole.mitra && _showMitraHistory) {
       return MitraPickupHistoryPage(
@@ -101,19 +110,17 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
           onSubmitted: (_) => setState(() => _showMitraHistory = true),
         );
       case (GLTabRole.mitra, 'Reward'):
-        return WasteRewardPage(
-          onOpenCatalog: () => _selectTabLabel('Belanja'),
-        );
+        return WasteRewardPage(onOpenCatalog: () => _selectTabLabel('Belanja'));
       case (GLTabRole.mitra, 'Belanja'):
         return MitraShopPage(authService: widget.authService);
 
       // --- Konsumen (katalog, keranjang, pesanan memakai halaman Filza) -----
       case (GLTabRole.konsumen, 'Katalog'):
-        return MitraShopPage(authService: widget.authService);
+        return ConsumerCatalogPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Keranjang'):
-        return MitraCartPage(service: _shopService);
+        return ConsumerCartPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Pesanan'):
-        return MitraOrdersPage(service: _shopService);
+        return ConsumerOrdersPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Profil'):
         return ConsumerProfilePage(
           authService: widget.authService,
@@ -136,17 +143,24 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
           mode: CourierPageMode.recap,
         );
 
-      // --- Admin (dashboard verifikasi Filza + layar Figma baru) ------------
-      case (GLTabRole.admin, 'Beranda' || 'Pikap'):
+      // --- Admin: satu shell, memakai halaman yang terhubung ke backend -----
+      case (GLTabRole.admin, 'Beranda'):
+        return AdminOverviewPage(
+          authService: widget.authService,
+          onWaste: () => _selectTabLabel('Pikap'),
+          onCouriers: () => _selectTabLabel('Kurir'),
+          onCatalog: () => _selectTabLabel('Produk'),
+          onOrders: () => _selectTabLabel('Pesanan'),
+          onProfile: () => setState(() => _showAdminProfile = true),
+        );
+      case (GLTabRole.admin, 'Pikap'):
         return AdminDashboardPage(authService: widget.authService);
       case (GLTabRole.admin, 'Kurir'):
-        return AdminCourierVerificationPage(
-          onBack: () => _selectTabLabel('Beranda'),
-        );
+        return AdminCourierPage(authService: widget.authService);
       case (GLTabRole.admin, 'Produk'):
-        return const AdminProductsPage();
+        return AdminCatalogPage(authService: widget.authService);
       case (GLTabRole.admin, 'Pesanan'):
-        return const AdminOrdersPage();
+        return AdminOrdersPage(authService: widget.authService);
 
       // --- Umum -------------------------------------------------------------
       case (_, 'Profil'):
@@ -164,11 +178,11 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   /// Nama modul (dan pemiliknya) untuk tab yang belum punya halaman.
   String _moduleFor(String label) => switch (label) {
-        'Jemput' || 'Pikap' => 'Mitra & Pickup Scheduling',
-        'Belanja' || 'Katalog' || 'Keranjang' || 'Pesanan' => 'E-Commerce',
-        'Rute' || 'Rekap' => 'Courier & Route',
-        _ => 'GreenLoop',
-      };
+    'Jemput' || 'Pikap' => 'Mitra & Pickup Scheduling',
+    'Belanja' || 'Katalog' || 'Keranjang' || 'Pesanan' => 'E-Commerce',
+    'Rute' || 'Rekap' => 'Courier & Route',
+    _ => 'GreenLoop',
+  };
 
   @override
   Widget build(BuildContext context) {
