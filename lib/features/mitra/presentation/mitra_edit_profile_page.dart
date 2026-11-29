@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
