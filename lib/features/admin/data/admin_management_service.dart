@@ -39,17 +39,21 @@ class AdminProduct {
   const AdminProduct({
     required this.id,
     required this.name,
+    this.category = '',
     required this.description,
     required this.imageUrl,
-    required this.price,
+    required this.priceB2c,
+    required this.priceB2b,
     required this.stock,
     required this.weightGrams,
   });
   final int id;
   final String name;
+  final String category;
   final String description;
   final String? imageUrl;
-  final int price;
+  final int priceB2c;
+  final int priceB2b;
   final int stock;
   final int weightGrams;
   factory AdminProduct.fromJson(Map<String, dynamic> json, String baseUrl) {
@@ -58,13 +62,15 @@ class AdminProduct {
     return AdminProduct(
       id: _int(json['id']),
       name: '${json['name'] ?? ''}',
+      category: '${json['category'] ?? ''}',
       description: '${json['description'] ?? ''}',
       imageUrl: image == null
           ? null
           : (uri?.hasScheme == true
                 ? image
                 : Uri.parse(baseUrl).resolve(image).toString()),
-      price: _int(json['price_b2c'] ?? json['price']),
+      priceB2c: _int(json['price_b2c'] ?? json['price']),
+      priceB2b: _int(json['price_b2b'] ?? json['price_b2c'] ?? json['price']),
       stock: _int(json['stock']),
       weightGrams: _int(json['weight_grams']),
     );
@@ -159,8 +165,7 @@ class AdminManagementService {
     List<int>? imageBytes,
     String? filename,
   }) async {
-    final price = fields['price_b2c'] ?? '0';
-    final payload = {...fields, 'price_b2b': price};
+    final payload = fields;
     final path = id == null
         ? '/katalog/api/products/add/'
         : '/katalog/api/products/edit/$id/';
