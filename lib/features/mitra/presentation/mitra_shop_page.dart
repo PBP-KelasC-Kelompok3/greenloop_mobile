@@ -21,6 +21,7 @@ class _MitraShopPageState extends State<MitraShopPage> {
   bool _loading = true;
   String? _error;
   int? _adding;
+  String _category = 'Semua';
 
   @override
   void initState() {
@@ -68,13 +69,21 @@ class _MitraShopPageState extends State<MitraShopPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final categories = <String>{
+      for (final product in _products)
+        if (product.category.trim().isNotEmpty) product.category.trim(),
+    }.toList()..sort();
+    final visibleProducts = _category == 'Semua'
+        ? _products
+        : _products.where((product) => product.category == _category).toList();
+    return Scaffold(
     backgroundColor: GreenLoopColors.surface,
     appBar: AppBar(
       backgroundColor: GreenLoopColors.surface,
       title: const Text(
         'Belanja Produk',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       actions: [
         IconButton(
@@ -104,16 +113,18 @@ class _MitraShopPageState extends State<MitraShopPage> {
         children: [
           const Text(
             'Produk GreenLoop',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
+            style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: 'Cari sabun GreenLoop',
+              hintStyle: const TextStyle(fontSize: 13),
               suffixIcon: IconButton(
                 onPressed: _load,
                 icon: const Icon(Icons.arrow_forward),
@@ -121,6 +132,32 @@ class _MitraShopPageState extends State<MitraShopPage> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_products.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['Semua', ...categories].map((category) => Padding(
+                  padding: const EdgeInsets.only(right: 7),
+                  child: ChoiceChip(
+                    label: Text(category, style: const TextStyle(fontSize: 11)),
+                    selected: _category == category,
+                    onSelected: (_) => setState(() => _category = category),
+                    visualDensity: VisualDensity.compact,
+                    showCheckmark: false,
+                    selectedColor: GreenLoopColors.paleGreen,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(
+                        color: _category == category
+                            ? GreenLoopColors.forest2
+                            : GreenLoopColors.border,
+                      ),
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ),
+          if (_products.isNotEmpty) const SizedBox(height: 10),
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(36),
@@ -143,18 +180,37 @@ class _MitraShopPageState extends State<MitraShopPage> {
               title: 'Belum ada produk tersedia',
               message: 'Produk dan harga Mitra akan tampil setelah Admin menambahkan katalog atau mengisi stok.',
             )
+          else if (visibleProducts.isEmpty)
+            const _ShopNotice(
+              icon: Icons.search_off_outlined,
+              title: 'Belum ada produk di jenis ini',
+              message: 'Pilih jenis sabun lain atau lihat semua produk.',
+            )
           else
-            ..._products.map(
-              (product) => _ProductCard(
-                product: product,
-                adding: _adding == product.id,
-                onAdd: () => _add(product),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: visibleProducts.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: .66,
               ),
+              itemBuilder: (context, index) {
+                final product = visibleProducts[index];
+                return _ProductCard(
+                  product: product,
+                  adding: _adding == product.id,
+                  onAdd: () => _add(product),
+                );
+              },
             ),
         ],
       ),
     ),
   );
+  }
 }
 
 class _ProductCard extends StatelessWidget {
@@ -169,7 +225,6 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: Colors.white,
@@ -182,7 +237,7 @@ class _ProductCard extends StatelessWidget {
         if (product.imageUrl != null)
           Image.network(
             product.imageUrl!,
-            height: 180,
+            height: 112,
             width: double.infinity,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const _ProductImagePlaceholder(),
@@ -190,36 +245,40 @@ class _ProductCard extends StatelessWidget {
         else
           const _ProductImagePlaceholder(),
         Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (product.description.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
+              if (product.category.isNotEmpty) ...[
+                const SizedBox(height: 3),
                 Text(
-                  product.description,
+                  product.category,
                   style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
+                    fontSize: 10,
                     color: GreenLoopColors.muted,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       _rupiah(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: GreenLoopColors.forest2,
                       ),
@@ -228,7 +287,7 @@ class _ProductCard extends StatelessWidget {
                   Text(
                     'Stok ${product.stock}',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       color: product.stock > 0
                           ? GreenLoopColors.muted
                           : Colors.red.shade700,
@@ -237,20 +296,28 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: product.stock < 1 || adding ? null : onAdd,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   icon: adding
                       ? const SizedBox(
-                          width: 17,
-                          height: 17,
+                          width: 14,
+                          height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.add_shopping_cart),
+                      : const Icon(Icons.add_shopping_cart, size: 15),
                   label: Text(
                     product.stock < 1 ? 'Stok habis' : 'Tambah ke keranjang',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -266,12 +333,12 @@ class _ProductImagePlaceholder extends StatelessWidget {
   const _ProductImagePlaceholder();
   @override
   Widget build(BuildContext context) => Container(
-    height: 150,
+    height: 112,
     width: double.infinity,
     color: GreenLoopColors.mint,
     child: const Icon(
       Icons.soap_outlined,
-      size: 48,
+      size: 36,
       color: GreenLoopColors.forest2,
     ),
   );
@@ -306,14 +373,14 @@ class _ShopNotice extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 5),
         Text(
           message,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             height: 1.5,
             color: GreenLoopColors.muted,
           ),
