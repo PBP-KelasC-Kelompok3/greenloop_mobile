@@ -1,307 +1,551 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/widgets/gl_components.dart';
+import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
-import '../data/admin_dummy.dart';
-import 'admin_widgets.dart';
+import '../../auth/services/auth_service.dart';
+import '../data/admin_management_service.dart';
 
-/// M34 · Kelola Pesanan (tab Pesanan Admin).
-///
-/// Admin memajukan status pesanan yang sudah dibayar: Dibayar → Sedang
-/// Disiapkan → Dalam Pengiriman (wajib isi nomor resi) → Terkirim.
 class AdminOrdersPage extends StatefulWidget {
-  const AdminOrdersPage({this.orders = AdminDummy.orders, super.key});
+  const AdminOrdersPage({this.authService, super.key});
 
-  final List<AdminOrder> orders;
+  final AuthService? authService;
 
   @override
   State<AdminOrdersPage> createState() => _AdminOrdersPageState();
 }
 
-/// Filter chip → status yang ditampilkan (null = semua).
-const _filters = <AdminOrderStatus?>[
-  null,
-  AdminOrderStatus.paid,
-  AdminOrderStatus.preparing,
-  AdminOrderStatus.shipping,
-  AdminOrderStatus.delivered,
-];
-
 class _AdminOrdersPageState extends State<AdminOrdersPage> {
-  late final List<AdminOrder> _orders = [...widget.orders];
-  int _filterIndex = 0;
+  static const _filters = ['Semua', 'Perlu diproses', 'Dikirim', 'Selesai'];
+  late final AdminManagementService _service;
+  List<AdminShopOrder> _orders = const [];
+  bool _loading = true;
+  String? _error;
+  int _filter = 0;
+  bool _updating = false;
 
-  void _advance(AdminOrder order, {String? trackingNumber}) {
-    final next = switch (order.status) {
-      AdminOrderStatus.paid => AdminOrderStatus.preparing,
-      AdminOrderStatus.preparing => AdminOrderStatus.shipping,
-      AdminOrderStatus.shipping => AdminOrderStatus.delivered,
-      _ => order.status,
-    };
+  @override
+  void initState() {
+    super.initState();
+    _service = AdminManagementService(widget.authService ?? defaultAuthService);
+    _load();
+  }
+
+  Future<void> _load() async {
     setState(() {
-      final i = _orders.indexOf(order);
-      _orders[i] = order.copyWith(status: next, trackingNumber: trackingNumber);
+      _loading = true;
+      _error = null;
     });
+    try {
+      final rows = await _service.orders();
+      if (mounted) setState(() => _orders = rows);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted) setState(() => _error = '$error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<AdminShopOrder> get _visibleOrders => _orders
+      .where((order) {
+        switch (_filter) {
+          case 1:
+            return order.paymentStatus == 'PAID' &&
+                !{
+                  'SHIPPED',
+                  'DELIVERED',
+                  'PICKED_UP',
+                  'CANCELLED',
+                }.contains(order.status);
+          case 2:
+            return order.status == 'SHIPPED';
+          case 3:
+            return {'DELIVERED', 'PICKED_UP'}.contains(order.status);
+          default:
+            return true;
+        }
+      })
+      .toList(growable: false);
+
+  Future<void> _advance(AdminShopOrder order) async {
+    final next = _nextStatus(order);
+    if (next == null || _updating) return;
+    String? tracking;
+    if (next == 'SHIPPED') {
+      tracking = await _askTracking(order.trackingNumber);
+      if (tracking == null || tracking.isEmpty) return;
+    }
+
+    setState(() => _updating = true);
+    try {
+      final message = await _service.updateOrder(
+        order,
+        next,
+        trackingNumber: tracking,
+      );
+      if (!mounted) return;
+      _message(message);
+      await _load();
+    } catch (error) {
+      if (mounted) _message('$error');
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
+
+  Future<String?> _askTracking(String current) async {
+    final controller = TextEditingController(text: current);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nomor resi pengiriman'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: 'Resi JNE/J&T',
+            hintText: 'Masukkan nomor resi',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result?.trim();
+  }
+
+  void _message(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final paidCount =
-        _orders.where((o) => o.status == AdminOrderStatus.paid).length;
-    final filter = _filters[_filterIndex];
-    final shown = filter == null
-        ? _orders
-        : _orders.where((o) => o.status == filter).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const GLScreenHeader(
-          title: 'Pesanan',
-          subtitle: 'Pantau pembayaran & perbarui pengiriman',
-        ),
-        GLFilterChips(
-          dense: true,
-          labels: [
-            'Semua',
-            paidCount > 0 ? 'Dibayar $paidCount' : 'Dibayar',
-            'Disiapkan',
-            'Dikirim',
-            'Terkirim',
+    final visible = _visibleOrders;
+    final waiting = _orders
+        .where((order) => order.paymentStatus != 'PAID')
+        .length;
+    final active = _orders
+        .where(
+          (order) =>
+              !{'DELIVERED', 'PICKED_UP', 'CANCELLED'}.contains(order.status),
+        )
+        .length;
+
+    return Scaffold(
+      backgroundColor: GreenLoopColors.surface,
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Pesanan Produk'),
+            Text(
+              'Pantau pembayaran dan pengiriman',
+              style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+            ),
           ],
-          selectedIndex: _filterIndex,
-          onSelected: (i) => setState(() => _filterIndex = i),
         ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: shown.isEmpty
-              ? Center(
-                  child: Text('Tidak ada pesanan di status ini.',
-                      style: adminText(12, FontWeight.w400,
-                          color: GreenLoopColors.textMuted)),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  itemCount: shown.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _OrderCard(
-                    key: ValueKey(shown[i].code),
-                    order: shown[i],
-                    onAdvance: (resi) =>
-                        _advance(shown[i], trackingNumber: resi),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _load,
+            tooltip: 'Muat ulang pesanan',
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _OrderMetric(
+                    label: 'Pesanan aktif',
+                    value: _loading ? '…' : '$active',
+                    icon: Icons.local_shipping_outlined,
                   ),
                 ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: _OrderMetric(
+                    label: 'Menunggu bayar',
+                    value: _loading ? '…' : '$waiting',
+                    icon: Icons.hourglass_top_rounded,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _filters.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) => ChoiceChip(
+                  label: Text(_filters[index]),
+                  selected: _filter == index,
+                  onSelected: (_) => setState(() => _filter = index),
+                  selectedColor: GreenLoopColors.forest2,
+                  backgroundColor: Colors.white,
+                  labelStyle: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _filter == index
+                        ? Colors.white
+                        : GreenLoopColors.textInk,
+                  ),
+                  side: BorderSide(
+                    color: _filter == index
+                        ? GreenLoopColors.forest2
+                        : GreenLoopColors.border,
+                  ),
+                  shape: const StadiumBorder(),
+                  showCheckmark: false,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              _OrdersNotice(
+                icon: Icons.cloud_off_outlined,
+                title: 'Pesanan belum dapat dimuat',
+                detail: _error!,
+                action: TextButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Coba lagi'),
+                ),
+              )
+            else if (visible.isEmpty)
+              _OrdersNotice(
+                icon: Icons.receipt_long_outlined,
+                title: _filter == 0
+                    ? 'Belum ada pesanan'
+                    : 'Tidak ada pesanan di filter ini',
+                detail: 'Pesanan dari Mitra dan Konsumen akan muncul di sini.',
+              )
+            else
+              for (final order in visible)
+                _OrderCard(
+                  order: order,
+                  updating: _updating,
+                  onAdvance: () => _advance(order),
+                ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
-class _OrderCard extends StatefulWidget {
-  const _OrderCard({required this.order, required this.onAdvance, super.key});
+String? _nextStatus(AdminShopOrder order) => switch (order.status) {
+  'PAID' => 'PROCESSING',
+  'PROCESSING' => 'PACKED',
+  'PACKED' =>
+    order.method == 'self_pickup' ? 'READY_FOR_PICKUP' : 'COURIER_BOOKED',
+  'COURIER_BOOKED' => 'SHIPPED',
+  'SHIPPED' => 'DELIVERED',
+  'READY_FOR_PICKUP' => 'PICKED_UP',
+  _ => null,
+};
 
-  final AdminOrder order;
-  final ValueChanged<String?> onAdvance;
+String _statusLabel(String status) => switch (status) {
+  'PENDING' => 'Menunggu pembayaran',
+  'PAID' => 'Pembayaran lunas',
+  'PROCESSING' => 'Sedang diproses',
+  'PACKED' => 'Sudah dikemas',
+  'COURIER_BOOKED' => 'Menunggu kurir',
+  'SHIPPED' => 'Dalam pengiriman',
+  'DELIVERED' => 'Terkirim',
+  'READY_FOR_PICKUP' => 'Siap diambil',
+  'PICKED_UP' => 'Sudah diambil',
+  'CANCELLED' => 'Dibatalkan',
+  _ => status,
+};
 
-  @override
-  State<_OrderCard> createState() => _OrderCardState();
-}
+String? _nextAction(String? status) => switch (status) {
+  'PROCESSING' => 'Mulai proses',
+  'PACKED' => 'Tandai sudah dikemas',
+  'COURIER_BOOKED' => 'Masukkan resi & kirim',
+  'SHIPPED' => 'Tandai terkirim',
+  'READY_FOR_PICKUP' => 'Tandai siap diambil',
+  'PICKED_UP' => 'Tandai sudah diambil',
+  _ => null,
+};
 
-class _OrderCardState extends State<_OrderCard> {
-  final _resi = TextEditingController();
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({
+    required this.order,
+    required this.updating,
+    required this.onAdvance,
+  });
 
-  @override
-  void dispose() {
-    _resi.dispose();
-    super.dispose();
-  }
-
-  Widget _statusBadge(AdminOrderStatus status) => switch (status) {
-        AdminOrderStatus.paid =>
-          SolidBadge(label: status.label, color: GreenLoopColors.blue),
-        AdminOrderStatus.awaitingPayment =>
-          SolidBadge(label: status.label, color: GreenLoopColors.amber),
-        AdminOrderStatus.shipping => _SoftBadge(
-            label: status.label,
-            background: GreenLoopColors.blue100,
-            foreground: GreenLoopColors.blue),
-        _ => _SoftBadge(label: status.label),
-      };
+  final AdminShopOrder order;
+  final bool updating;
+  final VoidCallback onAdvance;
 
   @override
   Widget build(BuildContext context) {
-    final order = widget.order;
+    final next = _nextStatus(order);
+    final isPickup = order.method == 'self_pickup';
+    final code = order.id.length > 10
+        ? order.id.substring(0, 10).toUpperCase()
+        : order.id.toUpperCase();
+    final delivery = isPickup
+        ? 'Ambil sendiri${order.pickupDate.isEmpty ? '' : ' · ${order.pickupDate}'}'
+        : '${order.courierName} ${order.courierService}'.trim();
+
     return Container(
+      margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(14),
-      decoration: adminCardDecoration(),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: GreenLoopColors.border),
+        borderRadius: BorderRadius.circular(17),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(order.code, style: adminText(13, FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text('${order.customer} · ${order.customerType}',
-                        style: adminText(10, FontWeight.w400,
-                            color: GreenLoopColors.textMuted)),
-                  ],
+                child: Text(
+                  'Pesanan #$code',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              _statusBadge(order.status),
+              _StatusBadge(label: _statusLabel(order.status)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 5),
+          Text(
+            '${order.buyerName} · @${order.username}',
+            style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+          ),
+          const Divider(height: 20),
+          Text(
+            order.items.join(', '),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: Text('${order.itemCount} item · ${order.courier}',
-                    style: adminText(11, FontWeight.w400)),
+              const Icon(
+                Icons.payments_outlined,
+                size: 16,
+                color: GreenLoopColors.forest2,
               ),
-              Text(rupiahSpaced(order.total),
-                  style: adminText(12, FontWeight.w700,
-                      color: GreenLoopColors.green900)),
               const SizedBox(width: 6),
-              order.isPaid
-                  ? const TinyBadge(label: 'Lunas')
-                  : const TinyBadge(
-                      label: 'Menunggu',
-                      background: GreenLoopColors.background,
-                      foreground: GreenLoopColors.textMuted),
+              Text(
+                _formatPrice(order.amount),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: GreenLoopColors.forest2,
+                ),
+              ),
             ],
           ),
-          ..._action(order),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isPickup
+                    ? Icons.storefront_outlined
+                    : Icons.local_shipping_outlined,
+                size: 15,
+                color: GreenLoopColors.muted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  delivery.isEmpty
+                      ? 'Layanan pengiriman belum tercatat'
+                      : delivery,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: GreenLoopColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (order.trackingNumber.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              'Resi: ${order.trackingNumber}',
+              style: const TextStyle(
+                fontSize: 11,
+                color: GreenLoopColors.muted,
+              ),
+            ),
+          ],
+          if (order.paymentStatus != 'PAID')
+            const Padding(
+              padding: EdgeInsets.only(top: 9),
+              child: Text(
+                'Pesanan baru dapat diproses setelah pembayaran terkonfirmasi.',
+                style: TextStyle(fontSize: 11, color: Color(0xFF9A6500)),
+              ),
+            )
+          else if (next != null) ...[
+            const SizedBox(height: 11),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: updating ? null : onAdvance,
+                icon: updating
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.arrow_forward_rounded, size: 17),
+                label: Text(_nextAction(next)!),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
-
-  List<Widget> _action(AdminOrder order) {
-    switch (order.status) {
-      case AdminOrderStatus.awaitingPayment:
-        return [
-          const SizedBox(height: 10),
-          Text('Menunggu konsumen membayar via Midtrans.',
-              style: adminText(10, FontWeight.w400,
-                  color: GreenLoopColors.textMuted)),
-        ];
-      case AdminOrderStatus.paid:
-        return [
-          const SizedBox(height: 10),
-          _AdvanceButton(
-            label: 'Lanjut ke Sedang Disiapkan',
-            onTap: () => widget.onAdvance(null),
-          ),
-        ];
-      case AdminOrderStatus.preparing:
-        return [
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 40,
-            child: TextField(
-              controller: _resi,
-              style: adminText(13, FontWeight.w500),
-              decoration: InputDecoration(
-                hintText: 'No. resi',
-                hintStyle: adminText(13, FontWeight.w400,
-                    color: GreenLoopColors.textMuted),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          _AdvanceButton(
-            label: 'Lanjut ke Dalam Pengiriman',
-            onTap: () {
-              final resi = _resi.text.trim();
-              if (resi.isEmpty) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  const SnackBar(
-                      content: Text('Isi nomor resi sebelum mengirim.')),
-                );
-                return;
-              }
-              widget.onAdvance(resi);
-            },
-          ),
-        ];
-      case AdminOrderStatus.shipping:
-        return [
-          const SizedBox(height: 10),
-          Text('Resi ${order.trackingNumber ?? '-'}',
-              style: adminText(10, FontWeight.w400,
-                  color: GreenLoopColors.textMuted)),
-          const SizedBox(height: 10),
-          _AdvanceButton(
-            label: 'Tandai Terkirim',
-            onTap: () => widget.onAdvance(null),
-          ),
-        ];
-      case AdminOrderStatus.delivered:
-        return const [];
-    }
-  }
 }
 
-class _SoftBadge extends StatelessWidget {
-  const _SoftBadge({
+class _OrderMetric extends StatelessWidget {
+  const _OrderMetric({
     required this.label,
-    this.background = GreenLoopColors.green100,
-    this.foreground = GreenLoopColors.green700,
+    required this.value,
+    required this.icon,
   });
 
   final String label;
-  final Color background;
-  final Color foreground;
+  final String value;
+  final IconData icon;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(label,
-          style: adminText(10, FontWeight.w600, color: foreground, height: 1.2)),
-    );
-  }
-}
-
-class _AdvanceButton extends StatelessWidget {
-  const _AdvanceButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: GreenLoopColors.green700,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: GreenLoopColors.border),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        CircleAvatar(
+          radius: 18,
+          backgroundColor: GreenLoopColors.mint,
+          child: Icon(icon, size: 18, color: GreenLoopColors.forest2),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Flexible(
-                child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    style: adminText(12, FontWeight.w600,
-                        color: Colors.white, height: 1.3)),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(width: 6),
-              const Icon(LucideIcons.arrowRight, size: 14, color: Colors.white),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: GreenLoopColors.muted,
+                ),
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF2DE),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        fontSize: 9,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF9A6500),
+      ),
+    ),
+  );
+}
+
+class _OrdersNotice extends StatelessWidget {
+  const _OrdersNotice({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(23),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: GreenLoopColors.border),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      children: [
+        CircleAvatar(
+          radius: 25,
+          backgroundColor: GreenLoopColors.mint,
+          child: Icon(icon, color: GreenLoopColors.forest2),
+        ),
+        const SizedBox(height: 11),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 5),
+        Text(
+          detail,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted),
+        ),
+        if (action != null) action!,
+      ],
+    ),
+  );
+}
+
+String _formatPrice(int value) =>
+    'Rp ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';

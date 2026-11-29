@@ -7,17 +7,24 @@ class ShopProduct {
   const ShopProduct({
     required this.id,
     required this.name,
+    this.category = '',
     required this.description,
     required this.imageUrl,
     required this.price,
+    this.priceB2c,
+    this.priceB2b,
     required this.stock,
     required this.weightGrams,
   });
   final int id;
   final String name;
+  final String category;
   final String description;
   final String? imageUrl;
   final int price;
+  /// Prices set by Admin. Null means the API did not return that price.
+  final int? priceB2c;
+  final int? priceB2b;
   final int stock;
   final int weightGrams;
 
@@ -25,9 +32,16 @@ class ShopProduct {
       ShopProduct(
         id: _integer(json['id']),
         name: '${json['name'] ?? ''}',
+        category: '${json['category'] ?? ''}',
         description: '${json['description'] ?? ''}',
         imageUrl: _absoluteUrl(json['image_url'] as String?, baseUrl),
         price: _integer(json['price']),
+        priceB2c: json['price_b2c'] == null
+            ? null
+            : _integer(json['price_b2c']),
+        priceB2b: json['price_b2b'] == null
+            ? null
+            : _integer(json['price_b2b']),
         stock: _integer(json['stock']),
         weightGrams: _integer(json['weight_grams']),
       );
