@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
-import 'features/mitra/presentation/pickup_progress_timeline.dart';
 import 'shared/theme/greenloop_theme.dart';
 
 class DashboardMitraPage extends StatefulWidget {
@@ -490,11 +489,6 @@ class _ActivePickupCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 12),
-                    PickupProgressTimeline(
-                      status: pickup!.status,
-                      courierName: pickup!.courierName,
-                    ),
                   ],
                 ),
     );

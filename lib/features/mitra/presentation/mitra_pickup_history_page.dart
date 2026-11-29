@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
-import 'pickup_progress_timeline.dart';
 
 class MitraPickupHistoryPage extends StatefulWidget {
   const MitraPickupHistoryPage({
@@ -23,13 +21,7 @@ class MitraPickupHistoryPage extends StatefulWidget {
 }
 
 class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
-  static const _filters = [
-    'Semua',
-    'Menunggu',
-    'Dijadwalkan',
-    'Selesai',
-    'Sertifikat',
-  ];
+  static const _filters = ['Semua', 'Menunggu', 'Dijadwalkan', 'Selesai'];
   late final MitraPickupService _pickupService;
   final _searchController = TextEditingController();
   List<MitraPickupItem> _items = const [];
@@ -67,167 +59,6 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
     }
   }
 
-  Future<void> _editSchedule(MitraPickupItem item) async {
-    final today = DateTime.now();
-    final firstDate = DateTime(today.year, today.month, today.day);
-    var selectedDate = item.pickupDate.isBefore(firstDate)
-        ? firstDate
-        : item.pickupDate;
-    const slots = [
-      '08:00 - 10:00 WIB',
-      '10:00 - 12:00 WIB',
-      '13:00 - 15:00 WIB',
-      '15:00 - 17:00 WIB',
-    ];
-    var selectedSlot = slots.contains(item.timeSlot)
-        ? item.timeSlot
-        : slots.first;
-
-    final shouldSave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('Ubah jadwal ${item.code}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: selectedDate,
-                    firstDate: firstDate,
-                    lastDate: firstDate.add(const Duration(days: 365)),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => selectedDate = picked);
-                  }
-                },
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: Text(
-                  '${selectedDate.day.toString().padLeft(2, '0')}/'
-                  '${selectedDate.month.toString().padLeft(2, '0')}/'
-                  '${selectedDate.year}',
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (final slot in slots)
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(slot, style: const TextStyle(fontSize: 12)),
-                  value: slot,
-                  groupValue: selectedSlot,
-                  onChanged: (value) {
-                    if (value != null) setDialogState(() => selectedSlot = value);
-                  },
-                ),
-              const Text(
-                'Perubahan hanya bisa dilakukan sebelum kurir ditugaskan.',
-                style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Simpan jadwal'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (shouldSave != true) return;
-
-    try {
-      await _pickupService.reschedule(
-        pickupId: item.id,
-        date: selectedDate,
-        timeSlot: selectedSlot,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Jadwal penjemputan berhasil diperbarui.')),
-      );
-      await _loadHistory();
-    } on ApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Jadwal gagal diubah: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _downloadCertificate() async {
-    final url = Uri.parse(_pickupService.baseUrl).resolve(
-      '/api/pickups/certificate/download/',
-    );
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Unduh sertifikat'),
-        content: SelectableText(url.toString()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _cancelPickup(MitraPickupItem item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Batalkan ${item.code}?'),
-        content: const Text(
-          'Pengajuan hanya bisa dibatalkan sebelum kurir ditugaskan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Kembali'),
-          ),
-          FilledButton.tonal(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Batalkan pengajuan'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    try {
-      await _pickupService.cancel(item.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pengajuan berhasil dibatalkan.')),
-      );
-      await _loadHistory();
-    } on ApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
-      }
-    }
-  }
-
   List<MitraPickupItem> get _visibleItems {
     final query = _searchController.text.trim().toLowerCase();
     return _items.where((item) {
@@ -235,8 +66,6 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
         'Menunggu' => item.status == 'PENDING',
         'Dijadwalkan' => const {'APPROVED', 'SCHEDULED', 'IN_PROGRESS'}.contains(item.status),
         'Selesai' => item.status == 'COMPLETED',
-        'Sertifikat' => item.status == 'COMPLETED' &&
-            item.certificateUrl?.isNotEmpty == true,
         _ => true,
       };
       final matchesQuery = query.isEmpty ||
@@ -249,13 +78,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final completedCount = _items.where((item) => item.status == 'COMPLETED').length;
-    final verifiedWeight = _items
-        .where((item) => item.status == 'COMPLETED')
-        .fold<double>(0, (sum, item) => sum + (item.actualWeight ?? 0));
-    final availableFilters = completedCount >= 10
-        ? _filters
-        : _filters.where((filter) => filter != 'Sertifikat').toList();
+    final totalWeight = _items.fold<double>(0, (sum, item) => sum + item.estimatedWeight);
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(
@@ -275,9 +98,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             Text(
-              _loading
-                  ? 'Memuat riwayat...'
-                  : '${_items.length} penjemputan · ${verifiedWeight.toStringAsFixed(1)} kg terverifikasi',
+              _loading ? 'Memuat riwayat...' : '${_items.length} pengajuan · ${totalWeight.toStringAsFixed(1)} kg estimasi',
               style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted),
             ),
             const SizedBox(height: 14),
@@ -306,7 +127,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
-                for (final filter in availableFilters) ...[
+                for (final filter in _filters) ...[
                   ChoiceChip(
                     label: Text(filter),
                     selected: _selectedFilter == filter,
@@ -341,17 +162,9 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
               )
             else if (_visibleItems.isEmpty)
               _HistoryMessage(
-                icon: _selectedFilter == 'Sertifikat'
-                    ? Icons.workspace_premium_outlined
-                    : Icons.receipt_long_outlined,
-                title: _selectedFilter == 'Sertifikat'
-                    ? 'Sertifikat belum tersedia'
-                    : _items.isEmpty
-                        ? 'Belum ada pengajuan'
-                        : 'Pengajuan tidak ditemukan',
-                message: _selectedFilter == 'Sertifikat'
-                    ? 'Sertifikat akan muncul setelah penjemputan ke-10 selesai dan file sertifikat tersedia.'
-                    : _items.isEmpty
+                icon: Icons.receipt_long_outlined,
+                title: _items.isEmpty ? 'Belum ada pengajuan' : 'Pengajuan tidak ditemukan',
+                message: _items.isEmpty
                     ? 'Pengajuan yang berhasil dikirim akan muncul di sini bersama statusnya.'
                     : 'Coba ubah kata pencarian atau filter status.',
                 actionLabel: _items.isEmpty ? 'Ajukan Penjemputan' : null,
@@ -359,14 +172,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
               )
             else
               for (final item in _visibleItems) ...[
-                _PickupHistoryCard(
-                  item: item,
-                  onEdit: item.canReschedule ? () => _editSchedule(item) : null,
-                  onCancel: item.canCancel ? () => _cancelPickup(item) : null,
-                  onDownloadCertificate: _selectedFilter == 'Sertifikat'
-                      ? _downloadCertificate
-                      : null,
-                ),
+                _PickupHistoryCard(item: item),
                 const SizedBox(height: 9),
               ],
           ],
@@ -377,17 +183,9 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
 }
 
 class _PickupHistoryCard extends StatelessWidget {
-  const _PickupHistoryCard({
-    required this.item,
-    this.onEdit,
-    this.onCancel,
-    this.onDownloadCertificate,
-  });
+  const _PickupHistoryCard({required this.item});
 
   final MitraPickupItem item;
-  final VoidCallback? onEdit;
-  final VoidCallback? onCancel;
-  final VoidCallback? onDownloadCertificate;
 
   @override
   Widget build(BuildContext context) {
@@ -418,70 +216,12 @@ class _PickupHistoryCard extends StatelessWidget {
         const SizedBox(height: 7),
         Text('$day/$month · ${item.timeSlot}', style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
         const SizedBox(height: 4),
-        Text(
-          '${item.wasteTypeLabel} · '
-          '${item.status == 'COMPLETED' && item.actualWeight != null ? 'aktual ${item.actualWeight!.toStringAsFixed(1)}' : 'estimasi ${item.estimatedWeight.toStringAsFixed(1)}'} kg',
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+        Text('${item.wasteTypeLabel} · ${item.estimatedWeight.toStringAsFixed(1)} kg', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text('Armada: ${item.vehicle}', style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
         if (item.notes.isNotEmpty) ...[
           const SizedBox(height: 5),
           Text(item.notes, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
-        ],
-        const SizedBox(height: 12),
-        PickupProgressTimeline(
-          status: item.status,
-          courierName: item.courierName,
-        ),
-        if (onDownloadCertificate != null) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onDownloadCertificate,
-              icon: const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Unduh sertifikat GreenLoop (.png)'),
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: GreenLoopColors.forest2,
-              ),
-            ),
-          ),
-        ],
-        if (onEdit != null || onCancel != null) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (onEdit != null)
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_calendar_outlined, size: 16),
-                    label: const Text('Ubah jadwal'),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      foregroundColor: GreenLoopColors.forest2,
-                    ),
-                  ),
-                ),
-              if (onEdit != null && onCancel != null)
-                const SizedBox(width: 8),
-              if (onCancel != null)
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onCancel,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Batalkan'),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      foregroundColor: const Color(0xFFD9534F),
-                      side: const BorderSide(color: Color(0xFFF3C8C5)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
         ],
       ]),
     );

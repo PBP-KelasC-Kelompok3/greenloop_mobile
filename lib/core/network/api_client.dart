@@ -84,9 +84,13 @@ class ApiException implements Exception {
 /// Supports Flutter Web cross-origin cookies via BrowserClient with credentials enabled.
 class ApiClient {
   ApiClient({
-    this.baseUrl = 'http://localhost:8000',
+    String? baseUrl,
     http.Client? client,
-  }) : _client = client ?? createClient();
+  })  : baseUrl = baseUrl ?? const String.fromEnvironment(
+          'API_BASE_URL',
+          defaultValue: 'http://localhost:8000',
+        ),
+        _client = client ?? createClient();
 
   String baseUrl;
   final http.Client _client;
@@ -121,10 +125,19 @@ class ApiClient {
     }
 
     final uri = _buildUri('/api/auth/csrf/');
-    final response = await _client.get(
-      uri,
-      headers: const {'Accept': 'application/json'},
-    );
+    late final http.Response response;
+    try {
+      response = await _client.get(
+        uri,
+        headers: const {'Accept': 'application/json'},
+      );
+    } on http.ClientException catch (error) {
+      throw ApiException(
+        statusCode: 0,
+        message:
+            'Tidak dapat terhubung ke server ($uri). Pastikan backend berjalan dan mengizinkan CORS untuk aplikasi ini. Detail: ${error.message}',
+      );
+    }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final decoded = jsonDecode(response.body);
@@ -185,42 +198,48 @@ class ApiClient {
     };
 
     final payload = body is String || body == null ? body as String? : jsonEncode(body);
-    final response = await _client.post(uri, headers: mergedHeaders, body: payload);
+    var response = await _client.post(uri, headers: mergedHeaders, body: payload);
+    if (requireCsrf && response.statusCode == 403) {
+      token = await fetchCsrfToken(force: true);
+      response = await _client.post(
+        uri,
+        headers: {...mergedHeaders, 'X-CSRFToken': token},
+        body: payload,
+      );
+    }
 
     _extractCsrfFromResponse(response);
     return response;
   }
 
-  /// Submit regular form fields as Django `request.POST` data with CSRF support.
+  /// POST form-encoded fields for legacy Django views that read request.POST.
   Future<http.Response> postForm(
     String path, {
     required Map<String, String> fields,
-    Map<String, String>? headers,
     bool requireCsrf = true,
   }) async {
     final uri = _buildUri(path);
     var token = requireCsrf ? await fetchCsrfToken() : null;
 
     Future<http.Response> sendRequest() => _client.post(
-      uri,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'X-CSRFToken': ?token,
-        ...?headers,
-      },
-      body: fields,
-    );
+          uri,
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            if (token != null) 'X-CSRFToken': token,
+          },
+          body: fields,
+        );
 
     var response = await sendRequest();
     if (requireCsrf && response.statusCode == 403) {
       token = await fetchCsrfToken(force: true);
       response = await sendRequest();
     }
-
     _extractCsrfFromResponse(response);
     return response;
   }
+
   /// Send a multipart POST containing one upload and CSRF protection.
   Future<http.Response> postMultipart(
     String path, {
@@ -280,7 +299,17 @@ class ApiClient {
     };
 
     final payload = body is String || body == null ? body as String? : jsonEncode(body);
-    final response = await _client.patch(uri, headers: mergedHeaders, body: payload);
+    var response = await _client.patch(uri, headers: mergedHeaders, body: payload);
+    if (requireCsrf && response.statusCode == 403) {
+      // A 403 can happen when Django rotated the cookie after an existing
+      // session was established. Refresh once and retry with the matching token.
+      token = await fetchCsrfToken(force: true);
+      response = await _client.patch(
+        uri,
+        headers: {...mergedHeaders, 'X-CSRFToken': token},
+        body: payload,
+      );
+    }
 
     _extractCsrfFromResponse(response);
     return response;

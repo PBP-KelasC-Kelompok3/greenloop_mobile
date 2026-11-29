@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/app/app.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
+import 'package:greenloop_mobile/core/widgets/gl_components.dart';
 import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
 import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/home/presentation/home_pages.dart';
+import 'package:greenloop_mobile/features/mitra/presentation/mitra_edit_profile_page.dart';
 import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -20,31 +22,32 @@ void main() {
       findsOneWidget,
     );
 
-    final loginButton = find.text('Saya sudah punya akun');
+    final loginButton = find.text('Masuk');
     await tester.ensureVisible(loginButton);
     await tester.tap(loginButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    expect(find.text('Masuk ke GreenLoop'), findsOneWidget);
     expect(find.byKey(const Key('login-email')), findsOneWidget);
 
-    await tester.pageBack();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
 
-    final registerButton = find.text('Daftar sebagai Mitra');
+    final registerButton = find.text('Daftar Akun');
     await tester.ensureVisible(registerButton);
     await tester.tap(registerButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Gabung dengan GreenLoop'), findsOneWidget);
+    expect(find.text('Daftar Akun'), findsOneWidget);
+    expect(find.text('Daftar sebagai Mitra'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Nama Usaha'),
+      find.text('Nama usaha'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('Nama Usaha'), findsOneWidget);
+    expect(find.text('Nama usaha'), findsOneWidget);
     expect(find.text('Admin'), findsNothing);
   });
 
@@ -97,19 +100,26 @@ void main() {
 
     final authService = AuthService(apiClient: ApiClient(client: mockClient));
 
-    await tester.pumpWidget(MaterialApp(
-      home: LoginPage(authService: authService),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: LoginPage(authService: authService)),
+    );
 
     await tester.enterText(find.byKey(const Key('login-email')), 'budi');
-    await tester.enterText(find.byKey(const Key('login-password')), 'secret123');
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      'secret123',
+    );
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginPage), findsNothing);
     expect(find.byType(RoleNavigationPage), findsOneWidget);
-    expect(find.text('Ruang Courier di GreenLoop'), findsOneWidget);
+    expect(find.text('Halo, Budi 👋'), findsOneWidget);
+    expect(find.text('Status Tugas'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Rute'), findsOneWidget);
+    expect(find.text('Rekap'), findsOneWidget);
   });
 
   testWidgets('registration fields follow selected role', (tester) async {
@@ -117,43 +127,41 @@ void main() {
 
     expect(find.text('Admin'), findsNothing);
 
-    await tester.ensureVisible(find.text('Mitra'));
-    await tester.tap(find.text('Mitra'));
+    await tester.tap(find.byKey(const Key('register-role-mitra')));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Nama Usaha'),
+      find.text('Nama usaha'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('Nama Usaha'), findsOneWidget);
-    expect(find.text('Plat Nomor'), findsNothing);
+    expect(find.text('Nama usaha'), findsOneWidget);
+    expect(find.text('Nomor polisi'), findsNothing);
 
     await tester.scrollUntilVisible(
-      find.text('Alamat Lengkap'),
+      find.text('Alamat lengkap'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('Alamat Lengkap'), findsOneWidget);
+    expect(find.text('Alamat lengkap'), findsOneWidget);
 
     // Kembali ke bagian pilihan role.
     await tester.drag(find.byType(ListView), const Offset(0, 1400));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Courier'));
-    await tester.tap(find.text('Courier'));
+    await tester.tap(find.byKey(const Key('register-role-courier')));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Plat Nomor'),
+      find.text('Nomor polisi'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('Plat Nomor'), findsOneWidget);
-    expect(find.text('Nama Usaha'), findsNothing);
+    expect(find.text('Nomor polisi'), findsOneWidget);
+    expect(find.text('Nama usaha'), findsNothing);
   });
 
   testWidgets('registration navigates to RoleNavigationPage on success', (
@@ -192,33 +200,28 @@ void main() {
 
     final authService = AuthService(apiClient: ApiClient(client: mockClient));
 
-    await tester.pumpWidget(MaterialApp(
-      home: RegisterPage(authService: authService),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: RegisterPage(authService: authService)),
+    );
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Username'),
+      find.byKey(const Key('register-username')),
       'newbie',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email'),
+      find.byKey(const Key('register-email')),
       'newbie@example.com',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Kata sandi'),
+      find.byKey(const Key('register-password1')),
       'password123',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Ulangi kata sandi'),
+      find.byKey(const Key('register-password2')),
       'password123',
     );
 
-    await tester.scrollUntilVisible(
-      find.widgetWithText(FilledButton, 'Daftar'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.tap(find.byKey(const Key('register-submit')));
     await tester.pumpAndSettle();
 
     expect(find.byType(RegisterPage), findsNothing);
@@ -238,7 +241,7 @@ void main() {
     await tester.tap(loginButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    expect(find.text('Masuk ke GreenLoop'), findsOneWidget);
   });
 
   testWidgets('mitra navigation opens profile and edit profile', (
@@ -248,10 +251,15 @@ void main() {
       const MaterialApp(home: RoleNavigationPage(role: UserRole.mitra)),
     );
 
-    expect(find.text('Jemput'), findsOneWidget);
-    expect(find.text('Belanja'), findsOneWidget);
+    // Label tab dicari di dalam tab bar; Beranda Mitra juga punya shortcut
+    // "Belanja".
+    Finder tab(String label) =>
+        find.descendant(of: find.byType(GLTabBar), matching: find.text(label));
 
-    await tester.tap(find.text('Profil'));
+    expect(tab('Jemput'), findsOneWidget);
+    expect(tab('Belanja'), findsOneWidget);
+
+    await tester.tap(tab('Profil'));
     await tester.pumpAndSettle();
 
     expect(
@@ -262,16 +270,9 @@ void main() {
     await tester.tap(find.byTooltip('Edit profil'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EditProfilePage), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('Informasi Mitra'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-
-    expect(find.text('Informasi Mitra'), findsOneWidget);
-    expect(find.text('Nama Usaha'), findsOneWidget);
+    // Profil Mitra (halaman Filza) membuka form edit khusus Mitra.
+    expect(find.byType(MitraEditProfilePage), findsOneWidget);
+    expect(find.text('Nama usaha'), findsWidgets);
   });
 
   testWidgets('logout in ProfilePage logs out and returns to WelcomePage', (
@@ -317,9 +318,11 @@ void main() {
     await authService.login(username: 'logout_user', password: 'password');
     expect(authService.isAuthenticated, isTrue);
 
-    await tester.pumpWidget(MaterialApp(
-      home: ProfilePage(role: UserRole.consumer, authService: authService),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfilePage(role: UserRole.consumer, authService: authService),
+      ),
+    );
 
     expect(find.text('logout_user'), findsOneWidget);
 
@@ -362,14 +365,15 @@ void main() {
 
       final authService = AuthService(apiClient: ApiClient(client: mockClient));
 
-      await tester.pumpWidget(MaterialApp(
-        home: WelcomePage(authService: authService),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(home: WelcomePage(authService: authService)),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(WelcomePage), findsNothing);
       expect(find.byType(RoleNavigationPage), findsOneWidget);
-      expect(find.text('Ruang Courier di GreenLoop'), findsOneWidget);
+      expect(find.text('Halo, Budi 👋'), findsOneWidget);
+      expect(find.text('Status Tugas'), findsOneWidget);
     },
   );
 
@@ -391,9 +395,9 @@ void main() {
 
       final authService = AuthService(apiClient: ApiClient(client: mockClient));
 
-      await tester.pumpWidget(MaterialApp(
-        home: WelcomePage(authService: authService),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(home: WelcomePage(authService: authService)),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(WelcomePage), findsOneWidget);
@@ -410,9 +414,9 @@ void main() {
 
       final authService = AuthService(apiClient: ApiClient(client: mockClient));
 
-      await tester.pumpWidget(MaterialApp(
-        home: WelcomePage(authService: authService),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(home: WelcomePage(authService: authService)),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(WelcomePage), findsOneWidget);

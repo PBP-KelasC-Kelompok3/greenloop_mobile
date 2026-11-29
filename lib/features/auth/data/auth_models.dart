@@ -89,8 +89,14 @@ class MitraProfileData {
     this.phoneNumber,
     this.operationalHours,
     this.courierNotes,
-    this.kecamatan,
+    this.provinsi,
     this.kota,
+    this.kecamatan,
+    this.kelurahan,
+    this.addressDetail,
+    this.latitude,
+    this.longitude,
+    this.locationLocked = false,
   });
 
   final String? businessName;
@@ -99,8 +105,14 @@ class MitraProfileData {
   final String? phoneNumber;
   final String? operationalHours;
   final String? courierNotes;
-  final String? kecamatan;
+  final String? provinsi;
   final String? kota;
+  final String? kecamatan;
+  final String? kelurahan;
+  final String? addressDetail;
+  final double? latitude;
+  final double? longitude;
+  final bool locationLocked;
 
   factory MitraProfileData.fromJson(Map<String, dynamic> json) =>
       MitraProfileData(
@@ -110,8 +122,14 @@ class MitraProfileData {
         phoneNumber: json['phone_number'] as String?,
         operationalHours: json['operational_hours'] as String?,
         courierNotes: json['courier_notes'] as String?,
-        kecamatan: json['kecamatan'] as String?,
+        provinsi: json['provinsi'] as String?,
         kota: json['kota'] as String?,
+        kecamatan: json['kecamatan'] as String?,
+        kelurahan: json['kelurahan'] as String?,
+        addressDetail: json['address_detail'] as String?,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        locationLocked: json['location_locked'] as bool? ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -121,8 +139,14 @@ class MitraProfileData {
         'phone_number': ?phoneNumber,
         'operational_hours': ?operationalHours,
         'courier_notes': ?courierNotes,
-        'kecamatan': ?kecamatan,
+        'provinsi': ?provinsi,
         'kota': ?kota,
+        'kecamatan': ?kecamatan,
+        'kelurahan': ?kelurahan,
+        'address_detail': ?addressDetail,
+        'latitude': ?latitude,
+        'longitude': ?longitude,
+        'location_locked': locationLocked,
       };
 
   MitraProfileData copyWith({
@@ -132,8 +156,14 @@ class MitraProfileData {
     String? phoneNumber,
     String? operationalHours,
     String? courierNotes,
-    String? kecamatan,
+    String? provinsi,
     String? kota,
+    String? kecamatan,
+    String? kelurahan,
+    String? addressDetail,
+    double? latitude,
+    double? longitude,
+    bool? locationLocked,
   }) =>
       MitraProfileData(
         businessName: businessName ?? this.businessName,
@@ -142,8 +172,14 @@ class MitraProfileData {
         phoneNumber: phoneNumber ?? this.phoneNumber,
         operationalHours: operationalHours ?? this.operationalHours,
         courierNotes: courierNotes ?? this.courierNotes,
-        kecamatan: kecamatan ?? this.kecamatan,
+        provinsi: provinsi ?? this.provinsi,
         kota: kota ?? this.kota,
+        kecamatan: kecamatan ?? this.kecamatan,
+        kelurahan: kelurahan ?? this.kelurahan,
+        addressDetail: addressDetail ?? this.addressDetail,
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        locationLocked: locationLocked ?? this.locationLocked,
       );
 }
 
@@ -152,29 +188,41 @@ class CourierProfileData {
   const CourierProfileData({
     this.plateNumber,
     this.vehicleType,
+    this.isApproved,
+    this.isOnDuty,
   });
 
   final String? plateNumber;
   final String? vehicleType;
+  final bool? isApproved;
+  final bool? isOnDuty;
 
   factory CourierProfileData.fromJson(Map<String, dynamic> json) =>
       CourierProfileData(
         plateNumber: json['plate_number'] as String?,
         vehicleType: json['vehicle_type'] as String?,
+        isApproved: json['is_approved'] as bool?,
+        isOnDuty: json['is_on_duty'] as bool?,
       );
 
   Map<String, dynamic> toJson() => {
         'plate_number': ?plateNumber,
         'vehicle_type': ?vehicleType,
+        'is_approved': ?isApproved,
+        'is_on_duty': ?isOnDuty,
       };
 
   CourierProfileData copyWith({
     String? plateNumber,
     String? vehicleType,
+    bool? isApproved,
+    bool? isOnDuty,
   }) =>
       CourierProfileData(
         plateNumber: plateNumber ?? this.plateNumber,
         vehicleType: vehicleType ?? this.vehicleType,
+        isApproved: isApproved ?? this.isApproved,
+        isOnDuty: isOnDuty ?? this.isOnDuty,
       );
 }
 

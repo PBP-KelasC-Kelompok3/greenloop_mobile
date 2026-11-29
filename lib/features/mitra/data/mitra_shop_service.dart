@@ -268,15 +268,28 @@ class MitraShopService {
   }
 
   Future<List<ShopShippingOption>> shippingOptions(String destinationId) async {
-    final options = await allShippingOptions(destinationId);
-    return options
-        .where((option) =>
-            const {'jne', 'jnt'}.contains(option.courierCode.toLowerCase()))
+    final data = _decode(
+      await _api.post(
+        '/katalog/api/shipping/calculate/',
+        body: {'destination_id': destinationId},
+      ),
+    );
+    return (data['options'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) =>
+              ShopShippingOption.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .where(
+          (option) =>
+              const {'jne', 'jnt'}.contains(option.courierCode.toLowerCase()),
+        )
         .toList(growable: false);
   }
 
-  /// Returns every courier option configured by RajaOngkir. Consumer checkout
-  /// uses this; the Mitra flow keeps its existing JNE/J&T-only restriction.
+  /// Returns every courier service available for a destination.
+  /// Consumer checkout uses this method; Mitra checkout keeps its JNE/J&T
+  /// restriction in [shippingOptions].
   Future<List<ShopShippingOption>> allShippingOptions(
     String destinationId,
   ) async {
@@ -304,20 +317,20 @@ class MitraShopService {
     String destinationLabel = '',
     ShopShippingOption? shipping,
     DateTime? pickupDate,
+    String voucherCode = '',
   }) async {
     final fields = <String, String>{
       'recipient_name': recipient.trim(),
       'phone': phone.trim(),
       'fulfillment_method': method,
     };
+    if (voucherCode.trim().isNotEmpty) {
+      fields['voucher_code'] = voucherCode.trim().toUpperCase();
+    }
     if (method == 'self_pickup') {
-      if (pickupDate != null) {
-        fields['pickup_date'] = [
-          pickupDate.year.toString().padLeft(4, '0'),
-          pickupDate.month.toString().padLeft(2, '0'),
-          pickupDate.day.toString().padLeft(2, '0'),
-        ].join('-');
-      }
+      if (pickupDate != null)
+        fields['pickup_date'] =
+            '${pickupDate.year.toString().padLeft(4, '0')}-${pickupDate.month.toString().padLeft(2, '0')}-${pickupDate.day.toString().padLeft(2, '0')}';
     } else {
       fields.addAll({
         'shipping_address': address.trim(),

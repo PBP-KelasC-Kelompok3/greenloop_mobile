@@ -28,6 +28,22 @@ class GreenLoopColors {
   // lain yang masih memakai token lama tidak ikut berubah.
   static const textInk = Color(0xFF16281B);
   static const textMuted = Color(0xFF5E6E62);
+
+  // Token warna dari variabel Figma "GreenLoop Mobile" (color/*).
+  static const green900 = Color(0xFF123A20);
+  static const green700 = Color(0xFF1E5B2E);
+  static const green100 = Color(0xFFE7F3E1);
+  static const green50 = Color(0xFFF3F8EF);
+  static const green500 = Color(0xFF3D8B47);
+  static const lime = Color(0xFFB5E07A);
+  static const background = Color(0xFFF6F8F3);
+  static const cardBorder = Color(0xFFDCE5D7);
+  static const amber = Color(0xFFE89B2A);
+  static const amber100 = Color(0xFFFDF1DC);
+  static const red = Color(0xFFD9534F);
+  static const red100 = Color(0xFFFBE6E5);
+  static const blue = Color(0xFF3B82C4);
+  static const blue100 = Color(0xFFE3EFFA);
 }
 
 /// Typography GreenLoop.
@@ -137,25 +153,28 @@ class GreenLoopTheme {
           horizontal: 14,
           vertical: 14,
         ),
+        // Figma: field putih, border #DCE5D7, fokus border hijau 1.5
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: GreenLoopColors.border,
+            color: GreenLoopColors.cardBorder,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: GreenLoopColors.border,
+            color: GreenLoopColors.cardBorder,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: GreenLoopColors.forest2,
-            width: 1.4,
+            color: Color(0xFF3D8B47),
+            width: 1.5,
           ),
         ),
+        prefixIconColor: GreenLoopColors.textInk,
+        suffixIconColor: GreenLoopColors.textInk,
       ),
 
       // Teks tombol: 15 / SemiBold (Figma: Mobile/Button)

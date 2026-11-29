@@ -14,9 +14,6 @@ class MitraPickupItem {
     required this.vehicle,
     required this.status,
     required this.statusLabel,
-    this.actualWeight,
-    this.courierName,
-    this.certificateUrl,
     this.notes = '',
   });
 
@@ -29,9 +26,6 @@ class MitraPickupItem {
   final String vehicle;
   final String status;
   final String statusLabel;
-  final double? actualWeight;
-  final String? courierName;
-  final String? certificateUrl;
   final String notes;
 
   String get code => 'PK-${id.toString().padLeft(4, '0')}';
@@ -46,24 +40,14 @@ class MitraPickupItem {
         vehicle: json['armada'] as String? ?? '',
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
-        actualWeight: (json['actual_weight'] as num?)?.toDouble(),
-        courierName: json['courier_name'] as String?,
-        certificateUrl: json['certificate_url'] as String?,
         notes: json['notes'] as String? ?? '',
       );
-
-  bool get canReschedule =>
-      status == 'PENDING' || (status == 'APPROVED' && courierName == null);
-
-  bool get canCancel => canReschedule;
 }
 
 class MitraPickupService {
   MitraPickupService(this._authService);
 
   final AuthService _authService;
-
-  String get baseUrl => _authService.apiClient.baseUrl;
 
   Future<MitraPickupItem> create({
     required Map<String, String> fields,
@@ -96,36 +80,4 @@ class MitraPickupService {
     }
     throw ApiException.fromResponse(response);
   }
-
-  Future<void> reschedule({
-    required int pickupId,
-    required DateTime date,
-    required String timeSlot,
-  }) async {
-    final response = await _authService.apiClient.postForm(
-      '/api/pickups/$pickupId/reschedule/',
-      fields: {
-        'pickup_date': _formatDate(date),
-        'pickup_time_slot': timeSlot,
-      },
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException.fromResponse(response);
-    }
-  }
-
-  Future<void> cancel(int pickupId) async {
-    final response = await _authService.apiClient.postForm(
-      '/api/pickups/$pickupId/cancel/',
-      fields: const {},
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException.fromResponse(response);
-    }
-  }
-
-  String _formatDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 }
