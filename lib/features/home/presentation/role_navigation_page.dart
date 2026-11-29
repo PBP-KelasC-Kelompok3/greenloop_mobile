@@ -56,8 +56,6 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   List<GLTabItem> get _tabs => glTabsByRole[_tabRole]!;
 
-  AuthService get _auth => widget.authService ?? defaultAuthService;
-
   void _selectTab(int index) => setState(() {
     _selectedIndex = index;
     _showAdminProfile = false;
@@ -160,7 +158,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       case (GLTabRole.admin, 'Produk'):
         return AdminCatalogPage(authService: widget.authService);
       case (GLTabRole.admin, 'Pesanan'):
-        return AdminOrdersPage(authService: widget.authService);
+        return const AdminOrdersPage();
 
       // --- Umum -------------------------------------------------------------
       case (_, 'Profil'):
