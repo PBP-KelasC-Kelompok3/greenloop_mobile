@@ -132,16 +132,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _logout() async {
+    late final String message;
     try {
-      await _auth.logout();
+      message = logoutResultMessage(await _auth.logout());
     } catch (_) {
-      // Returning to login also lets the user retry if the server is offline.
+      message = logoutUnconfirmedMessage;
     }
     if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => LoginPage(authService: _auth)),
       (route) => false,
     );
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

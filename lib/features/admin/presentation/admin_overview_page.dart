@@ -82,16 +82,19 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   }
 
   Future<void> _logout() async {
+    late final String message;
     try {
-      await _auth.logout();
+      message = logoutResultMessage(await _auth.logout());
     } catch (_) {
-      // Layar masuk tetap dapat dibuka saat server sedang tidak tersedia.
+      message = logoutUnconfirmedMessage;
     }
     if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => LoginPage(authService: _auth)),
       (_) => false,
     );
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _openProfile() {
@@ -410,36 +413,39 @@ class _DashboardAction extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    dense: false,
-    visualDensity: const VisualDensity(vertical: -2),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-    onTap: onTap,
-    leading: Container(
-      width: 29,
-      height: 29,
-      decoration: BoxDecoration(
-        color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
-        borderRadius: BorderRadius.circular(7),
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: ListTile(
+      dense: false,
+      visualDensity: const VisualDensity(vertical: -2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      onTap: onTap,
+      leading: Container(
+        width: 29,
+        height: 29,
+        decoration: BoxDecoration(
+          color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Icon(
+          icon,
+          size: 17,
+          color: danger ? Colors.white : GreenLoopColors.forest2,
+        ),
       ),
-      child: Icon(
-        icon,
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: danger ? GreenLoopColors.red : GreenLoopColors.ink,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
         size: 17,
-        color: danger ? Colors.white : GreenLoopColors.forest2,
+        color: danger ? GreenLoopColors.red : GreenLoopColors.muted,
       ),
-    ),
-    title: Text(
-      title,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: danger ? GreenLoopColors.red : GreenLoopColors.ink,
-      ),
-    ),
-    trailing: Icon(
-      Icons.chevron_right,
-      size: 17,
-      color: danger ? GreenLoopColors.red : GreenLoopColors.muted,
     ),
   );
 }

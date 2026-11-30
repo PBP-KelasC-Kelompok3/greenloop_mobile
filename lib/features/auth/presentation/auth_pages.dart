@@ -8,8 +8,31 @@ import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../home/presentation/demo_login.dart';
 import '../../home/presentation/role_navigation_page.dart';
+import '../data/auth_models.dart';
 import '../services/auth_service.dart';
 import 'courier_pending_page.dart';
+
+/// Consistent feedback for every screen that exits an authenticated flow.
+String logoutResultMessage(LogoutResult result) {
+  if (result.browserManagedCookie) {
+    return result.serverSucceeded
+        ? 'Logout berhasil. Cookie HttpOnly dikelola oleh browser.'
+        : 'Server logout gagal; cookie HttpOnly dikelola browser dan belum dikonfirmasi terhapus.';
+  }
+
+  if (result.status == LogoutStatus.storageFailure) {
+    return result.serverSucceeded
+        ? 'Server logout berhasil, tetapi sesi tersimpan gagal dihapus dari perangkat.'
+        : 'Server logout dan penghapusan sesi tersimpan gagal; sesi mungkin pulih saat aplikasi dibuka lagi.';
+  }
+
+  return result.serverSucceeded
+      ? 'Logout berhasil. Sesi lokal dihapus dari perangkat.'
+      : 'Sesi lokal dihapus, tetapi server belum mengonfirmasi logout.';
+}
+
+const logoutUnconfirmedMessage =
+    'Logout tidak dapat dikonfirmasi. Periksa koneksi dan coba lagi.';
 
 enum PublicRegistrationRole { consumer, mitra, courier }
 
@@ -73,6 +96,9 @@ class WelcomePage extends StatefulWidget {
 
 class _WelcomePageState extends State<WelcomePage> {
   AuthService get _effectiveAuth => widget.authService ?? defaultAuthService;
+  bool _sessionUnavailable = false;
+  bool _sessionCleanupFailed = false;
+  bool _sessionCheckInProgress = false;
 
   @override
   void initState() {
@@ -83,17 +109,32 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   Future<void> _restoreSession() async {
-    final profile = await _effectiveAuth.checkSession();
-    if (profile != null && mounted) {
-      final navigator = Navigator.of(context);
-      navigator.pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => RoleNavigationPage(
-            role: profile.role,
-            authService: _effectiveAuth,
-          ),
-        ),
+    if (_sessionCheckInProgress) return;
+    setState(() => _sessionCheckInProgress = true);
+    try {
+      final result = await _effectiveAuth.checkSession(
+        force: _sessionUnavailable || _sessionCleanupFailed,
       );
+      if (!mounted) return;
+      if (result.isAuthenticated && result.profile != null) {
+        final navigator = Navigator.of(context);
+        navigator.pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => RoleNavigationPage(
+              role: result.profile!.role,
+              authService: _effectiveAuth,
+            ),
+          ),
+        );
+      } else {
+        setState(() {
+          _sessionUnavailable = result.status == SessionCheckStatus.unavailable;
+          _sessionCleanupFailed =
+              result.status == SessionCheckStatus.storageCleanupFailed;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _sessionCheckInProgress = false);
     }
   }
 
@@ -117,9 +158,9 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   void _openCatalog() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PublicCatalogPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const PublicCatalogPage()));
   }
 
   @override
@@ -137,9 +178,43 @@ class _WelcomePageState extends State<WelcomePage> {
                 const _OnboardingHero(),
                 const SizedBox(height: 14),
 
+                if (_sessionUnavailable || _sessionCleanupFailed) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _sessionCleanupFailed
+                              ? 'Sesi lama mungkin masih tersimpan di perangkat dan dapat muncul kembali saat aplikasi dibuka. Coba periksa lagi atau masuk kembali.'
+                              : 'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
+                          style: _text(
+                            12,
+                            FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _restoreSession(),
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
                 // Badge pilot project
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: GreenLoopColors.lime,
                     borderRadius: BorderRadius.circular(99),
@@ -155,8 +230,12 @@ class _WelcomePageState extends State<WelcomePage> {
                       const SizedBox(width: 4),
                       Text(
                         'Pilot Project · Kota Depok',
-                        style: _text(11, FontWeight.w600,
-                            color: GreenLoopColors.green900, height: 1.4),
+                        style: _text(
+                          11,
+                          FontWeight.w600,
+                          color: GreenLoopColors.green900,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),
@@ -165,7 +244,12 @@ class _WelcomePageState extends State<WelcomePage> {
 
                 Text(
                   'Ubah Limbah Organik Jadi Sabun yang Bermakna',
-                  style: _text(28, FontWeight.w700, color: Colors.white, height: 1.2),
+                  style: _text(
+                    28,
+                    FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -216,8 +300,11 @@ class _WelcomePageState extends State<WelcomePage> {
                           const TextSpan(text: 'Mau belanja aja? '),
                           TextSpan(
                             text: 'Lihat Katalog',
-                            style: _text(12, FontWeight.w600,
-                                color: GreenLoopColors.lime),
+                            style: _text(
+                              12,
+                              FontWeight.w600,
+                              color: GreenLoopColors.lime,
+                            ),
                           ),
                         ],
                       ),
@@ -348,7 +435,12 @@ class _SoapPackage extends StatelessWidget {
               Text(
                 'Sabun Cuci\nPiring',
                 textAlign: TextAlign.center,
-                style: _text(8, FontWeight.w600, color: Colors.white, height: 1.25),
+                style: _text(
+                  8,
+                  FontWeight.w600,
+                  color: Colors.white,
+                  height: 1.25,
+                ),
               ),
             ],
           ),
@@ -381,7 +473,11 @@ class _FloatingInfoCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [
-          BoxShadow(color: Color(0x1A123B21), blurRadius: 18, offset: Offset(0, 6)),
+          BoxShadow(
+            color: Color(0x1A123B21),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: Row(
@@ -395,14 +491,22 @@ class _FloatingInfoCard extends StatelessWidget {
               Text(
                 title,
                 style: titleBold
-                    ? _text(13, FontWeight.w700,
-                        color: GreenLoopColors.green900, height: 1.3)
+                    ? _text(
+                        13,
+                        FontWeight.w700,
+                        color: GreenLoopColors.green900,
+                        height: 1.3,
+                      )
                     : _text(12, FontWeight.w600, height: 1.3),
               ),
               Text(
                 subtitle,
-                style: _text(10, FontWeight.w400,
-                    color: GreenLoopColors.textMuted, height: 1.3),
+                style: _text(
+                  10,
+                  FontWeight.w400,
+                  color: GreenLoopColors.textMuted,
+                  height: 1.3,
+                ),
               ),
             ],
           ),
@@ -424,7 +528,12 @@ class _ImpactStat extends StatelessWidget {
     children: [
       Text(
         value,
-        style: _text(18, FontWeight.w700, color: GreenLoopColors.lime, height: 1.3),
+        style: _text(
+          18,
+          FontWeight.w700,
+          color: GreenLoopColors.lime,
+          height: 1.3,
+        ),
       ),
       Text(
         label,
@@ -475,6 +584,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _passwordVisible = false;
   bool _isLoading = false;
+  bool _bootstrapRetryPending = false;
   String? _errorMessage;
 
   AuthService get _effectiveAuth => widget.authService ?? defaultAuthService;
@@ -503,34 +613,29 @@ class _LoginPageState extends State<LoginPage> {
 
         if (!mounted) return;
 
-        // Role diambil dari backend untuk menentukan dashboard tujuan.
-        final navigator = Navigator.of(context);
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute<void>(
-            builder: (_) => RoleNavigationPage(
-              role: profile.role,
-              authService: _effectiveAuth,
-            ),
-          ),
-          (route) => false,
-        );
+        _openAuthenticatedHome(profile);
+      } on SessionBootstrapException {
+        if (!mounted) return;
+        setState(() {
+          _bootstrapRetryPending = true;
+          _errorMessage =
+              'Login berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; login tidak akan dikirim ulang.';
+        });
       } on ApiException catch (e) {
         if (!mounted) return;
         setState(() {
           _errorMessage = e.message;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       } catch (e) {
         if (!mounted) return;
         final msg = 'Terjadi kesalahan saat masuk: $e';
         setState(() {
           _errorMessage = msg;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
       } finally {
         if (mounted) {
           setState(() {
@@ -538,6 +643,35 @@ class _LoginPageState extends State<LoginPage> {
           });
         }
       }
+    }
+  }
+
+  void _openAuthenticatedHome(UserProfile profile) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => RoleNavigationPage(
+          role: profile.role,
+          authService: _effectiveAuth,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _retrySessionBootstrap() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final profile = await _effectiveAuth.retrySessionBootstrap();
+      if (mounted) _openAuthenticatedHome(profile);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Autentikasi sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+      });
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -558,19 +692,33 @@ class _LoginPageState extends State<LoginPage> {
 
                 Text(
                   'Masuk ke GreenLoop',
-                  style: _text(26, FontWeight.w700,
-                      color: GreenLoopColors.green900, height: 1.3),
+                  style: _text(
+                    26,
+                    FontWeight.w700,
+                    color: GreenLoopColors.green900,
+                    height: 1.3,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Satu akun untuk Mitra, Kurir, Konsumen, dan Admin. '
                   'Halaman tujuan menyesuaikan peran akunmu.',
-                  style: _text(13, FontWeight.w400, color: GreenLoopColors.textMuted),
+                  style: _text(
+                    13,
+                    FontWeight.w400,
+                    color: GreenLoopColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 18),
 
                 if (_errorMessage != null) ...[
                   _ErrorBanner(message: _errorMessage!),
+                  if (_bootstrapRetryPending)
+                    TextButton(
+                      key: const Key('login-retry-session-bootstrap'),
+                      onPressed: _isLoading ? null : _retrySessionBootstrap,
+                      child: const Text('Coba siapkan sesi lagi'),
+                    ),
                   const SizedBox(height: 18),
                 ],
 
@@ -617,7 +765,9 @@ class _LoginPageState extends State<LoginPage> {
                               });
                             },
                             icon: Icon(
-                              _passwordVisible ? LucideIcons.eyeOff : LucideIcons.eye,
+                              _passwordVisible
+                                  ? LucideIcons.eyeOff
+                                  : LucideIcons.eye,
                               size: 18,
                             ),
                           ),
@@ -638,16 +788,23 @@ class _LoginPageState extends State<LoginPage> {
 
                 Row(
                   children: [
-                    const Expanded(child: Divider(color: GreenLoopColors.cardBorder)),
+                    const Expanded(
+                      child: Divider(color: GreenLoopColors.cardBorder),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'belum punya akun?',
-                        style: _text(12, FontWeight.w400,
-                            color: GreenLoopColors.textMuted),
+                        style: _text(
+                          12,
+                          FontWeight.w400,
+                          color: GreenLoopColors.textMuted,
+                        ),
                       ),
                     ),
-                    const Expanded(child: Divider(color: GreenLoopColors.cardBorder)),
+                    const Expanded(
+                      child: Divider(color: GreenLoopColors.cardBorder),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -705,8 +862,10 @@ class _RoleDestinationCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Setelah masuk, kamu diarahkan ke:',
-              style: _text(12, FontWeight.w600, height: 1.3)),
+          Text(
+            'Setelah masuk, kamu diarahkan ke:',
+            style: _text(12, FontWeight.w600, height: 1.3),
+          ),
           for (final (icon, title, subtitle) in _rows) ...[
             const SizedBox(height: 10),
             Row(
@@ -725,11 +884,18 @@ class _RoleDestinationCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: _text(12, FontWeight.w600, height: 1.3)),
+                      Text(
+                        title,
+                        style: _text(12, FontWeight.w600, height: 1.3),
+                      ),
                       Text(
                         subtitle,
-                        style: _text(10, FontWeight.w400,
-                            color: GreenLoopColors.textMuted, height: 1.3),
+                        style: _text(
+                          10,
+                          FontWeight.w400,
+                          color: GreenLoopColors.textMuted,
+                          height: 1.3,
+                        ),
                       ),
                     ],
                   ),
@@ -761,12 +927,21 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.circleAlert, color: GreenLoopColors.red, size: 18),
+          const Icon(
+            LucideIcons.circleAlert,
+            color: GreenLoopColors.red,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: _text(13, FontWeight.w500, color: GreenLoopColors.red, height: 1.4),
+              style: _text(
+                13,
+                FontWeight.w500,
+                color: GreenLoopColors.red,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -785,8 +960,12 @@ class _NoteBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = tone == GLTone.green ? const Color(0xFFF3F8EF) : tone.background;
-    final foreground = tone == GLTone.amber ? GreenLoopColors.textInk : tone.foreground;
+    final background = tone == GLTone.green
+        ? const Color(0xFFF3F8EF)
+        : tone.background;
+    final foreground = tone == GLTone.amber
+        ? GreenLoopColors.textInk
+        : tone.foreground;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -800,8 +979,10 @@ class _NoteBox extends StatelessWidget {
           Icon(LucideIcons.info, size: 14, color: tone.foreground),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: _text(10, FontWeight.w500, color: foreground, height: 1.4)),
+            child: Text(
+              text,
+              style: _text(10, FontWeight.w500, color: foreground, height: 1.4),
+            ),
           ),
         ],
       ),
@@ -853,6 +1034,7 @@ class _RegisterPageState extends State<RegisterPage> {
   String _vehicleType = DummyData.armadaOptions.last; // Pickup Bak (Figma)
   bool _passwordVisible = false;
   bool _isLoading = false;
+  bool _bootstrapRetryPending = false;
   String? _errorMessage;
 
   static const _businessTypes = ['Kafe / Coffee Shop', 'Restoran', 'Hotel'];
@@ -878,7 +1060,8 @@ class _RegisterPageState extends State<RegisterPage> {
   String _normalizeBusinessType(String val) {
     final lower = val.toLowerCase().trim();
     if (lower.contains('kafe') || lower == 'cafe') return 'cafe';
-    if (lower.contains('restoran') || lower == 'restaurant') return 'restaurant';
+    if (lower.contains('restoran') || lower == 'restaurant')
+      return 'restaurant';
     if (lower.contains('hotel')) return 'hotel';
     return lower;
   }
@@ -910,7 +1093,9 @@ class _RegisterPageState extends State<RegisterPage> {
 
         if (_role == PublicRegistrationRole.mitra) {
           payload['business_name'] = _c('business_name').text.trim();
-          payload['business_type'] = _normalizeBusinessType(_businessType ?? '');
+          payload['business_type'] = _normalizeBusinessType(
+            _businessType ?? '',
+          );
           payload['pic_name'] = _c('pic_name').text.trim();
           payload['phone_number'] = _c('phone_number').text.trim();
           payload['provinsi'] = 'Jawa Barat';
@@ -920,7 +1105,9 @@ class _RegisterPageState extends State<RegisterPage> {
           payload['address_detail'] = _c('address_detail').text.trim();
         } else if (_role == PublicRegistrationRole.courier) {
           payload['full_name'] = _c('full_name').text.trim();
-          payload['plate_number'] = _c('plate_number').text.trim().toUpperCase();
+          payload['plate_number'] = _c('plate_number').text
+              .trim()
+              .toUpperCase();
           payload['vehicle_type'] = _normalizeVehicleType(_vehicleType);
         }
 
@@ -928,39 +1115,29 @@ class _RegisterPageState extends State<RegisterPage> {
 
         if (!mounted) return;
 
-        // Kurir baru harus disetujui admin dulu (M15).
-        final Widget destination = _role == PublicRegistrationRole.courier
-            ? CourierPendingPage(
-                authService: _effectiveAuth,
-                name: _c('full_name').text.trim(),
-                email: _c('email').text.trim(),
-                plateNumber: _c('plate_number').text.trim().toUpperCase(),
-                vehicleType: _vehicleType,
-              )
-            : RoleNavigationPage(role: profile.role, authService: _effectiveAuth);
-
-        final navigator = Navigator.of(context);
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => destination),
-          (route) => false,
-        );
+        _openRegisteredHome(profile);
+      } on SessionBootstrapException {
+        if (!mounted) return;
+        setState(() {
+          _bootstrapRetryPending = true;
+          _errorMessage =
+              'Pendaftaran berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; pendaftaran tidak akan dikirim ulang.';
+        });
       } on ApiException catch (e) {
         if (!mounted) return;
         setState(() {
           _errorMessage = e.message;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       } catch (e) {
         if (!mounted) return;
         final msg = 'Terjadi kesalahan saat mendaftar: $e';
         setState(() {
           _errorMessage = msg;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
       } finally {
         if (mounted) {
           setState(() {
@@ -968,6 +1145,43 @@ class _RegisterPageState extends State<RegisterPage> {
           });
         }
       }
+    }
+  }
+
+  void _openRegisteredHome(UserProfile profile) {
+    // Kurir baru harus disetujui admin dulu (M15).
+    final Widget destination = _role == PublicRegistrationRole.courier
+        ? CourierPendingPage(
+            authService: _effectiveAuth,
+            name: _c('full_name').text.trim(),
+            email: _c('email').text.trim(),
+            plateNumber: _c('plate_number').text.trim().toUpperCase(),
+            vehicleType: _vehicleType,
+          )
+        : RoleNavigationPage(
+            role: profile.role,
+            authService: _effectiveAuth,
+          );
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => destination),
+      (route) => false,
+    );
+  }
+
+  Future<void> _retrySessionBootstrap() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final profile = await _effectiveAuth.retrySessionBootstrap();
+      if (mounted) _openRegisteredHome(profile);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Pendaftaran sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+      });
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -1077,9 +1291,15 @@ class _RegisterPageState extends State<RegisterPage> {
               Icon(icon, size: 16, color: GreenLoopColors.green900),
               const SizedBox(width: 6),
               Flexible(
-                child: Text(title,
-                    style: _text(13, FontWeight.w700,
-                        color: GreenLoopColors.green900, height: 1.3)),
+                child: Text(
+                  title,
+                  style: _text(
+                    13,
+                    FontWeight.w700,
+                    color: GreenLoopColors.green900,
+                    height: 1.3,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1099,13 +1319,21 @@ class _RegisterPageState extends State<RegisterPage> {
   List<Widget> _accountFields() => [
     _row(
       _field('username', 'Username', hint: 'kafesenja'),
-      _field('email', 'Email',
-          hint: 'kafe@senja.id', keyboardType: TextInputType.emailAddress),
+      _field(
+        'email',
+        'Email',
+        hint: 'kafe@senja.id',
+        keyboardType: TextInputType.emailAddress,
+      ),
     ),
     _row(
       _field('password1', 'Kata sandi', obscure: true),
-      _field('password2', 'Ulangi sandi',
-          obscure: true, validator: _validatePasswordConfirm),
+      _field(
+        'password2',
+        'Ulangi sandi',
+        obscure: true,
+        validator: _validatePasswordConfirm,
+      ),
     ),
   ];
 
@@ -1121,7 +1349,11 @@ class _RegisterPageState extends State<RegisterPage> {
             title: 'Data Usaha (khusus Mitra)',
             children: [
               _row(
-                _field('business_name', 'Nama usaha', hint: 'Kafe Senja Margonda'),
+                _field(
+                  'business_name',
+                  'Nama usaha',
+                  hint: 'Kafe Senja Margonda',
+                ),
                 _dropdown(
                   keyName: 'business_type',
                   label: 'Jenis usaha',
@@ -1132,8 +1364,12 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               _row(
                 _field('pic_name', 'Penanggung jawab', hint: 'Nadia Putri'),
-                _field('phone_number', 'No. WhatsApp',
-                    hint: '0812-3456-7890', keyboardType: TextInputType.phone),
+                _field(
+                  'phone_number',
+                  'No. WhatsApp',
+                  hint: '0812-3456-7890',
+                  keyboardType: TextInputType.phone,
+                ),
               ),
               _row(
                 _dropdown(
@@ -1153,7 +1389,11 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               _row(
                 _field('kelurahan', 'Kelurahan', hint: 'Pondok Cina'),
-                _field('address_detail', 'Alamat lengkap', hint: 'Jl. Margonda No. 21'),
+                _field(
+                  'address_detail',
+                  'Alamat lengkap',
+                  hint: 'Jl. Margonda No. 21',
+                ),
               ),
               const _NoteBox(
                 text: 'Wilayah dari API Wilayah · layanan pikap khusus Kota Depok',
@@ -1174,7 +1414,8 @@ class _RegisterPageState extends State<RegisterPage> {
                   const GLFieldLabel('Jenis armada'),
                   Row(
                     children: [
-                      for (final option in DummyData.armadaOptions.reversed) ...[
+                      for (final option
+                          in DummyData.armadaOptions.reversed) ...[
                         if (option != DummyData.armadaOptions.last)
                           const SizedBox(width: 10),
                         Expanded(
@@ -1196,7 +1437,8 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
           const _NoteBox(
             tone: GLTone.amber,
-            text: 'Akun kurir perlu disetujui admin dulu sebelum bisa menerima '
+            text:
+                'Akun kurir perlu disetujui admin dulu sebelum bisa menerima '
                 'tugas penjemputan.',
           ),
         ];
@@ -1210,7 +1452,8 @@ class _RegisterPageState extends State<RegisterPage> {
       Row(
         children: [
           for (final role in PublicRegistrationRole.values) ...[
-            if (role != PublicRegistrationRole.values.first) const SizedBox(width: 8),
+            if (role != PublicRegistrationRole.values.first)
+              const SizedBox(width: 8),
             Expanded(
               child: GLOptionTile(
                 key: Key('register-role-${role.backendValue}'),
@@ -1225,9 +1468,22 @@ class _RegisterPageState extends State<RegisterPage> {
           ],
         ],
       ),
-      if (_errorMessage != null) _ErrorBanner(message: _errorMessage!),
+      if (_errorMessage != null) ...[
+        _ErrorBanner(message: _errorMessage!),
+        if (_bootstrapRetryPending)
+          TextButton(
+            key: const Key('register-retry-session-bootstrap'),
+            onPressed: _isLoading ? null : _retrySessionBootstrap,
+            child: const Text('Coba siapkan sesi lagi'),
+          ),
+      ],
       if (_role == PublicRegistrationRole.courier)
-        _field('full_name', 'Nama lengkap', hint: 'Budi Santoso', icon: LucideIcons.user),
+        _field(
+          'full_name',
+          'Nama lengkap',
+          hint: 'Budi Santoso',
+          icon: LucideIcons.user,
+        ),
       ..._accountFields(),
       ..._roleFields(),
     ];

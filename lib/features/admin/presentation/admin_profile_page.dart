@@ -17,18 +17,21 @@ class AdminProfilePage extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     final auth = _auth;
+    late final String message;
     try {
-      await auth.logout();
+      message = logoutResultMessage(await auth.logout());
     } catch (_) {
-      // Arahkan kembali ke layar masuk walau server sedang tidak tersedia.
+      message = logoutUnconfirmedMessage;
     }
     if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute<void>(
         builder: (_) => WelcomePage(authService: auth, skipSessionCheck: true),
       ),
       (_) => false,
     );
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -158,21 +161,39 @@ class _ProfileAction extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    dense: true,
-    visualDensity: const VisualDensity(vertical: -2),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 9),
-    onTap: onTap,
-    leading: Container(
-    width: 28,
-    height: 28,
-      decoration: BoxDecoration(
-        color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
-        borderRadius: BorderRadius.circular(7),
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 9),
+      onTap: onTap,
+      leading: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: danger ? GreenLoopColors.red : GreenLoopColors.green100,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Icon(
+          icon,
+          size: 15,
+          color: danger ? Colors.white : GreenLoopColors.forest2,
+        ),
       ),
-      child: Icon(icon, size: 15, color: danger ? Colors.white : GreenLoopColors.forest2),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: danger ? GreenLoopColors.red : GreenLoopColors.ink,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        size: 16,
+        color: danger ? GreenLoopColors.red : GreenLoopColors.muted,
+      ),
     ),
-    title: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: danger ? GreenLoopColors.red : GreenLoopColors.ink)),
-    trailing: Icon(Icons.chevron_right, size: 16, color: danger ? GreenLoopColors.red : GreenLoopColors.muted),
   );
 }

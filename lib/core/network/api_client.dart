@@ -3,6 +3,17 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'http_client_factory.dart';
+import 'session_cookie_client.dart';
+import 'session_cookie_store.dart';
+
+bool _isRedirectStatus(int statusCode) =>
+    statusCode == 300 ||
+    statusCode == 301 ||
+    statusCode == 302 ||
+    statusCode == 303 ||
+    statusCode == 305 ||
+    statusCode == 307 ||
+    statusCode == 308;
 
 /// Exception thrown when an API request fails.
 class ApiException implements Exception {
@@ -20,6 +31,18 @@ class ApiException implements Exception {
 
   factory ApiException.fromResponse(http.Response response) {
     final statusCode = response.statusCode;
+    if (_isRedirectStatus(statusCode)) {
+      final location = response.headers['location'];
+      final locationText = location == null ? '' : ' Tujuan: $location.';
+      return ApiException(
+        statusCode: statusCode,
+        message:
+            'Backend API mengembalikan redirect HTTP $statusCode.$locationText '
+            'Redirect tidak diikuti. Pastikan API_BASE_URL langsung menunjuk '
+            'ke URL final backend (HTTPS dan host canonical).',
+      );
+    }
+
     var message = 'Terjadi kesalahan pada server ($statusCode).';
     Map<String, dynamic>? errors;
     String? detail;
@@ -80,21 +103,55 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+enum SessionCookieCleanupStatus { cleared, browserManaged }
+
 /// HTTP client tailored for Django REST Framework with session auth and CSRF protection.
 /// Supports Flutter Web cross-origin cookies via BrowserClient with credentials enabled.
 class ApiClient {
   ApiClient({
     String? baseUrl,
     http.Client? client,
-  })  : baseUrl = baseUrl ?? const String.fromEnvironment(
-          'API_BASE_URL',
-          defaultValue: 'http://localhost:8000',
-        ),
-        _client = client ?? createClient();
+    SessionCookieStore? cookieStore,
+  }) : baseUrl = _resolveBaseUrl(baseUrl),
+       _client = createClient(
+         baseUrl: _resolveBaseUrl(baseUrl),
+         inner: client,
+         cookieStore: cookieStore,
+       );
 
-  String baseUrl;
+  static String _resolveBaseUrl(String? baseUrl) =>
+      baseUrl ??
+      const String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'http://localhost:8000',
+      );
+
+  final String baseUrl;
   final http.Client _client;
   String? _csrfToken;
+
+  /// Wait until a native session cookie has been restored before making calls.
+  Future<void> initialize() async {
+    final client = _client;
+    if (client is SessionCookieClient) await client.initialize();
+  }
+
+  /// Remove persisted native session and CSRF cookies.
+  Future<SessionCookieCleanupStatus> clearSessionCookie() async {
+    final client = _client;
+    if (client is SessionCookieClient) {
+      await client.clearSessionCookie();
+      return SessionCookieCleanupStatus.cleared;
+    }
+    return SessionCookieCleanupStatus.browserManaged;
+  }
+
+  /// Retry native cookie persistence after a response was received but secure
+  /// storage temporarily failed. Browser cookies remain browser-managed.
+  Future<void> persistSessionCookies() async {
+    final client = _client;
+    if (client is SessionCookieClient) await client.persistPendingCookies();
+  }
 
   String? get csrfToken => _csrfToken;
 
@@ -118,6 +175,12 @@ class ApiClient {
     return Uri.parse('$cleanBase$cleanPath');
   }
 
+  void _throwIfRedirect(http.Response response) {
+    if (_isRedirectStatus(response.statusCode)) {
+      throw ApiException.fromResponse(response);
+    }
+  }
+
   /// Fetch a CSRF token from the backend bootstrap endpoint `/api/auth/csrf/`.
   Future<String> fetchCsrfToken({bool force = false}) async {
     if (_csrfToken != null && !force) {
@@ -135,7 +198,10 @@ class ApiClient {
       throw ApiException(
         statusCode: 0,
         message:
-            'Tidak dapat terhubung ke server ($uri). Pastikan backend berjalan dan mengizinkan CORS untuk aplikasi ini. Detail: ${error.message}',
+            'Tidak dapat menyelesaikan request ke server ($uri). Pastikan '
+            'API_BASE_URL langsung menunjuk ke URL final backend karena '
+            'redirect tidak diikuti. Periksa juga koneksi dan konfigurasi CORS. '
+            'Detail: ${error.message}',
       );
     }
 
@@ -162,17 +228,13 @@ class ApiClient {
   }
 
   /// Perform a GET request.
-  Future<http.Response> get(
-    String path, {
-    Map<String, String>? headers,
-  }) async {
+  Future<http.Response> get(String path, {Map<String, String>? headers}) async {
     final uri = _buildUri(path);
-    final mergedHeaders = {
-      'Accept': 'application/json',
-      ...?headers,
-    };
+    final mergedHeaders = {'Accept': 'application/json', ...?headers};
 
-    return _client.get(uri, headers: mergedHeaders);
+    final response = await _client.get(uri, headers: mergedHeaders);
+    _throwIfRedirect(response);
+    return response;
   }
 
   /// Perform a POST request. Automatically retrieves and attaches `X-CSRFToken`
@@ -197,8 +259,14 @@ class ApiClient {
       ...?headers,
     };
 
-    final payload = body is String || body == null ? body as String? : jsonEncode(body);
-    var response = await _client.post(uri, headers: mergedHeaders, body: payload);
+    final payload = body is String || body == null
+        ? body as String?
+        : jsonEncode(body);
+    var response = await _client.post(
+      uri,
+      headers: mergedHeaders,
+      body: payload,
+    );
     if (requireCsrf && response.statusCode == 403) {
       token = await fetchCsrfToken(force: true);
       response = await _client.post(
@@ -208,6 +276,7 @@ class ApiClient {
       );
     }
 
+    _throwIfRedirect(response);
     _extractCsrfFromResponse(response);
     return response;
   }
@@ -222,20 +291,21 @@ class ApiClient {
     var token = requireCsrf ? await fetchCsrfToken() : null;
 
     Future<http.Response> sendRequest() => _client.post(
-          uri,
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-            if (token != null) 'X-CSRFToken': token,
-          },
-          body: fields,
-        );
+      uri,
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        if (token != null) 'X-CSRFToken': token,
+      },
+      body: fields,
+    );
 
     var response = await sendRequest();
     if (requireCsrf && response.statusCode == 403) {
       token = await fetchCsrfToken(force: true);
       response = await sendRequest();
     }
+    _throwIfRedirect(response);
     _extractCsrfFromResponse(response);
     return response;
   }
@@ -259,11 +329,13 @@ class ApiClient {
           if (token != null) 'X-CSRFToken': token!,
         })
         ..fields.addAll(fields)
-        ..files.add(http.MultipartFile.fromBytes(
-          fileField,
-          fileBytes,
-          filename: filename,
-        ));
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            fileField,
+            fileBytes,
+            filename: filename,
+          ),
+        );
       final streamedResponse = await _client.send(request);
       return http.Response.fromStream(streamedResponse);
     }
@@ -273,6 +345,7 @@ class ApiClient {
       token = await fetchCsrfToken(force: true);
       response = await sendRequest();
     }
+    _throwIfRedirect(response);
     _extractCsrfFromResponse(response);
     return response;
   }
@@ -298,8 +371,14 @@ class ApiClient {
       ...?headers,
     };
 
-    final payload = body is String || body == null ? body as String? : jsonEncode(body);
-    var response = await _client.patch(uri, headers: mergedHeaders, body: payload);
+    final payload = body is String || body == null
+        ? body as String?
+        : jsonEncode(body);
+    var response = await _client.patch(
+      uri,
+      headers: mergedHeaders,
+      body: payload,
+    );
     if (requireCsrf && response.statusCode == 403) {
       // A 403 can happen when Django rotated the cookie after an existing
       // session was established. Refresh once and retry with the matching token.
@@ -311,6 +390,7 @@ class ApiClient {
       );
     }
 
+    _throwIfRedirect(response);
     _extractCsrfFromResponse(response);
     return response;
   }
@@ -334,7 +414,9 @@ class ApiClient {
       ...?headers,
     };
 
-    return _client.delete(uri, headers: mergedHeaders);
+    final response = await _client.delete(uri, headers: mergedHeaders);
+    _throwIfRedirect(response);
+    return response;
   }
 
   /// Close the underlying HTTP client.
