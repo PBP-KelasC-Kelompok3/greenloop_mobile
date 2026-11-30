@@ -5,7 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
-import '../../auth/presentation/auth_pages.dart' show WelcomePage;
+import '../../auth/presentation/auth_pages.dart'
+    show WelcomePage, logoutResultMessage;
 import '../../auth/services/auth_service.dart';
 import '../../courier/presentation/courier_page.dart';
 import '../../mitra/data/mitra_shop_service.dart';
@@ -300,14 +301,18 @@ class ProfilePage extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await auth.logout();
+      final logoutResult = await auth.logout();
       if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) =>
               WelcomePage(authService: auth, skipSessionCheck: true),
         ),
         (_) => false,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text(logoutResultMessage(logoutResult))),
       );
     } catch (error) {
       if (!context.mounted) return;

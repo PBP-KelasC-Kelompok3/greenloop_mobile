@@ -33,18 +33,21 @@ class ConsumerProfilePage extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     final auth = _auth;
+    late final String message;
     try {
-      await auth.logout();
+      message = logoutResultMessage(await auth.logout());
     } catch (_) {
-      // Tetap kembali ke onboarding walau server tidak bisa dihubungi.
+      message = logoutUnconfirmedMessage;
     }
     if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
         builder: (_) => WelcomePage(authService: auth, skipSessionCheck: true),
       ),
       (_) => false,
     );
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

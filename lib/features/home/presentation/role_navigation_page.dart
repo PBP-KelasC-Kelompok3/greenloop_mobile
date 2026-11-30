@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/navigation/role_guard.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/theme/greenloop_theme.dart';
@@ -22,12 +23,13 @@ import '../../waste_reward/presentation/waste_reward_page.dart';
 import '../../../dashboard_mitra_page.dart';
 
 /// Tab bar mana yang dipakai tiap role (komponen "Mobile / Tab Bar ..." di
-/// Figma).
-GLTabRole tabRoleFor(UserRole role) => switch (role) {
+/// Figma). Mengembalikan null jika role tidak dikenal (fail-closed).
+GLTabRole? tabRoleFor(UserRole role) => switch (role) {
   UserRole.mitra => GLTabRole.mitra,
   UserRole.courier => GLTabRole.kurir,
   UserRole.admin => GLTabRole.admin,
-  UserRole.consumer || UserRole.unknown => GLTabRole.konsumen,
+  UserRole.consumer => GLTabRole.konsumen,
+  UserRole.unknown => null,
 };
 
 /// Shell untuk user yang sudah login, dengan tab bar bawah sesuai role.
@@ -52,9 +54,10 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
   bool _showMitraHistory = false;
   bool _showAdminProfile = false;
 
-  GLTabRole get _tabRole => tabRoleFor(widget.role);
+  GLTabRole? get _tabRole => tabRoleFor(widget.role);
 
-  List<GLTabItem> get _tabs => glTabsByRole[_tabRole]!;
+  List<GLTabItem> get _tabs =>
+      _tabRole != null ? glTabsByRole[_tabRole!]! : const [];
 
   void _selectTab(int index) => setState(() {
     _selectedIndex = index;
@@ -184,6 +187,23 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Fail-closed untuk role yang tidak dikenal: tidak boleh masuk ke Consumer shell
+    if (widget.role == UserRole.unknown || _tabRole == null) {
+      return UnknownRolePage(authService: widget.authService);
+    }
+
+    // Navigation guard: Cegah user membuka shell role lain yang bukan haknya
+    final currentUser = widget.authService?.currentUser;
+    if (currentUser != null &&
+        currentUser.role != UserRole.unknown &&
+        currentUser.role != widget.role) {
+      return UnauthorizedAccessPage(
+        allowedRoles: {widget.role},
+        currentRole: currentUser.role,
+        authService: widget.authService,
+      );
+    }
+
     // Ajukan Penjemputan dan Riwayat (halaman Filza) punya tombol kembali
     // sendiri dan tampil tanpa tab bar, seperti di main.
     if (_tabRole == GLTabRole.mitra &&
@@ -195,7 +215,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       backgroundColor: GreenLoopColors.background,
       body: SafeArea(bottom: false, child: _selectedPage()),
       bottomNavigationBar: GLTabBar(
-        role: _tabRole,
+        role: _tabRole!,
         currentIndex: _selectedIndex,
         onTap: _selectTab,
       ),

@@ -1,17 +1,210 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/app/app.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
+import 'package:greenloop_mobile/core/network/session_cookie_store.dart';
 import 'package:greenloop_mobile/core/widgets/gl_components.dart';
+import 'package:greenloop_mobile/core/widgets/greenloop_widgets.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_dashboard_page.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_overview_page.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_profile_page.dart';
 import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
+import 'package:greenloop_mobile/features/auth/presentation/courier_pending_page.dart';
 import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
+import 'package:greenloop_mobile/features/consumer/presentation/consumer_profile_page.dart';
 import 'package:greenloop_mobile/features/home/presentation/home_pages.dart';
 import 'package:greenloop_mobile/features/mitra/presentation/mitra_edit_profile_page.dart';
 import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+class _FailingDeleteSessionCookieStore implements SessionCookieStore {
+  final Map<SessionCookieName, String> values = {
+    SessionCookieName.sessionId: 'saved-session',
+  };
+
+  @override
+  Future<String?> read(Uri apiOrigin, SessionCookieName cookie) async =>
+      values[cookie];
+
+  @override
+  Future<void> write(
+    Uri apiOrigin,
+    SessionCookieName cookie,
+    String value,
+  ) async {
+    values[cookie] = value;
+  }
+
+  @override
+  Future<void> delete(Uri apiOrigin, SessionCookieName cookie) async {
+    throw StateError('secure storage delete failed');
+  }
+}
+
+class _BrowserManagedLogoutApiClient extends ApiClient {
+  _BrowserManagedLogoutApiClient({required this.logoutStatusCode});
+
+  final int logoutStatusCode;
+
+  @override
+  Future<String> fetchCsrfToken({bool force = false}) async => 'csrf-token';
+
+  @override
+  Future<http.Response> post(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+    bool requireCsrf = true,
+  }) async {
+    if (path == '/api/auth/login/') {
+      return http.Response(
+        jsonEncode({
+          'profile': {
+            'user': {
+              'id': 31,
+              'username': 'browser_user',
+              'email': 'browser@example.com',
+            },
+            'role': 'consumer',
+          },
+        }),
+        200,
+      );
+    }
+    if (path == '/api/auth/logout/') {
+      return http.Response('{"detail":"logout response"}', logoutStatusCode);
+    }
+    return http.Response('{}', 404);
+  }
+
+  @override
+  Future<SessionCookieCleanupStatus> clearSessionCookie() async =>
+      SessionCookieCleanupStatus.browserManaged;
+}
+
+class _LogoutScenarioApiClient extends ApiClient {
+  _LogoutScenarioApiClient({
+    required this.logoutStatusCode,
+    required this.cookieCleanupStatus,
+    this.failCookieCleanup = false,
+  }) : super(client: MockClient((_) async => http.Response('{}', 404)));
+
+  final int logoutStatusCode;
+  final SessionCookieCleanupStatus cookieCleanupStatus;
+  final bool failCookieCleanup;
+
+  @override
+  Future<String> fetchCsrfToken({bool force = false}) async => 'csrf-token';
+
+  @override
+  Future<http.Response> post(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+    bool requireCsrf = true,
+  }) async {
+    if (path == '/api/auth/login/') {
+      return http.Response(
+        jsonEncode({
+          'profile': {
+            'user': {
+              'id': 42,
+              'username': 'logout_test_user',
+              'email': 'logout@example.com',
+            },
+            'role': 'consumer',
+          },
+        }),
+        200,
+      );
+    }
+    if (path == '/api/auth/logout/') {
+      return http.Response('{"detail":"logout response"}', logoutStatusCode);
+    }
+    return http.Response('{}', 404);
+  }
+
+  @override
+  Future<SessionCookieCleanupStatus> clearSessionCookie() async {
+    if (failCookieCleanup) throw StateError('cookie cleanup failed');
+    return cookieCleanupStatus;
+  }
+}
+
+Widget _logoutPageFor(String pageName, AuthService authService) =>
+    switch (pageName) {
+      'AdminProfilePage' => AdminProfilePage(authService: authService),
+      'AdminOverviewPage' => AdminOverviewPage(authService: authService),
+      'AdminDashboardPage' => AdminDashboardPage(authService: authService),
+      'CourierPendingPage' => CourierPendingPage(authService: authService),
+      'ConsumerProfilePage' => Scaffold(
+        body: ConsumerProfilePage(authService: authService),
+      ),
+      _ => throw ArgumentError.value(pageName, 'pageName'),
+    };
+
+Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
+  final logoutButton = pageName == 'AdminDashboardPage'
+      ? find.byTooltip('Keluar')
+      : find.text('Keluar');
+  if (logoutButton.evaluate().isEmpty) {
+    final scrollViews = [find.byType(ListView), find.byType(SingleChildScrollView)];
+    for (final scrollView in scrollViews) {
+      if (scrollView.evaluate().isEmpty) continue;
+      final scrollables = find.descendant(
+        of: scrollView.first,
+        matching: find.byType(Scrollable),
+      );
+      if (scrollables.evaluate().isEmpty) continue;
+      final scrollable = tester.state<ScrollableState>(scrollables.first);
+      if (scrollable.position.hasContentDimensions) {
+        scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      if (logoutButton.evaluate().isNotEmpty) break;
+    }
+  }
+  expect(logoutButton, findsOneWidget, reason: '$pageName logout control');
+  await tester.ensureVisible(logoutButton);
+  await tester.tap(logoutButton);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _runBrowserManagedLogout(
+  WidgetTester tester, {
+  required int serverStatus,
+  required String expectedMessage,
+}) async {
+  final authService = AuthService(
+    apiClient: _BrowserManagedLogoutApiClient(logoutStatusCode: serverStatus),
+  );
+  await authService.login(username: 'browser_user', password: 'secret');
+
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ProfilePage(role: UserRole.consumer, authService: authService),
+    ),
+  );
+  await tester.ensureVisible(find.text('Keluar'));
+  await tester.tap(find.text('Keluar'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Keluar'),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  expect(find.byType(WelcomePage), findsOneWidget);
+  expect(authService.isAuthenticated, isFalse);
+  expect(find.text(expectedMessage), findsOneWidget);
+  expect(find.textContaining('sesi tersimpan gagal dihapus'), findsNothing);
+}
 
 void main() {
   testWidgets('onboarding opens login and mitra registration', (tester) async {
@@ -62,6 +255,71 @@ void main() {
     expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);
   });
 
+  testWidgets('login bootstrap failure offers retry without repeating login', (
+    tester,
+  ) async {
+    var loginRequests = 0;
+    var csrfRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf/') {
+        csrfRequests++;
+        if (csrfRequests == 2) {
+          return http.Response('{"detail":"Unavailable"}', 503);
+        }
+        return http.Response('{"csrf_token":"csrf"}', 200);
+      }
+      if (request.url.path == '/api/auth/login/') {
+        loginRequests++;
+        return http.Response(
+          jsonEncode({
+            'profile': {
+              'user': {
+                'id': 8,
+                'username': 'login_retry',
+                'email': 'retry@example.com',
+              },
+              'role': 'consumer',
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    final authService = AuthService(apiClient: ApiClient(client: client));
+
+    await tester.pumpWidget(
+      MaterialApp(home: LoginPage(authService: authService)),
+    );
+    await tester.enterText(find.byKey(const Key('login-email')), 'login_retry');
+    await tester.enterText(find.byKey(const Key('login-password')), 'secret');
+    final loginSubmit = find.descendant(
+      of: find.byType(LoginPage),
+      matching: find.widgetWithText(GreenLoopButton, 'Masuk'),
+    );
+    tester.widget<GreenLoopButton>(loginSubmit).onPressed!.call();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Login berhasil, tetapi persiapan sesi'),
+      findsOneWidget,
+    );
+    expect(find.byType(RoleNavigationPage), findsNothing);
+    expect(loginRequests, 1);
+
+    tester
+        .widget<TextButton>(
+          find.byKey(const Key('login-retry-session-bootstrap')),
+        )
+        .onPressed!
+        .call();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RoleNavigationPage), findsOneWidget);
+    expect(loginRequests, 1);
+    expect(authService.currentUser?.user.username, 'login_retry');
+  });
+
   testWidgets('login navigates to RoleNavigationPage based on backend role', (
     tester,
   ) async {
@@ -82,6 +340,7 @@ void main() {
                 'id': 1,
                 'username': 'budi',
                 'email': 'budi@example.com',
+                'first_name': 'Budi',
               },
               'role': 'courier',
               'courier_profile': {
@@ -116,7 +375,7 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
     expect(find.byType(RoleNavigationPage), findsOneWidget);
     expect(find.text('Halo, Budi 👋'), findsOneWidget);
-    expect(find.text('Status Tugas'), findsOneWidget);
+    expect(find.text('Tugas hari ini'), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Rute'), findsOneWidget);
     expect(find.text('Rekap'), findsOneWidget);
@@ -262,10 +521,7 @@ void main() {
     await tester.tap(tab('Profil'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Data akun akan tampil setelah API tersambung'),
-      findsOneWidget,
-    );
+    expect(find.text('Profil usaha mitra'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Edit profil'));
     await tester.pumpAndSettle();
@@ -330,13 +586,196 @@ void main() {
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Keluar dari Akun'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
+    expect(find.text('Keluar dari akun?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keluar'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(authService.isAuthenticated, isFalse);
   });
+
+  testWidgets('ProfilePage reports when persisted session deletion fails', (
+    tester,
+  ) async {
+    final origin = Uri.parse('http://localhost:8000');
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf/') {
+        return http.Response('{"csrf_token":"csrf"}', 200);
+      }
+      if (request.url.path == '/api/auth/login/') {
+        return http.Response(
+          jsonEncode({
+            'profile': {
+              'user': {
+                'id': 1,
+                'username': 'storage_user',
+                'email': 'storage@example.com',
+              },
+              'role': 'consumer',
+            },
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/auth/logout/') {
+        return http.Response('{"detail":"Logout berhasil"}', 200);
+      }
+      return http.Response('{}', 404);
+    });
+    final authService = AuthService(
+      apiClient: ApiClient(
+        baseUrl: origin.toString(),
+        client: mockClient,
+        cookieStore: _FailingDeleteSessionCookieStore(),
+      ),
+    );
+    await authService.login(username: 'storage_user', password: 'password');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfilePage(role: UserRole.consumer, authService: authService),
+      ),
+    );
+    await tester.ensureVisible(find.text('Keluar'));
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keluar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WelcomePage), findsOneWidget);
+    expect(authService.isAuthenticated, isFalse);
+    expect(find.textContaining('sesi tersimpan gagal dihapus'), findsOneWidget);
+  });
+
+  testWidgets(
+    'ProfilePage reports successful browser-managed logout accurately',
+    (tester) async {
+      await _runBrowserManagedLogout(
+        tester,
+        serverStatus: 200,
+        expectedMessage:
+            'Logout berhasil. Cookie HttpOnly dikelola oleh browser.',
+      );
+      expect(find.textContaining('dihapus Flutter'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'ProfilePage reports unconfirmed browser cookie cleanup on failure',
+    (tester) async {
+      await _runBrowserManagedLogout(
+        tester,
+        serverStatus: 503,
+        expectedMessage: 'Server logout gagal; cookie HttpOnly dikelola browser dan belum dikonfirmasi terhapus.',
+      );
+    },
+  );
+
+  const logoutOutcomes = [
+    (
+      serverStatus: 200,
+      cleanup: SessionCookieCleanupStatus.cleared,
+      failCleanup: false,
+      message: 'Logout berhasil. Sesi lokal dihapus dari perangkat.',
+    ),
+    (
+      serverStatus: 503,
+      cleanup: SessionCookieCleanupStatus.cleared,
+      failCleanup: false,
+      message: 'Sesi lokal dihapus, tetapi server belum mengonfirmasi logout.',
+    ),
+    (
+      serverStatus: 200,
+      cleanup: SessionCookieCleanupStatus.cleared,
+      failCleanup: true,
+      message: 'Server logout berhasil, tetapi sesi tersimpan gagal dihapus dari perangkat.',
+    ),
+    (
+      serverStatus: 503,
+      cleanup: SessionCookieCleanupStatus.cleared,
+      failCleanup: true,
+      message: 'Server logout dan penghapusan sesi tersimpan gagal; sesi mungkin pulih saat aplikasi dibuka lagi.',
+    ),
+    (
+      serverStatus: 200,
+      cleanup: SessionCookieCleanupStatus.browserManaged,
+      failCleanup: false,
+      message: 'Logout berhasil. Cookie HttpOnly dikelola oleh browser.',
+    ),
+    (
+      serverStatus: 503,
+      cleanup: SessionCookieCleanupStatus.browserManaged,
+      failCleanup: false,
+      message: 'Server logout gagal; cookie HttpOnly dikelola browser dan belum dikonfirmasi terhapus.',
+    ),
+  ];
+
+  for (final pageName in [
+    'AdminProfilePage',
+    'AdminOverviewPage',
+    'AdminDashboardPage',
+    'CourierPendingPage',
+    'ConsumerProfilePage',
+  ]) {
+    testWidgets('$pageName reports each LogoutResult accurately', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final outcome in logoutOutcomes) {
+        final apiClient = _LogoutScenarioApiClient(
+          logoutStatusCode: outcome.serverStatus,
+          cookieCleanupStatus: outcome.cleanup,
+          failCookieCleanup: outcome.failCleanup,
+        );
+        final authService = AuthService(apiClient: apiClient);
+        await authService.login(
+          username: 'logout_test_user',
+          password: 'secret',
+        );
+        expect(authService.isAuthenticated, isTrue);
+
+        await tester.pumpWidget(
+          MaterialApp(home: _logoutPageFor(pageName, authService)),
+        );
+        await tester.pumpAndSettle();
+        await _tapLogoutOnPage(tester, pageName);
+
+        expect(authService.currentUser, isNull);
+        expect(authService.isAuthenticated, isFalse);
+        expect(find.text(outcome.message), findsOneWidget);
+        if (pageName == 'AdminOverviewPage' ||
+            pageName == 'AdminDashboardPage') {
+          expect(find.byType(LoginPage), findsOneWidget);
+        } else {
+          expect(find.byType(WelcomePage), findsOneWidget);
+        }
+        if (outcome.message !=
+            'Logout berhasil. Sesi lokal dihapus dari perangkat.') {
+          expect(
+            find.text('Logout berhasil. Sesi lokal dihapus dari perangkat.'),
+            findsNothing,
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        apiClient.close();
+      }
+    });
+  }
 
   testWidgets(
     'WelcomePage restores session on startup and navigates to RoleNavigationPage',
@@ -349,6 +788,7 @@ void main() {
                 'id': 3,
                 'username': 'restored_courier',
                 'email': 'c@example.com',
+                'first_name': 'Budi',
               },
               'role': 'courier',
               'courier_profile': {
@@ -373,7 +813,7 @@ void main() {
       expect(find.byType(WelcomePage), findsNothing);
       expect(find.byType(RoleNavigationPage), findsOneWidget);
       expect(find.text('Halo, Budi 👋'), findsOneWidget);
-      expect(find.text('Status Tugas'), findsOneWidget);
+      expect(find.text('Tugas hari ini'), findsOneWidget);
     },
   );
 
@@ -421,6 +861,202 @@ void main() {
 
       expect(find.byType(WelcomePage), findsOneWidget);
       expect(find.byType(RoleNavigationPage), findsNothing);
+    },
+  );
+
+  testWidgets('WelcomePage explains when expired cookie could not be deleted', (
+    tester,
+  ) async {
+    final origin = Uri.parse('http://localhost:8000');
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/profile/') {
+        return http.Response('{"detail":"Not authenticated."}', 401);
+      }
+      return http.Response('{}', 404);
+    });
+    final authService = AuthService(
+      apiClient: ApiClient(
+        baseUrl: origin.toString(),
+        client: client,
+        cookieStore: _FailingDeleteSessionCookieStore(),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: WelcomePage(authService: authService)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WelcomePage), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Sesi lama mungkin masih tersimpan di perangkat dan dapat muncul kembali',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
+  });
+
+  testWidgets('WelcomePage retry performs fresh sequential session checks', (
+    tester,
+  ) async {
+    var profileRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/profile/') {
+        profileRequests++;
+        if (profileRequests == 1) {
+          return http.Response('{"detail":"Not authenticated."}', 401);
+        }
+        if (profileRequests == 2) {
+          return http.Response('{"detail":"Unavailable"}', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'user': {
+              'id': 33,
+              'username': 'retried_session',
+              'email': 'retry@example.com',
+            },
+            'role': 'consumer',
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    final authService = AuthService(
+      apiClient: ApiClient(
+        baseUrl: 'http://localhost:8000',
+        client: client,
+        cookieStore: _FailingDeleteSessionCookieStore(),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: WelcomePage(authService: authService)),
+    );
+    await tester.pumpAndSettle();
+    expect(profileRequests, 1);
+    expect(
+      find.textContaining('Sesi lama mungkin masih tersimpan'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(profileRequests, 2);
+    expect(find.textContaining('Sesi belum dapat diperiksa'), findsOneWidget);
+
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(profileRequests, 3);
+    expect(find.byType(RoleNavigationPage), findsOneWidget);
+    expect(authService.currentUser?.user.username, 'retried_session');
+  });
+
+  testWidgets(
+    'closed login page does not navigate when delayed bootstrap completes',
+    (tester) async {
+      final delayedBootstrap = Completer<http.Response>();
+      final bootstrapStarted = Completer<void>();
+      var csrfRequests = 0;
+      var loginRequests = 0;
+      var profileRequests = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/auth/csrf/') {
+          csrfRequests++;
+          if (csrfRequests == 2) {
+            return http.Response('{"detail":"Unavailable"}', 503);
+          }
+          if (csrfRequests == 3) {
+            bootstrapStarted.complete();
+            return delayedBootstrap.future;
+          }
+          return http.Response('{"csrf_token":"csrf"}', 200);
+        }
+        if (request.url.path == '/api/auth/login/') {
+          loginRequests++;
+          return http.Response(
+            jsonEncode({
+              'profile': {
+                'user': {
+                  'id': 44,
+                  'username': 'left_page',
+                  'email': 'left@example.com',
+                },
+                'role': 'consumer',
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/auth/profile/') {
+          profileRequests++;
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'id': 44,
+                'username': 'left_page',
+                'email': 'left@example.com',
+              },
+              'role': 'consumer',
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+      final authService = AuthService(apiClient: ApiClient(client: client));
+
+      await tester.pumpWidget(
+        MaterialApp(home: LoginPage(authService: authService)),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('login-email')));
+      await tester.enterText(find.byKey(const Key('login-email')), 'left_page');
+      await tester.ensureVisible(find.byKey(const Key('login-password')));
+      await tester.enterText(find.byKey(const Key('login-password')), 'secret');
+      final loginSubmit = find.descendant(
+        of: find.byType(LoginPage),
+        matching: find.widgetWithText(GreenLoopButton, 'Masuk'),
+      );
+      tester.widget<GreenLoopButton>(loginSubmit).onPressed!.call();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('login-retry-session-bootstrap')),
+        findsOneWidget,
+      );
+
+      tester
+          .widget<TextButton>(
+            find.byKey(const Key('login-retry-session-bootstrap')),
+          )
+          .onPressed!
+          .call();
+      await bootstrapStarted.future;
+      await tester.pump();
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: Text('Background screen'))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Background screen'), findsOneWidget);
+      expect(find.byType(RoleNavigationPage), findsNothing);
+
+      delayedBootstrap.complete(
+        http.Response('{"csrf_token":"retry-csrf"}', 200),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Background screen'), findsOneWidget);
+      expect(find.byType(RoleNavigationPage), findsNothing);
+      expect(loginRequests, 1);
+      expect(authService.currentUser?.user.username, 'left_page');
+
+      final restored = await authService.checkSession(force: true);
+      expect(restored.status, SessionCheckStatus.authenticated);
+      expect(restored.profile?.user.username, 'left_page');
+      expect(profileRequests, 1);
+      expect(loginRequests, 1);
     },
   );
 }
