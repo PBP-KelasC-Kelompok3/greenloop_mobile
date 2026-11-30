@@ -1,117 +1,125 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
-import '../../../shared/dummy/dummy_data.dart';
+import '../../../shared/dummy/dummy_data.dart' show formatThousands;
 import '../../../shared/theme/greenloop_theme.dart';
-
-/// Voucher yang sudah ditukar dan dimiliki mitra.
-class OwnedVoucher {
-  const OwnedVoucher({
-    required this.label,
-    required this.code,
-    required this.validUntil,
-  });
-
-  /// "Diskon Rp 10.000"
-  final String label;
-  final String code;
-
-  /// "25 Des 2026"
-  final String validUntil;
-}
-
-/// Satu baris riwayat poin.
-class PointEntry {
-  const PointEntry({
-    required this.title,
-    required this.date,
-    required this.points,
-  });
-
-  final String title;
-  final String date;
-
-  /// Positif = poin masuk, negatif = poin ditukar.
-  final int points;
-}
+import '../../auth/services/auth_service.dart';
+import '../data/reward_service.dart';
 
 /// M07 · Waste & Reward (tab Reward Mitra).
 ///
-/// Data masih dummy dari [DummyData]. Saat API reward siap, ganti isi awal
-/// state dan [_redeem] dengan pemanggilan service.
+/// Saldo, level, katalog voucher, voucher milik Mitra, dan riwayat poin
+/// diambil dari `/api/rewards/`. Tukar voucher memanggil server, sehingga kode
+/// yang tampil adalah kode asli yang diterima di kolom voucher checkout.
 class WasteRewardPage extends StatefulWidget {
   const WasteRewardPage({
+    this.authService,
+    this.service,
     this.onOpenCatalog,
-    this.now,
-    this.random,
     super.key,
   });
 
+  final AuthService? authService;
+
+  /// Untuk test: service dengan klien HTTP tiruan.
+  final RewardService? service;
+
   /// Dipanggil dari tombol "Pakai di Katalog" di M24.
   final VoidCallback? onOpenCatalog;
-
-  /// Untuk test: tanggal "hari ini" saat menghitung masa berlaku voucher.
-  final DateTime? now;
-
-  /// Untuk test: sumber acak kode voucher.
-  final Random? random;
 
   @override
   State<WasteRewardPage> createState() => _WasteRewardPageState();
 }
 
 class _WasteRewardPageState extends State<WasteRewardPage> {
-  late int _points = DummyData.points;
-  final List<OwnedVoucher> _owned = [
-    const OwnedVoucher(
-      label: 'Diskon Rp 10.000',
-      code: DummyData.activeVoucherCode,
-      validUntil: DummyData.activeVoucherUntil,
-    ),
-  ];
-  final List<PointEntry> _history = [
-    for (final h in DummyData.pointHistory)
-      PointEntry(title: h.title, date: h.date, points: h.points),
-  ];
+  late final RewardService _service =
+      widget.service ??
+      RewardService((widget.authService ?? defaultAuthService).apiClient);
+
+  RewardSummary? _summary;
+  String? _loadError;
+  bool _loading = true;
+  int? _redeemingId;
   bool _showAllHistory = false;
 
-  late final Random _random = widget.random ?? Random();
-
-  String _newCode(DummyVoucher voucher) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final suffix =
-        List.generate(4, (_) => chars[_random.nextInt(chars.length)]).join();
-    return '${voucher.codePrefix}-$suffix';
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Future<void> _redeem(DummyVoucher voucher) async {
-    if (_points < voucher.cost) return;
-    final today = widget.now ?? DateTime.now();
-    final owned = OwnedVoucher(
-      label: '${voucher.category} ${voucher.value}',
-      code: _newCode(voucher),
-      validUntil: formatShortDate(
-        today.add(Duration(days: voucher.validDays)),
-        withYear: true,
-      ),
-    );
+  Future<void> _load() async {
+    try {
+      final summary = await _service.summary();
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _loadError = null;
+        _loading = false;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = _messageFor(error);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _retry() async {
     setState(() {
-      _points -= voucher.cost;
-      _owned.insert(0, owned);
-      _history.insert(
-        0,
-        PointEntry(
-          title: 'Tukar voucher ${owned.label}',
-          date: formatShortDate(today),
-          points: -voucher.cost,
-        ),
+      _loading = true;
+      _loadError = null;
+    });
+    await _load();
+  }
+
+  String _messageFor(Exception error) => error is ApiException
+      ? error.message
+      : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _redeem(RewardVoucherOffer voucher) async {
+    final summary = _summary;
+    if (summary == null || _redeemingId != null) return;
+    if (summary.balance < voucher.pointsCost) return;
+
+    setState(() => _redeemingId = voucher.id);
+    final RewardRedeemResult result;
+    try {
+      result = await _service.redeem(voucher.id);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _redeemingId = null);
+      _showMessage(_messageFor(error));
+      // Saldo atau status voucher mungkin berubah di server; samakan ulang.
+      if (error is ApiException && error.statusCode == 409) _load();
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      _redeemingId = null;
+      _summary = RewardSummary(
+        balance: result.balance,
+        pointsPerKg: summary.pointsPerKg,
+        membership: result.membership,
+        vouchers: summary.vouchers,
+        ownedVouchers: [result.voucher, ...summary.ownedVouchers],
+        transactions: [?result.transaction, ...summary.transactions],
       );
     });
+    // Sinkronkan riwayat dan voucher dengan server tanpa menunggu.
+    _load();
 
     final openCatalog = await showModalBottomSheet<bool>(
       context: context,
@@ -120,8 +128,8 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       barrierColor: const Color(0x8008140D),
       builder: (_) => VoucherRedeemedSheet(
         voucher: voucher,
-        owned: owned,
-        remainingPoints: _points,
+        owned: result.voucher,
+        remainingPoints: result.balance,
       ),
     );
     if (openCatalog == true) widget.onOpenCatalog?.call();
@@ -129,65 +137,105 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final history = _showAllHistory ? _history : _history.take(2).toList();
+    final summary = _summary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GLScreenHeader(
           title: 'Waste & Reward',
           subtitle:
-              '1 kg terverifikasi = ${DummyData.pointsPerKg} Waste Points',
+              '1 kg terverifikasi = ${summary?.pointsPerKg ?? 5} Waste Points',
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            children: [
-              _PointsCard(points: _points),
-              const SizedBox(height: 12),
-              const _SectionTitle(
-                title: 'Tukar Poin jadi Voucher',
-                trailing: Text(
-                  'Berlaku 30 hari',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: GreenLoopColors.textMuted,
+          child: summary != null
+              ? RefreshIndicator(
+                  color: GreenLoopColors.green700,
+                  onRefresh: _load,
+                  child: _buildContent(summary),
+                )
+              : _loading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    key: Key('reward-loading'),
+                    color: GreenLoopColors.green700,
                   ),
+                )
+              : _LoadError(
+                  message: _loadError ?? 'Data reward belum bisa dimuat.',
+                  onRetry: _retry,
                 ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContent(RewardSummary summary) {
+    final transactions = summary.transactions;
+    final history = _showAllHistory
+        ? transactions
+        : transactions.take(2).toList();
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      children: [
+        _PointsCard(balance: summary.balance, membership: summary.membership),
+        const SizedBox(height: 12),
+        const _SectionTitle(
+          title: 'Tukar Poin jadi Voucher',
+          trailing: Text(
+            'Berlaku 30 hari',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: GreenLoopColors.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (summary.vouchers.isEmpty)
+          const _EmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
+        else
+          SingleChildScrollView(
+            key: const Key('voucher-catalog'),
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, voucher) in summary.vouchers.indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    _VoucherOfferCard(
+                      voucher: voucher,
+                      enabled:
+                          _redeemingId == null &&
+                          summary.balance >= voucher.pointsCost,
+                      loading: _redeemingId == voucher.id,
+                      onRedeem: () => _redeem(voucher),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                key: const Key('voucher-catalog'),
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final voucher in DummyData.vouchers) ...[
-                        if (voucher != DummyData.vouchers.first)
-                          const SizedBox(width: 10),
-                        _VoucherOfferCard(
-                          voucher: voucher,
-                          enabled: _points >= voucher.cost,
-                          onRedeem: () => _redeem(voucher),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const _SectionTitle(title: 'Voucher Saya'),
-              const SizedBox(height: 12),
-              for (final owned in _owned) ...[
-                _OwnedVoucherCard(voucher: owned),
-                const SizedBox(height: 8),
-              ],
-              const SizedBox(height: 4),
-              _SectionTitle(
-                title: 'Riwayat Poin',
-                trailing: GestureDetector(
+            ),
+          ),
+        const SizedBox(height: 12),
+        const _SectionTitle(title: 'Voucher Saya'),
+        const SizedBox(height: 12),
+        if (summary.ownedVouchers.isEmpty)
+          const _EmptyNote(
+            'Belum ada voucher. Tukar Waste Points-mu di atas untuk '
+            'mendapatkan potongan belanja.',
+          )
+        else
+          for (final owned in summary.ownedVouchers) ...[
+            _OwnedVoucherCard(voucher: owned),
+            const SizedBox(height: 8),
+          ],
+        const SizedBox(height: 4),
+        _SectionTitle(
+          title: 'Riwayat Poin',
+          trailing: transactions.length > 2
+              ? GestureDetector(
                   onTap: () =>
                       setState(() => _showAllHistory = !_showAllHistory),
                   child: Text(
@@ -198,13 +246,17 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
                       color: GreenLoopColors.green700,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _HistoryCard(entries: history),
-            ],
-          ),
+                )
+              : null,
         ),
+        const SizedBox(height: 12),
+        if (history.isEmpty)
+          const _EmptyNote(
+            'Belum ada riwayat poin. Poin masuk setelah setoran limbahmu '
+            'terverifikasi dan ditimbang kurir.',
+          )
+        else
+          _HistoryCard(entries: history),
       ],
     );
   }
@@ -246,19 +298,79 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+class _EmptyNote extends StatelessWidget {
+  const _EmptyNote(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: GreenLoopColors.cardBorder),
+      ),
+      child: Text(
+        message,
+        style: _text(12, FontWeight.w400, color: GreenLoopColors.textMuted),
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(LucideIcons.cloudOff,
+                size: 36, color: GreenLoopColors.textMuted),
+            const SizedBox(height: 12),
+            Text(
+              'Data reward belum bisa dimuat',
+              textAlign: TextAlign.center,
+              style: _text(15, FontWeight.w700, color: GreenLoopColors.green900),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              key: const Key('reward-error'),
+              textAlign: TextAlign.center,
+              style: _text(12, FontWeight.w400, color: GreenLoopColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            GreenLoopButton(label: 'Coba Lagi', onPressed: onRetry),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Kartu saldo poin
 // ---------------------------------------------------------------------------
 
 class _PointsCard extends StatelessWidget {
-  const _PointsCard({required this.points});
+  const _PointsCard({required this.balance, required this.membership});
 
-  final int points;
+  final int balance;
+  final RewardMembership membership;
 
   @override
   Widget build(BuildContext context) {
-    const target = DummyData.nextLevelPoints;
-    final remaining = max(0, target - points);
+    final tiers = rewardTierThresholds.entries.toList();
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Container(
@@ -280,8 +392,8 @@ class _PointsCard extends StatelessWidget {
                               color: Colors.white),
                         ),
                       ),
-                      const GLStatusBadge(
-                        label: 'Level ${DummyData.level}',
+                      GLStatusBadge(
+                        label: 'Level ${membership.tier}',
                         tone: GLTone.lime,
                         fontSize: 11,
                       ),
@@ -293,7 +405,7 @@ class _PointsCard extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        formatThousands(points),
+                        formatThousands(balance),
                         key: const Key('points-balance'),
                         style: _text(32, FontWeight.w700,
                             color: GreenLoopColors.lime, height: 1.2),
@@ -309,36 +421,38 @@ class _PointsCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${formatThousands(remaining)} poin lagi ke '
-                          '${DummyData.nextLevel}',
+                          membership.isMaxLevel
+                              ? 'Level tertinggi tercapai'
+                              : '${formatThousands(membership.pointsToNext)} '
+                                    'poin lagi ke ${membership.nextTier}',
                           style: _text(12, FontWeight.w400,
                               color: Colors.white),
                         ),
                       ),
                       Text(
-                        '${formatThousands(points)} / '
-                        '${formatThousands(target)}',
+                        '${formatThousands(balance)} / '
+                        '${formatThousands(membership.nextThreshold)}',
                         style: _text(12, FontWeight.w600,
                             color: GreenLoopColors.lime),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  GLProgressBar(value: points / target),
+                  GLProgressBar(value: membership.progress / 100),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      for (var i = 0; i < DummyData.tiers.length; i++)
+                      for (var i = 0; i < tiers.length; i++)
                         Expanded(
                           child: Text(
-                            '${DummyData.tiers[i].$1} · '
-                            '${formatThousands(DummyData.tiers[i].$2)}',
+                            '${tiers[i].key} · '
+                            '${formatThousands(tiers[i].value)}',
                             textAlign: i == 0
                                 ? TextAlign.start
-                                : i == DummyData.tiers.length - 1
+                                : i == tiers.length - 1
                                     ? TextAlign.end
                                     : TextAlign.center,
-                            style: DummyData.tiers[i].$1 == DummyData.level
+                            style: tiers[i].key == membership.tier
                                 ? _text(10, FontWeight.w600,
                                     color: GreenLoopColors.lime)
                                 : _text(10, FontWeight.w400,
@@ -365,17 +479,20 @@ class _VoucherOfferCard extends StatelessWidget {
   const _VoucherOfferCard({
     required this.voucher,
     required this.enabled,
+    required this.loading,
     required this.onRedeem,
   });
 
-  final DummyVoucher voucher;
+  final RewardVoucherOffer voucher;
   final bool enabled;
+  final bool loading;
   final VoidCallback onRedeem;
 
   @override
   Widget build(BuildContext context) {
-    final premium = voucher.premium;
+    final premium = voucher.isWholesale;
     final accent = premium ? GreenLoopColors.lime : GreenLoopColors.green700;
+    final active = enabled || loading;
     return Container(
       width: 170,
       decoration: BoxDecoration(
@@ -400,7 +517,7 @@ class _VoucherOfferCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        voucher.category,
+                        voucher.kindLabel,
                         overflow: TextOverflow.ellipsis,
                         style: _text(10, FontWeight.w500, color: accent),
                       ),
@@ -409,13 +526,26 @@ class _VoucherOfferCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  voucher.value,
+                  voucher.valueLabel,
                   style: _text(17, FontWeight.w700,
                       color: premium
                           ? GreenLoopColors.lime
                           : GreenLoopColors.green900,
                       height: 1.3),
                 ),
+                if (voucher.description.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    voucher.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(10, FontWeight.w400,
+                        color: premium
+                            ? Colors.white
+                            : GreenLoopColors.textMuted,
+                        height: 1.3),
+                  ),
+                ],
               ],
             ),
           ),
@@ -425,12 +555,12 @@ class _VoucherOfferCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${formatThousands(voucher.cost)} poin',
+                    '${formatThousands(voucher.pointsCost)} poin',
                     style: _text(12, FontWeight.w700),
                   ),
                 ),
                 Material(
-                  color: enabled
+                  color: active
                       ? GreenLoopColors.green700
                       : GreenLoopColors.cardBorder,
                   borderRadius: BorderRadius.circular(8),
@@ -440,14 +570,23 @@ class _VoucherOfferCard extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
-                      child: Text(
-                        'Tukar',
-                        style: _text(11, FontWeight.w600,
-                            color: enabled
-                                ? Colors.white
-                                : GreenLoopColors.textMuted,
-                            height: 1.4),
-                      ),
+                      child: loading
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              'Tukar',
+                              style: _text(11, FontWeight.w600,
+                                  color: active
+                                      ? Colors.white
+                                      : GreenLoopColors.textMuted,
+                                  height: 1.4),
+                            ),
                     ),
                   ),
                 ),
@@ -471,68 +610,92 @@ void _copyCode(BuildContext context, String code) {
   );
 }
 
+String _voucherLabel(String title, String valueLabel) =>
+    title.isNotEmpty ? title : valueLabel;
+
 class _OwnedVoucherCard extends StatelessWidget {
   const _OwnedVoucherCard({required this.voucher});
 
-  final OwnedVoucher voucher;
+  final OwnedRewardVoucher voucher;
 
   @override
   Widget build(BuildContext context) {
-    return GLDashedBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  voucher.label,
-                  style: _text(13, FontWeight.w700,
-                      color: GreenLoopColors.green700),
+    final expiresAt = voucher.expiresAt;
+    final (status, tone) = voucher.available
+        ? ('Aktif', GLTone.green)
+        : voucher.isUsed
+        ? ('Terpakai', GLTone.neutral)
+        : ('Kedaluwarsa', GLTone.red);
+    final note = voucher.available
+        ? 'Pakai di checkout'
+        : voucher.isUsed
+        ? 'Sudah dipakai'
+        : 'Sudah tidak berlaku';
+    return Opacity(
+      opacity: voucher.available ? 1 : 0.6,
+      child: GLDashedBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _voucherLabel(voucher.title, voucher.valueLabel),
+                    style: _text(13, FontWeight.w700,
+                        color: GreenLoopColors.green700),
+                  ),
                 ),
-              ),
-              const GLStatusBadge(label: 'Aktif', fontSize: 11),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Material(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: GreenLoopColors.cardBorder),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _copyCode(context, voucher.code),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(voucher.code,
-                            style: _text(12, FontWeight.w600, height: 1.3)),
-                        const SizedBox(width: 8),
-                        const Icon(LucideIcons.copy,
-                            size: 13, color: GreenLoopColors.green700),
-                      ],
+                GLStatusBadge(label: status, tone: tone, fontSize: 11),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Material(
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: const BorderSide(color: GreenLoopColors.cardBorder),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: voucher.available
+                        ? () => _copyCode(context, voucher.code)
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(voucher.code,
+                              style: _text(12, FontWeight.w600, height: 1.3)),
+                          if (voucher.available) ...[
+                            const SizedBox(width: 8),
+                            const Icon(LucideIcons.copy,
+                                size: 13, color: GreenLoopColors.green700),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Pakai di checkout · s.d. ${voucher.validUntil}',
-                  style: _text(10, FontWeight.w400,
-                      color: GreenLoopColors.textMuted, height: 1.3),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    expiresAt == null || !voucher.available
+                        ? note
+                        : '$note · s.d. '
+                              '${formatShortDate(expiresAt, withYear: true)}',
+                    style: _text(10, FontWeight.w400,
+                        color: GreenLoopColors.textMuted, height: 1.3),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -545,7 +708,7 @@ class _OwnedVoucherCard extends StatelessWidget {
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({required this.entries});
 
-  final List<PointEntry> entries;
+  final List<RewardTransaction> entries;
 
   @override
   Widget build(BuildContext context) {
@@ -572,11 +735,12 @@ class _HistoryCard extends StatelessWidget {
 class _HistoryRow extends StatelessWidget {
   const _HistoryRow({required this.entry});
 
-  final PointEntry entry;
+  final RewardTransaction entry;
 
   @override
   Widget build(BuildContext context) {
-    final gained = entry.points >= 0;
+    final gained = entry.isCredit;
+    final date = entry.createdAt;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
@@ -585,18 +749,20 @@ class _HistoryRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.title, style: _text(12, FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(entry.date,
-                    style: _text(10, FontWeight.w400,
-                        color: GreenLoopColors.textMuted)),
+                Text(entry.description, style: _text(12, FontWeight.w600)),
+                if (date != null) ...[
+                  const SizedBox(height: 2),
+                  Text(formatShortDate(date),
+                      style: _text(10, FontWeight.w400,
+                          color: GreenLoopColors.textMuted)),
+                ],
               ],
             ),
           ),
           Text(
             gained
-                ? '+${formatThousands(entry.points)}'
-                : '−${formatThousands(-entry.points)}',
+                ? '+${formatThousands(entry.pointsDelta)}'
+                : '−${formatThousands(-entry.pointsDelta)}',
             style: _text(14, FontWeight.w700,
                 color: gained ? GreenLoopColors.green500 : GreenLoopColors.red),
           ),
@@ -620,12 +786,15 @@ class VoucherRedeemedSheet extends StatelessWidget {
     super.key,
   });
 
-  final DummyVoucher voucher;
-  final OwnedVoucher owned;
+  final RewardVoucherOffer voucher;
+  final OwnedRewardVoucher owned;
   final int remainingPoints;
 
   @override
   Widget build(BuildContext context) {
+    final expiresAt = owned.expiresAt;
+    final pointsSpent =
+        owned.pointsSpent > 0 ? owned.pointsSpent : voucher.pointsCost;
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -687,7 +856,7 @@ class VoucherRedeemedSheet extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          voucher.title,
+                          _voucherLabel(voucher.title, voucher.valueLabel),
                           style: _text(15, FontWeight.w700,
                               color: GreenLoopColors.green900),
                         ),
@@ -700,7 +869,7 @@ class VoucherRedeemedSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
-                          '−${formatThousands(voucher.cost)} poin',
+                          '−${formatThousands(pointsSpent)} poin',
                           style: _text(11, FontWeight.w600,
                               color: GreenLoopColors.green700, height: 1.2),
                         ),
@@ -742,8 +911,12 @@ class VoucherRedeemedSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Berlaku s.d. ${owned.validUntil} · Sisa saldo '
-                    '${formatThousands(remainingPoints)} poin',
+                    [
+                      if (expiresAt != null)
+                        'Berlaku s.d. '
+                            '${formatShortDate(expiresAt, withYear: true)}',
+                      'Sisa saldo ${formatThousands(remainingPoints)} poin',
+                    ].join(' · '),
                     style: _text(11, FontWeight.w400,
                         color: GreenLoopColors.green700),
                   ),

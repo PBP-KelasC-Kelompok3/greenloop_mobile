@@ -111,7 +111,10 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
           onSubmitted: (_) => setState(() => _showMitraHistory = true),
         );
       case (GLTabRole.mitra, 'Reward'):
-        return WasteRewardPage(onOpenCatalog: () => _selectTabLabel('Belanja'));
+        return WasteRewardPage(
+          authService: widget.authService,
+          onOpenCatalog: () => _selectTabLabel('Belanja'),
+        );
       case (GLTabRole.mitra, 'Belanja'):
         return MitraShopPage(authService: widget.authService);
 
