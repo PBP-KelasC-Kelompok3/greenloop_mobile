@@ -42,9 +42,10 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
       await widget.service.refreshPayment(order.id);
       await _load();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
+      }
     }
   }
 
@@ -569,7 +570,7 @@ class _Notice extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: GreenLoopColors.muted, fontSize: 12),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     ),
   );

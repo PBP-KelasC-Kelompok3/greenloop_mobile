@@ -295,7 +295,7 @@ class ApiClient {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        if (token != null) 'X-CSRFToken': token,
+        'X-CSRFToken': ?token,
       },
       body: fields,
     );
@@ -326,7 +326,7 @@ class ApiClient {
       final request = http.MultipartRequest('POST', uri)
         ..headers.addAll({
           'Accept': 'application/json',
-          if (token != null) 'X-CSRFToken': token!,
+          'X-CSRFToken': ?token,
         })
         ..fields.addAll(fields)
         ..files.add(

@@ -447,7 +447,7 @@ class _PickupCard extends StatelessWidget {
                   width: double.infinity,
                   height: 132,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const _NoPhoto(),
+                  errorBuilder: (_, _, _) => const _NoPhoto(),
                 ),
               ),
             ],
@@ -531,7 +531,7 @@ class _PickupDetailsSheet extends StatelessWidget {
                 item.photoUrl!,
                 height: 210,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const _NoPhoto(),
+                errorBuilder: (_, _, _) => const _NoPhoto(),
               ),
             )
           else

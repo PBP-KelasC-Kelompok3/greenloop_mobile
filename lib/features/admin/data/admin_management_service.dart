@@ -221,16 +221,18 @@ class AdminManagementService {
           final messages = <String>[];
           for (final entry in errors.entries) {
             final value = entry.value;
-            if (value is List)
+            if (value is List) {
               messages.add(
                 '${entry.key}: ${value.map((e) => e is Map ? e['message'] : e).join(', ')}',
               );
+            }
           }
-          if (messages.isNotEmpty)
+          if (messages.isNotEmpty) {
             throw ApiException(
               statusCode: response.statusCode,
               message: messages.join('\n'),
             );
+          }
         }
         throw ApiException(
           statusCode: response.statusCode,

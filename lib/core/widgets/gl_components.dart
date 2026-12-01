@@ -191,7 +191,7 @@ class GLSectionHeader extends StatelessWidget {
             style: _poppins(16, FontWeight.w700, color: GreenLoopColors.green900),
           ),
         ),
-        if (trailing != null) trailing!,
+        ?trailing,
         if (actionLabel != null)
           GestureDetector(
             onTap: onAction,
@@ -221,7 +221,7 @@ class GLFieldLabel extends StatelessWidget {
           Expanded(
             child: Text(text, style: _poppins(13, FontWeight.w600)),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );
@@ -508,7 +508,7 @@ class GLInfoRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ],
         ),
       ),

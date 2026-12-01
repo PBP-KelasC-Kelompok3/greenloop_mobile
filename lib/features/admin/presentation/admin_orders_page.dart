@@ -541,7 +541,7 @@ class _OrdersNotice extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     ),
   );
