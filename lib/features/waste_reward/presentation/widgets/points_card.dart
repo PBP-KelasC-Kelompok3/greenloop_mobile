@@ -5,6 +5,7 @@ import '../../../../shared/dummy/dummy_data.dart' show formatThousands;
 import '../../../../shared/theme/greenloop_theme.dart';
 import '../../data/reward_service.dart';
 import 'reward_common.dart';
+import 'reward_visuals.dart';
 
 class RewardPointsCard extends StatelessWidget {
   const RewardPointsCard({
@@ -51,36 +52,49 @@ class RewardPointsCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // Saldo besar atau font sistem besar: perkecil, jangan meluber.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          formatThousands(balance),
-                          key: const Key('points-balance'),
-                          style: rewardText(
-                            32,
-                            FontWeight.w700,
-                            color: GreenLoopColors.lime,
-                            height: 1.2,
+                  Row(
+                    children: [
+                      Expanded(
+                        // Saldo besar atau font sistem besar: perkecil,
+                        // jangan meluber.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              AnimatedPoints(
+                                key: const Key('points-balance'),
+                                value: balance,
+                                style: rewardText(
+                                  32,
+                                  FontWeight.w700,
+                                  color: GreenLoopColors.lime,
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'poin',
+                                style: rewardText(
+                                  14,
+                                  FontWeight.w500,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'poin',
-                          style: rewardText(
-                            14,
-                            FontWeight.w500,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      LevelProgressRing(
+                        key: const Key('level-ring'),
+                        progress: membership.progress,
+                        size: 56,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -110,7 +124,12 @@ class RewardPointsCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  GLProgressBar(value: membership.progress / 100),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: membership.progress / 100),
+                    duration: rewardValueAnimation,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => GLProgressBar(value: value),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [

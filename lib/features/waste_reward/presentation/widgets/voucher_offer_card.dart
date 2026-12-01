@@ -5,6 +5,10 @@ import '../../../../shared/dummy/dummy_data.dart' show formatThousands;
 import '../../../../shared/theme/greenloop_theme.dart';
 import '../../data/reward_service.dart';
 import 'reward_common.dart';
+import 'reward_visuals.dart';
+
+/// Tinggi bagian bawah tiket (harga + tombol Tukar).
+const _footerHeight = 48.0;
 
 class VoucherOfferCard extends StatelessWidget {
   const VoucherOfferCard({
@@ -31,10 +35,14 @@ class VoucherOfferCard extends StatelessWidget {
     final active = enabled || loading;
     return Container(
       width: width ?? 170,
-      decoration: BoxDecoration(
+      // Bentuk tiket (digambar sendiri): potongan setengah lingkaran di
+      // batas bagian atas dan tombol tukar.
+      decoration: const ShapeDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GreenLoopColors.cardBorder),
+        shape: TicketShapeBorder(
+          notchFromBottom: _footerHeight,
+          side: BorderSide(color: GreenLoopColors.cardBorder),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -91,8 +99,11 @@ class VoucherOfferCard extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(10),
+          const DashedDivider(),
+          Container(
+            height: _footerHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
             child: Row(
               children: [
                 Expanded(

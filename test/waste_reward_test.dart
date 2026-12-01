@@ -140,6 +140,9 @@ class _FakeRewardBackend {
   /// Respons /api/rewards/transactions/ per nomor halaman.
   Map<String, Map<String, dynamic>> historyResponses = {};
 
+  /// Bila diisi, respons dashboard ditahan sampai completer ini selesai.
+  Completer<void>? summaryGate;
+
   /// Bila diisi, respons redeem ditahan sampai completer ini selesai.
   Completer<void>? redeemGate;
   int summaryCalls = 0;
@@ -153,6 +156,7 @@ class _FakeRewardBackend {
         if (path == '/api/auth/csrf/') return _json({'csrf_token': 'csrf'});
         if (path == '/api/rewards/') {
           summaryCalls++;
+          await summaryGate?.future;
           if (failSummary && failWithNetwork) {
             throw http.ClientException('offline');
           }
@@ -415,7 +419,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-redeem')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
 
     // Sebelum server menjawab: saldo sudah berkurang, voucher "Memproses...".
     expect(find.text('2.230'), findsOneWidget);
@@ -816,6 +820,37 @@ void main() {
       expect(submit.hitTestable(), findsOneWidget);
       expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(800 - 320));
     });
+  });
+
+  testWidgets('skeleton tampil selama data pertama dimuat lalu berganti', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()..summaryGate = Completer<void>();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: GreenLoopTheme.light,
+        home: Scaffold(
+          body: WasteRewardPage(
+            service: backend.service,
+            cache: MemoryRewardCache(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const Key('reward-loading')), findsOneWidget);
+    expect(find.text('2.430'), findsNothing);
+
+    backend.summaryGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reward-loading')), findsNothing);
+    expect(find.text('2.430'), findsOneWidget);
+    expect(find.text('72%'), findsOneWidget);
   });
 
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (

@@ -46,18 +46,26 @@ class VoucherRedeemedSheet extends StatelessWidget {
           children: [
             const RewardSheetHandle(),
             const SizedBox(height: 14),
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: const BoxDecoration(
-                  color: GreenLoopColors.lime,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons.check,
-                  size: 36,
-                  color: GreenLoopColors.green900,
+            // Centang "meletup" masuk saat sheet muncul.
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 650),
+              curve: Curves.elasticOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Center(
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: const BoxDecoration(
+                    color: GreenLoopColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    LucideIcons.check,
+                    size: 36,
+                    color: GreenLoopColors.green900,
+                  ),
                 ),
               ),
             ),

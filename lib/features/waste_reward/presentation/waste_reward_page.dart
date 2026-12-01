@@ -13,6 +13,7 @@ import 'widgets/points_card.dart';
 import 'widgets/redeem_confirm_sheet.dart';
 import 'widgets/reward_common.dart';
 import 'widgets/reward_search_field.dart';
+import 'widgets/reward_visuals.dart';
 import 'widgets/voucher_check_sheet.dart';
 import 'widgets/voucher_offer_card.dart';
 import 'widgets/voucher_redeemed_sheet.dart';
@@ -133,24 +134,27 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
                   '1 kg terverifikasi = ${summary?.pointsPerKg ?? 5} Waste Points',
             ),
             Expanded(
-              child: summary != null
-                  ? RefreshIndicator(
-                      color: GreenLoopColors.green700,
-                      onRefresh: _refresh,
-                      child: _buildContent(summary),
-                    )
-                  : _controller.status == RewardStatus.error
-                  ? RewardLoadError(
-                      message:
-                          _controller.error ?? 'Data reward belum bisa dimuat.',
-                      onRetry: _controller.load,
-                    )
-                  : const Center(
-                      child: CircularProgressIndicator(
-                        key: Key('reward-loading'),
+              // Transisi halus antara skeleton, error, dan data.
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: Curves.easeOut,
+                child: summary != null
+                    ? RefreshIndicator(
+                        key: const ValueKey('reward-content'),
                         color: GreenLoopColors.green700,
-                      ),
-                    ),
+                        onRefresh: _refresh,
+                        child: _buildContent(summary),
+                      )
+                    : _controller.status == RewardStatus.error
+                    ? RewardLoadError(
+                        key: const ValueKey('reward-error-state'),
+                        message:
+                            _controller.error ??
+                            'Data reward belum bisa dimuat.',
+                        onRetry: _controller.load,
+                      )
+                    : const RewardSkeleton(key: Key('reward-loading')),
+              ),
             ),
           ],
         );
