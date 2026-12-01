@@ -198,3 +198,20 @@ class RewardOfflineBanner extends StatelessWidget {
     );
   }
 }
+
+/// Garis pegangan di atas bottom sheet.
+class RewardSheetHandle extends StatelessWidget {
+  const RewardSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 40,
+      height: 4,
+      decoration: BoxDecoration(
+        color: GreenLoopColors.cardBorder,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    ),
+  );
+}

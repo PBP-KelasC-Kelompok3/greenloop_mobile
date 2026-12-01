@@ -9,6 +9,7 @@ import '../state/reward_controller.dart';
 import 'widgets/history_list.dart';
 import 'widgets/owned_voucher_card.dart';
 import 'widgets/points_card.dart';
+import 'widgets/redeem_confirm_sheet.dart';
 import 'widgets/reward_common.dart';
 import 'widgets/voucher_offer_card.dart';
 import 'widgets/voucher_redeemed_sheet.dart';
@@ -78,7 +79,23 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     if (error != null && mounted) _showMessage(error);
   }
 
+  Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x8008140D),
+    builder: (_) => child,
+  );
+
+  /// Alur tukar: konfirmasi → proses (optimistic) → sheet berhasil.
   Future<void> _redeem(RewardVoucherOffer voucher) async {
+    final balance = _controller.summary?.balance;
+    if (balance == null || !_controller.canRedeem(voucher)) return;
+    final confirmed = await _sheet<bool>(
+      RedeemConfirmSheet(voucher: voucher, balance: balance),
+    );
+    if (confirmed != true || !mounted) return;
+
     final outcome = await _controller.redeem(voucher);
     if (!mounted) return;
     switch (outcome) {
@@ -87,12 +104,8 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       case RedeemFailure(:final message):
         _showMessage(message);
       case RedeemSuccess(:final result):
-        final openCatalog = await showModalBottomSheet<bool>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: const Color(0x8008140D),
-          builder: (_) => VoucherRedeemedSheet(
+        final openCatalog = await _sheet<bool>(
+          VoucherRedeemedSheet(
             voucher: voucher,
             owned: result.voucher,
             remainingPoints: result.balance,

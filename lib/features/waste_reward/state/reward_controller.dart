@@ -155,18 +155,31 @@ class RewardController extends ChangeNotifier {
     }
   }
 
-  /// Tukar poin menjadi voucher.
+  /// Tukar poin menjadi voucher secara optimistic: saldo langsung berkurang
+  /// dan voucher "Memproses..." langsung tampil. Bila server menolak atau
+  /// koneksi gagal, tampilan dikembalikan ke keadaan sebelum menukar.
   Future<RedeemOutcome> redeem(RewardVoucherOffer voucher) async {
-    final summary = _summary;
-    if (summary == null || !canRedeem(voucher)) return const RedeemSkipped();
+    final before = _summary;
+    if (before == null || !canRedeem(voucher)) return const RedeemSkipped();
 
+    final optimisticBalance = before.balance - voucher.pointsCost;
     _redeemingId = voucher.id;
+    _summary = before.copyWith(
+      balance: optimisticBalance,
+      membership: RewardMembership.fromBalance(optimisticBalance),
+      ownedVouchers: [
+        OwnedRewardVoucher.pending(voucher),
+        ...before.ownedVouchers,
+      ],
+    );
     _notify();
+
     final RewardRedeemResult result;
     try {
       result = await _service.redeem(voucher.id);
     } on Exception catch (error) {
       _redeemingId = null;
+      _summary = before; // rollback
       _notify();
       // Saldo atau status voucher mungkin berubah di server; samakan ulang.
       if (error is ApiException && error.statusCode == 409) load();
@@ -174,11 +187,11 @@ class RewardController extends ChangeNotifier {
     }
 
     _redeemingId = null;
-    _summary = summary.copyWith(
+    _summary = before.copyWith(
       balance: result.balance,
       membership: result.membership,
-      ownedVouchers: [result.voucher, ...summary.ownedVouchers],
-      transactions: [?result.transaction, ...summary.transactions],
+      ownedVouchers: [result.voucher, ...before.ownedVouchers],
+      transactions: [?result.transaction, ...before.transactions],
     );
     _notify();
     // Sinkronkan riwayat dan voucher dengan server tanpa menunggu.

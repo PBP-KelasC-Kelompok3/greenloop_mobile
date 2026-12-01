@@ -145,6 +145,42 @@ void main() {
       expect(controller.isRedeeming, isFalse);
     });
 
+    test('optimistic: saldo dan voucher sementara tampil sebelum server '
+        'menjawab, lalu diganti data server', () async {
+      final server = _Server();
+      final gate = Completer<http.Response>();
+      server.onRedeem = () => gate.future;
+      final controller = RewardController(server.service);
+      await controller.load();
+
+      final pending = controller.redeem(_offer(controller));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.summary!.balance, 800);
+      expect(controller.summary!.ownedVouchers.first.pending, isTrue);
+      expect(controller.summary!.membership.tier, 'Bronze');
+
+      gate.complete(_json(_redeemed(800)));
+      await pending;
+      final first = controller.summary!.ownedVouchers.first;
+      expect(first.pending, isFalse);
+      expect(first.code, 'GLV-AAAA1111BBBB');
+    });
+
+    test('rollback ke keadaan sebelum menukar bila gagal', () async {
+      final server = _Server()
+        ..onRedeem = () async => throw http.ClientException('putus');
+      final controller = RewardController(server.service);
+      await controller.load();
+      final before = controller.summary;
+
+      final outcome = await controller.redeem(_offer(controller));
+
+      expect(outcome, isA<RedeemFailure>());
+      expect(controller.summary, same(before));
+      expect(controller.summary!.balance, 1000);
+      expect(controller.summary!.ownedVouchers, isEmpty);
+    });
+
     test('tidak memanggil server bila poin kurang', () async {
       final server = _Server()
         ..onSummary = () async => _json(_summary(balance: 100));

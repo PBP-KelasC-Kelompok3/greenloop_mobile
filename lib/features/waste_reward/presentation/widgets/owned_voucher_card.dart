@@ -14,18 +14,22 @@ class OwnedVoucherCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expiresAt = voucher.expiresAt;
-    final (status, tone) = voucher.available
+    final (status, tone) = voucher.pending
+        ? ('Memproses...', GLTone.amber)
+        : voucher.available
         ? ('Aktif', GLTone.green)
         : voucher.isUsed
         ? ('Terpakai', GLTone.neutral)
         : ('Kedaluwarsa', GLTone.red);
-    final note = voucher.available
+    final note = voucher.pending
+        ? 'Menunggu kode dari server'
+        : voucher.available
         ? 'Pakai di checkout'
         : voucher.isUsed
         ? 'Sudah dipakai'
         : 'Sudah tidak berlaku';
     return Opacity(
-      opacity: voucher.available ? 1 : 0.6,
+      opacity: voucher.available || voucher.pending ? 1 : 0.6,
       child: GLDashedBox(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,10 +71,25 @@ class OwnedVoucherCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            voucher.code,
-                            style: rewardText(12, FontWeight.w600, height: 1.3),
-                          ),
+                          if (voucher.pending)
+                            const SizedBox(
+                              key: Key('owned-voucher-pending'),
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: GreenLoopColors.green700,
+                              ),
+                            )
+                          else
+                            Text(
+                              voucher.code,
+                              style: rewardText(
+                                12,
+                                FontWeight.w600,
+                                height: 1.3,
+                              ),
+                            ),
                           if (voucher.available) ...[
                             const SizedBox(width: 8),
                             const Icon(

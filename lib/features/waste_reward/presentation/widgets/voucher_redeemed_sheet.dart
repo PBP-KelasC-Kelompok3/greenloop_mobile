@@ -44,16 +44,7 @@ class VoucherRedeemedSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: GreenLoopColors.cardBorder,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const RewardSheetHandle(),
             const SizedBox(height: 14),
             Center(
               child: Container(

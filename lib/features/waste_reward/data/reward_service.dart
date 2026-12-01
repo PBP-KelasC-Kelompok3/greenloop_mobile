@@ -165,9 +165,27 @@ class OwnedRewardVoucher {
     this.acquiredAt,
     this.expiresAt,
     this.usedAt,
+    this.pending = false,
   });
 
+  /// Voucher sementara yang tampil seketika saat tombol Tukar ditekan
+  /// (optimistic UI), sebelum server mengirim kode aslinya.
+  factory OwnedRewardVoucher.pending(RewardVoucherOffer offer) =>
+      OwnedRewardVoucher(
+        id: -offer.id,
+        code: '',
+        title: offer.title,
+        valueLabel: offer.valueLabel,
+        kind: offer.kind,
+        pointsSpent: offer.pointsCost,
+        available: false,
+        pending: true,
+      );
+
   final int id;
+
+  /// true selama penukaran masih diproses server.
+  final bool pending;
 
   /// Kode yang dimasukkan Mitra di kolom voucher saat checkout.
   final String code;

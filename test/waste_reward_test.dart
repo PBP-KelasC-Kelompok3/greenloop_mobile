@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -127,6 +128,9 @@ class _FakeRewardBackend {
   /// Gagal karena koneksi (bukan respons error dari server).
   bool failWithNetwork = false;
   final redeemCalls = <int>[];
+
+  /// Bila diisi, respons redeem ditahan sampai completer ini selesai.
+  Completer<void>? redeemGate;
   int summaryCalls = 0;
 
   RewardService get service => RewardService(
@@ -149,6 +153,7 @@ class _FakeRewardBackend {
         if (match != null && request.method == 'POST') {
           final id = int.parse(match.group(1)!);
           redeemCalls.add(id);
+          await redeemGate?.future;
           return onRedeem!(id);
         }
         return http.Response('Not Found', 404);
@@ -263,6 +268,16 @@ void main() {
     await tester.tap(find.text('Tukar').first);
     await tester.pumpAndSettle();
 
+    // Langkah konfirmasi: rincian poin sebelum dan sesudah, belum ke server.
+    expect(find.text('Tukar Voucher?'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('confirm-remaining'))).data,
+      '2.230 poin',
+    );
+    expect(backend.redeemCalls, isEmpty);
+    await tester.tap(find.byKey(const Key('confirm-redeem')));
+    await tester.pumpAndSettle();
+
     expect(backend.redeemCalls, [1]);
     expect(find.text('Voucher Berhasil Ditukar!'), findsOneWidget);
     expect(find.text('−200 poin'), findsOneWidget);
@@ -296,6 +311,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.redeemCalls, isEmpty);
+    expect(find.text('Tukar Voucher?'), findsNothing);
     expect(find.text('Voucher Berhasil Ditukar!'), findsNothing);
   });
 
@@ -311,6 +327,8 @@ void main() {
 
     await tester.tap(find.text('Tukar').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-redeem')));
+    await tester.pumpAndSettle();
 
     expect(
       find.text('Poin kamu belum cukup untuk menukar voucher ini.'),
@@ -319,6 +337,47 @@ void main() {
     expect(find.text('Voucher Berhasil Ditukar!'), findsNothing);
     expect(backend.summaryCalls, 2);
     expect(find.text('150'), findsOneWidget);
+  });
+
+  testWidgets('batal di langkah konfirmasi tidak memanggil server', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()..onRedeem = (_) => _json({}, 500);
+    await _pumpReward(tester, backend);
+
+    await tester.tap(find.text('Tukar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(backend.redeemCalls, isEmpty);
+    expect(find.text('2.430'), findsOneWidget);
+  });
+
+  testWidgets('tukar optimistic: saldo langsung turun lalu dikembalikan '
+      'bila server gagal', (tester) async {
+    final backend = _FakeRewardBackend()
+      ..redeemGate = Completer<void>()
+      ..onRedeem = (_) => _json({'detail': 'Server sedang gangguan.'}, 500);
+    await _pumpReward(tester, backend);
+
+    await tester.tap(find.text('Tukar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-redeem')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Sebelum server menjawab: saldo sudah berkurang, voucher "Memproses...".
+    expect(find.text('2.230'), findsOneWidget);
+    expect(find.text('Memproses...'), findsOneWidget);
+    expect(find.byKey(const Key('owned-voucher-pending')), findsOneWidget);
+
+    backend.redeemGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('2.430'), findsOneWidget);
+    expect(find.text('Memproses...'), findsNothing);
+    expect(find.text('Server sedang gangguan.'), findsOneWidget);
   });
 
   testWidgets('gagal memuat menampilkan pesan dan tombol coba lagi', (
