@@ -11,6 +11,7 @@ import 'widgets/owned_voucher_card.dart';
 import 'widgets/points_card.dart';
 import 'widgets/redeem_confirm_sheet.dart';
 import 'widgets/reward_common.dart';
+import 'widgets/reward_search_field.dart';
 import 'widgets/voucher_offer_card.dart';
 import 'widgets/voucher_redeemed_sheet.dart';
 
@@ -185,6 +186,8 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
             membership: summary.membership,
           ),
           const SizedBox(height: 12),
+          RewardSearchField(onChanged: _controller.setQuery),
+          const SizedBox(height: 12),
           ..._catalogSection(summary),
           const SizedBox(height: 12),
           ..._ownedSection(summary),
@@ -195,62 +198,110 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     );
   }
 
-  List<Widget> _catalogSection(RewardSummary summary) => [
-    const RewardSectionTitle(
-      title: 'Tukar Poin jadi Voucher',
-      trailing: Text(
-        'Berlaku 30 hari',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: GreenLoopColors.textMuted,
-        ),
-      ),
-    ),
-    const SizedBox(height: 12),
-    if (summary.vouchers.isEmpty)
-      const RewardEmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
-    else
-      SingleChildScrollView(
-        key: const Key('voucher-catalog'),
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, voucher) in summary.vouchers.indexed) ...[
-                if (i > 0) const SizedBox(width: 10),
-                VoucherOfferCard(
-                  voucher: voucher,
-                  enabled: _controller.canRedeem(voucher),
-                  loading: _controller.redeemingId == voucher.id,
-                  onRedeem: () => _redeem(voucher),
-                ),
-              ],
-            ],
+  static const _voucherKinds = <(String, String?)>[
+    ('Semua', null),
+    ('Diskon', 'discount'),
+    ('Ongkir', 'shipping'),
+    ('Grosir', 'wholesale'),
+  ];
+
+  static const _historyKinds = <(String, String?)>[
+    ('Semua', null),
+    ('Setoran', 'pickup'),
+    ('Penukaran', 'redemption'),
+  ];
+
+  Widget _chips(
+    List<(String, String?)> options,
+    String? selected,
+    ValueChanged<String?> onSelected, {
+    required Key key,
+  }) => GLFilterChips(
+    key: key,
+    labels: [for (final (label, _) in options) label],
+    selectedIndex: options.indexWhere((option) => option.$2 == selected),
+    onSelected: (index) => onSelected(options[index].$2),
+    padding: EdgeInsets.zero,
+    dense: true,
+  );
+
+  List<Widget> _catalogSection(RewardSummary summary) {
+    final vouchers = _controller.filteredVouchers;
+    return [
+      const RewardSectionTitle(
+        title: 'Tukar Poin jadi Voucher',
+        trailing: Text(
+          'Berlaku 30 hari',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: GreenLoopColors.textMuted,
           ),
         ),
       ),
-  ];
-
-  List<Widget> _ownedSection(RewardSummary summary) => [
-    const RewardSectionTitle(title: 'Voucher Saya'),
-    const SizedBox(height: 12),
-    if (summary.ownedVouchers.isEmpty)
-      const RewardEmptyNote(
-        'Belum ada voucher. Tukar Waste Points-mu di atas untuk '
-        'mendapatkan potongan belanja.',
-      )
-    else
-      for (final owned in summary.ownedVouchers) ...[
-        OwnedVoucherCard(voucher: owned),
-        const SizedBox(height: 8),
+      const SizedBox(height: 10),
+      if (summary.vouchers.isNotEmpty) ...[
+        _chips(
+          _voucherKinds,
+          _controller.voucherKind,
+          _controller.setVoucherKind,
+          key: const Key('voucher-kind-chips'),
+        ),
+        const SizedBox(height: 12),
       ],
-  ];
+      if (summary.vouchers.isEmpty)
+        const RewardEmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
+      else if (vouchers.isEmpty)
+        const RewardEmptyNote('Tidak ada voucher yang cocok dengan filter.')
+      else
+        SingleChildScrollView(
+          key: const Key('voucher-catalog'),
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, voucher) in vouchers.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  VoucherOfferCard(
+                    voucher: voucher,
+                    enabled: _controller.canRedeem(voucher),
+                    loading: _controller.redeemingId == voucher.id,
+                    onRedeem: () => _redeem(voucher),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _ownedSection(RewardSummary summary) {
+    final owned = _controller.filteredOwnedVouchers;
+    return [
+      const RewardSectionTitle(title: 'Voucher Saya'),
+      const SizedBox(height: 12),
+      if (summary.ownedVouchers.isEmpty)
+        const RewardEmptyNote(
+          'Belum ada voucher. Tukar Waste Points-mu di atas untuk '
+          'mendapatkan potongan belanja.',
+        )
+      else if (owned.isEmpty)
+        const RewardEmptyNote('Tidak ada voucher milikmu yang cocok.')
+      else
+        for (final voucher in owned) ...[
+          OwnedVoucherCard(voucher: voucher),
+          const SizedBox(height: 8),
+        ],
+    ];
+  }
 
   List<Widget> _historySection() {
-    final all = _controller.history;
+    final all = _controller.filteredHistory;
+    final filtered =
+        _controller.query.isNotEmpty || _controller.historyKind != null;
     final entries = _showAllHistory ? all : all.take(2).toList();
     final expandable = all.length > 2 || _controller.hasMoreHistory;
     return [
@@ -270,11 +321,20 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
               )
             : null,
       ),
+      const SizedBox(height: 10),
+      _chips(
+        _historyKinds,
+        _controller.historyKind,
+        _controller.setHistoryKind,
+        key: const Key('history-kind-chips'),
+      ),
       const SizedBox(height: 12),
       if (entries.isEmpty && !_controller.isLoadingHistory)
-        const RewardEmptyNote(
-          'Belum ada riwayat poin. Poin masuk setelah setoran limbahmu '
-          'terverifikasi dan ditimbang kurir.',
+        RewardEmptyNote(
+          filtered
+              ? 'Tidak ada riwayat yang cocok dengan filter.'
+              : 'Belum ada riwayat poin. Poin masuk setelah setoran limbahmu '
+                    'terverifikasi dan ditimbang kurir.',
         )
       else if (entries.isNotEmpty)
         RewardHistoryCard(entries: entries),

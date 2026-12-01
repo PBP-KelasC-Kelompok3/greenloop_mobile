@@ -174,6 +174,21 @@ class _FakeRewardBackend {
   );
 }
 
+/// Gulir halaman reward sampai [finder] terlihat (seksi riwayat ada di bawah).
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const Key('reward-scroll')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pumpReward(
   WidgetTester tester,
   _FakeRewardBackend backend, {
@@ -218,6 +233,7 @@ void main() {
       expect(find.text('Aktif'), findsOneWidget);
       expect(find.text('Terpakai'), findsOneWidget);
 
+      await _scrollTo(tester, find.text('Setoran PK-0931 · 35,2 kg'));
       expect(find.text('Setoran PK-0931 · 35,2 kg'), findsOneWidget);
       expect(find.text('+176'), findsOneWidget);
       expect(find.text('26 Sep'), findsOneWidget);
@@ -416,6 +432,7 @@ void main() {
     await _pumpReward(tester, backend);
 
     expect(find.textContaining('Belum ada voucher.'), findsOneWidget);
+    await _scrollTo(tester, find.textContaining('Belum ada riwayat poin.'));
     expect(find.textContaining('Belum ada riwayat poin.'), findsOneWidget);
     expect(find.text('Lihat semua'), findsNothing);
   });
@@ -474,6 +491,7 @@ void main() {
       };
     await _pumpReward(tester, backend);
 
+    await _scrollTo(tester, find.text('Lihat semua'));
     await tester.tap(find.text('Lihat semua'));
     await tester.pumpAndSettle();
     await tester.drag(
@@ -493,6 +511,76 @@ void main() {
       find.text('Semua riwayat sudah ditampilkan (4 entri)'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('cari voucher memakai debounce 300 ms', (tester) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+
+    await tester.enterText(find.byKey(const Key('reward-search')), 'ongkir');
+    await tester.pump(const Duration(milliseconds: 100));
+    // Belum 300 ms: katalog belum disaring.
+    expect(find.text('Rp 10.000'), findsWidgets);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('s.d. Rp 15.000'), findsOneWidget);
+    expect(find.text('Diskon Grosir B2B'), findsNothing);
+
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Diskon Grosir B2B'), findsOneWidget);
+  });
+
+  testWidgets('chip jenis menyaring katalog voucher', (tester) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('voucher-kind-chips')),
+        matching: find.text('Grosir'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Diskon Grosir B2B'), findsOneWidget);
+    expect(find.text('s.d. Rp 15.000'), findsNothing);
+  });
+
+  testWidgets('chip riwayat Penukaran meminta riwayat terfilter ke server', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()
+      ..historyResponses = {
+        '1': {
+          'count': 1,
+          'page': 1,
+          'next_page': null,
+          'results': [
+            {
+              'id': 2,
+              'kind': 'redemption',
+              'points_delta': -200,
+              'balance_after': 2254,
+              'description': 'Tukar voucher Rp 10.000',
+              'created_at': '2026-09-25T10:00:00',
+            },
+          ],
+        },
+      };
+    await _pumpReward(tester, backend);
+    final chips = find.byKey(const Key('history-kind-chips'));
+    await _scrollTo(tester, chips);
+
+    await tester.tap(
+      find.descendant(of: chips, matching: find.text('Penukaran')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(backend.historyPages, ['1']);
+    expect(find.text('Tukar voucher Rp 10.000'), findsOneWidget);
+    expect(find.text('Setoran PK-0931 · 35,2 kg'), findsNothing);
   });
 
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (

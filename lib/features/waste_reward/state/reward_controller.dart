@@ -88,6 +88,10 @@ class RewardController extends ChangeNotifier {
   String? _historyError;
   int _historyRequest = 0;
 
+  // Pencarian dan filter katalog (di perangkat).
+  String _query = '';
+  String? _voucherKind;
+
   RewardStatus get status => _status;
   RewardSummary? get summary => _summary;
 
@@ -123,6 +127,67 @@ class RewardController extends ChangeNotifier {
 
   /// Filter jenis riwayat: null (semua), `pickup`, atau `redemption`.
   String? get historyKind => _historyKind;
+
+  /// Kata kunci pencarian (sudah dirapikan, huruf kecil).
+  String get query => _query;
+
+  /// Filter jenis voucher katalog: null (semua), `discount`, `shipping`,
+  /// atau `wholesale`.
+  String? get voucherKind => _voucherKind;
+
+  bool _matches(Iterable<String> fields) =>
+      _query.isEmpty ||
+      fields.any((field) => field.toLowerCase().contains(_query));
+
+  /// Katalog voucher sesuai pencarian dan filter jenis.
+  List<RewardVoucherOffer> get filteredVouchers => [
+    for (final voucher in _summary?.vouchers ?? const <RewardVoucherOffer>[])
+      if ((_voucherKind == null || voucher.kind == _voucherKind) &&
+          _matches([
+            voucher.title,
+            voucher.valueLabel,
+            voucher.description,
+            voucher.kindLabel,
+          ]))
+        voucher,
+  ];
+
+  /// Voucher milik Mitra sesuai pencarian (judul, nilai, atau kode).
+  List<OwnedRewardVoucher> get filteredOwnedVouchers => [
+    for (final owned in _summary?.ownedVouchers ?? const <OwnedRewardVoucher>[])
+      if (owned.pending ||
+          _matches([owned.title, owned.valueLabel, owned.code]))
+        owned,
+  ];
+
+  /// Riwayat yang sudah dimuat, sesuai pencarian.
+  List<RewardTransaction> get filteredHistory => [
+    for (final entry in _history)
+      if (_matches([entry.description])) entry,
+  ];
+
+  /// Ubah kata kunci pencarian. Pemanggil (kolom cari) sudah men-debounce.
+  void setQuery(String value) {
+    final query = value.trim().toLowerCase();
+    if (query == _query) return;
+    _query = query;
+    _notify();
+  }
+
+  void setVoucherKind(String? kind) {
+    if (kind == _voucherKind) return;
+    _voucherKind = kind;
+    _notify();
+  }
+
+  /// Filter riwayat per jenis lewat server (`?kind=`), lalu muat dari
+  /// halaman pertama.
+  void setHistoryKind(String? kind) {
+    if (kind == _historyKind) return;
+    _historyKind = kind;
+    _resetHistory();
+    _notify();
+  }
 
   /// Tombol "Tukar" aktif: data ada, online, tidak sedang menukar, dan poin
   /// cukup.

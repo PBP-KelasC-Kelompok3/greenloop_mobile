@@ -28,6 +28,7 @@ Map<String, dynamic> _summary({
   int balance = 1000,
   List<Map<String, dynamic>> transactions = const [],
   int? nextPage,
+  bool withExtraVouchers = false,
 }) => {
   'balance': balance,
   'transactions_count': transactions.length + (nextPage == null ? 0 : 20),
@@ -43,6 +44,24 @@ Map<String, dynamic> _summary({
       'points_cost': 200,
       'can_redeem': balance >= 200,
     },
+    if (withExtraVouchers) ...[
+      {
+        'id': 2,
+        'code': 'ongkir-15k',
+        'title': 'Gratis Ongkir s.d. Rp15.000',
+        'kind': 'shipping',
+        'value_label': 's.d. Rp 15.000',
+        'points_cost': 300,
+      },
+      {
+        'id': 3,
+        'code': 'grosir-b2b',
+        'title': 'Diskon Grosir B2B 15%',
+        'kind': 'wholesale',
+        'value_label': '15%',
+        'points_cost': 3000,
+      },
+    ],
   ],
   'owned_vouchers': <Object>[],
   'transactions': transactions,
@@ -104,7 +123,7 @@ class _Server {
 }
 
 RewardVoucherOffer _offer(RewardController controller) =>
-    controller.summary!.vouchers.single;
+    controller.summary!.vouchers.first;
 
 void main() {
   group('load', () {
@@ -413,6 +432,72 @@ void main() {
       await controller.redeem(_offer(controller));
 
       expect(controller.history.map((e) => e.id), [9, 3]);
+    });
+  });
+
+  group('cari dan filter', () {
+    Future<RewardController> loaded(_Server server) async {
+      final controller = RewardController(server.service);
+      await controller.load();
+      return controller;
+    }
+
+    test(
+      'filter jenis voucher dan kata kunci (tanpa beda huruf besar)',
+      () async {
+        final server = _Server()
+          ..onSummary = () async => _json(_summary(withExtraVouchers: true));
+        final controller = await loaded(server);
+
+        controller.setVoucherKind('wholesale');
+        expect(controller.filteredVouchers.map((v) => v.id), [3]);
+
+        controller
+          ..setVoucherKind(null)
+          ..setQuery('  ONGKIR ');
+        expect(controller.query, 'ongkir');
+        expect(controller.filteredVouchers.map((v) => v.id), [2]);
+
+        controller.setQuery('');
+        expect(controller.filteredVouchers, hasLength(3));
+      },
+    );
+
+    test('kata kunci juga menyaring riwayat yang sudah dimuat', () async {
+      final server = _Server()
+        ..onSummary = () async =>
+            _json(_summary(transactions: [_tx(1), _tx(2), _tx(12)]));
+      final controller = await loaded(server);
+
+      controller.setQuery('entri 1');
+
+      expect(controller.filteredHistory.map((e) => e.id), [1, 12]);
+    });
+
+    test('filter jenis riwayat meminta server lalu kembali ke semua', () async {
+      final server = _Server()
+        ..onSummary = (() async =>
+            _json(_summary(transactions: [_tx(2), _tx(1)])))
+        ..onHistory = (url) async => _json({
+          'count': 1,
+          'page': 1,
+          'next_page': null,
+          'results': [_tx(7, kind: 'redemption')],
+        });
+      final controller = await loaded(server);
+
+      controller.setHistoryKind('redemption');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(server.historyRequests.single.queryParameters, {
+        'page': '1',
+        'kind': 'redemption',
+      });
+      expect(controller.history.map((e) => e.id), [7]);
+
+      controller.setHistoryKind(null);
+      expect(controller.history.map((e) => e.id), [2, 1]);
+      expect(server.historyRequests, hasLength(1));
     });
   });
 
