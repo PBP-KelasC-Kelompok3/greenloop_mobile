@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/core/network/session_cookie_store.dart';
+import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/state/reward_controller.dart';
 import 'package:http/http.dart' as http;
@@ -186,6 +187,105 @@ void main() {
 
       expect((outcome as RedeemFailure).message, 'Poin kamu belum cukup.');
       expect(server.summaryCalls, 2);
+    });
+  });
+
+  group('cache offline', () {
+    final savedAt = DateTime(2026, 11, 30, 19, 5);
+
+    test('menyimpan respons server dengan waktu simpan', () async {
+      final cache = MemoryRewardCache();
+      final controller = RewardController(
+        _Server().service,
+        cache: cache,
+        cacheKey: 'reward_summary_7',
+        clock: () => savedAt,
+      );
+
+      await controller.load();
+
+      final cached = await cache.read('reward_summary_7');
+      expect(cached!.json['balance'], 1000);
+      expect(cached.savedAt, savedAt);
+      expect(controller.cachedAt, isNull);
+    });
+
+    test('cache tampil dulu (refreshing) lalu diganti data server', () async {
+      final cache = MemoryRewardCache();
+      await cache.write('k', _summary(balance: 400), savedAt);
+      final server = _Server();
+      final gate = Completer<http.Response>();
+      server.onSummary = () => gate.future;
+      final controller = RewardController(
+        server.service,
+        cache: cache,
+        cacheKey: 'k',
+      );
+
+      final loading = controller.load();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.status, RewardStatus.refreshing);
+      expect(controller.summary!.balance, 400);
+      expect(controller.cachedAt, savedAt);
+
+      gate.complete(_json(_summary(balance: 1500)));
+      await loading;
+      expect(controller.summary!.balance, 1500);
+      expect(controller.cachedAt, isNull);
+      expect(controller.isOffline, isFalse);
+    });
+
+    test('offline: data cache tetap tampil dan tukar dinonaktifkan', () async {
+      final cache = MemoryRewardCache();
+      await cache.write('k', _summary(balance: 900), savedAt);
+      final server = _Server()
+        ..onSummary = () async => throw http.ClientException('offline');
+      final controller = RewardController(
+        server.service,
+        cache: cache,
+        cacheKey: 'k',
+      );
+
+      await controller.load();
+
+      expect(controller.status, RewardStatus.success);
+      expect(controller.isOffline, isTrue);
+      expect(controller.cachedAt, savedAt);
+      expect(controller.canRedeem(_offer(controller)), isFalse);
+      expect(await controller.redeem(_offer(controller)), isA<RedeemSkipped>());
+      expect(server.redeemCalls, 0);
+    });
+
+    test('penolakan server (bukan koneksi) tidak dianggap offline', () async {
+      final cache = MemoryRewardCache();
+      await cache.write('k', _summary(), savedAt);
+      final server = _Server()
+        ..onSummary = () async => _json({'detail': 'Sesi habis.'}, 403);
+      final controller = RewardController(
+        server.service,
+        cache: cache,
+        cacheKey: 'k',
+      );
+
+      expect(await controller.load(), 'Sesi habis.');
+      expect(controller.isOffline, isFalse);
+    });
+
+    test('cache milik akun lain tidak dipakai', () async {
+      final cache = MemoryRewardCache();
+      await cache.write('reward_summary_1', _summary(balance: 4321), savedAt);
+      final server = _Server()
+        ..onSummary = () async => throw http.ClientException('offline');
+      final controller = RewardController(
+        server.service,
+        cache: cache,
+        cacheKey: 'reward_summary_2',
+      );
+
+      await controller.load();
+
+      expect(controller.summary, isNull);
+      expect(controller.status, RewardStatus.error);
     });
   });
 

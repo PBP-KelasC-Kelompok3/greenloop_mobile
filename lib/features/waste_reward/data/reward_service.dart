@@ -321,15 +321,22 @@ class RewardService {
 
   static const _base = '/api/rewards/';
 
+  /// Batas tunggu tiap request; lewat dari ini dianggap tidak ada koneksi.
+  static const timeout = Duration(seconds: 15);
+
+  /// Respons mentah dashboard reward (disimpan apa adanya untuk cache offline).
+  Future<Map<String, dynamic>> summaryJson() async =>
+      _decode(await _api.get(_base).timeout(timeout));
+
   /// Saldo, level, katalog voucher, voucher milik Mitra, dan riwayat poin.
   Future<RewardSummary> summary() async =>
-      RewardSummary.fromJson(_decode(await _api.get(_base)));
+      RewardSummary.fromJson(await summaryJson());
 
   /// Tukar poin menjadi voucher. Melempar [ApiException] dengan pesan server,
   /// mis. status 409 saat poin belum cukup.
   Future<RewardRedeemResult> redeem(int voucherId) async =>
       RewardRedeemResult.fromJson(
-        _decode(await _api.post('${_base}redeem/$voucherId/')),
+        _decode(await _api.post('${_base}redeem/$voucherId/').timeout(timeout)),
       );
 
   Map<String, dynamic> _decode(http.Response response) {

@@ -6,11 +6,13 @@ import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/core/network/session_cookie_store.dart';
 import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
+import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/waste_reward_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
@@ -121,6 +123,9 @@ class _FakeRewardBackend {
   Map<String, dynamic> summary = _summary();
   http.Response Function(int voucherId)? onRedeem;
   bool failSummary = false;
+
+  /// Gagal karena koneksi (bukan respons error dari server).
+  bool failWithNetwork = false;
   final redeemCalls = <int>[];
   int summaryCalls = 0;
 
@@ -133,6 +138,9 @@ class _FakeRewardBackend {
         if (path == '/api/auth/csrf/') return _json({'csrf_token': 'csrf'});
         if (path == '/api/rewards/') {
           summaryCalls++;
+          if (failSummary && failWithNetwork) {
+            throw http.ClientException('offline');
+          }
           return failSummary
               ? _json({'detail': 'Server sedang sibuk.'}, 503)
               : _json(summary);
@@ -153,6 +161,7 @@ Future<void> _pumpReward(
   WidgetTester tester,
   _FakeRewardBackend backend, {
   VoidCallback? onOpenCatalog,
+  RewardCache? cache,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -163,6 +172,7 @@ Future<void> _pumpReward(
       home: Scaffold(
         body: WasteRewardPage(
           service: backend.service,
+          cache: cache ?? MemoryRewardCache(),
           onOpenCatalog: onOpenCatalog,
         ),
       ),
@@ -339,9 +349,35 @@ void main() {
     expect(find.text('Lihat semua'), findsNothing);
   });
 
+  testWidgets('offline menampilkan data tersimpan dan banner mode offline', (
+    tester,
+  ) async {
+    final cache = MemoryRewardCache();
+    await cache.write(
+      'reward_summary_guest',
+      _summary(balance: 777),
+      DateTime(2026, 11, 30, 19, 5),
+    );
+    final backend = _FakeRewardBackend()..failSummary = true;
+    backend.failWithNetwork = true;
+    await _pumpReward(tester, backend, cache: cache);
+
+    expect(find.text('777'), findsOneWidget);
+    expect(find.byKey(const Key('reward-offline-banner')), findsOneWidget);
+    expect(
+      find.textContaining('Mode offline · Data terakhir: 30 Nov 2026, 19.05'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Tukar').first);
+    await tester.pumpAndSettle();
+    expect(backend.redeemCalls, isEmpty);
+  });
+
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
         theme: GreenLoopTheme.light,

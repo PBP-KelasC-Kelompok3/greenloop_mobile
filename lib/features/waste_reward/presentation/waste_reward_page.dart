@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
+import '../data/reward_cache.dart';
 import '../data/reward_service.dart';
 import '../state/reward_controller.dart';
 import 'widgets/history_list.dart';
@@ -23,6 +24,7 @@ class WasteRewardPage extends StatefulWidget {
   const WasteRewardPage({
     this.authService,
     this.service,
+    this.cache,
     this.onOpenCatalog,
     super.key,
   });
@@ -32,6 +34,9 @@ class WasteRewardPage extends StatefulWidget {
   /// Untuk test: service dengan klien HTTP tiruan.
   final RewardService? service;
 
+  /// Untuk test: cache offline pengganti shared_preferences.
+  final RewardCache? cache;
+
   /// Dipanggil dari tombol "Pakai di Katalog" di M24.
   final VoidCallback? onOpenCatalog;
 
@@ -40,9 +45,11 @@ class WasteRewardPage extends StatefulWidget {
 }
 
 class _WasteRewardPageState extends State<WasteRewardPage> {
+  late final AuthService _auth = widget.authService ?? defaultAuthService;
   late final RewardController _controller = RewardController(
-    widget.service ??
-        RewardService((widget.authService ?? defaultAuthService).apiClient),
+    widget.service ?? RewardService(_auth.apiClient),
+    cache: widget.cache ?? const SharedPreferencesRewardCache(),
+    cacheKey: 'reward_summary_${_auth.currentUser?.user.id ?? 'guest'}',
   );
 
   /// State tampilan saja (bukan data), jadi cukup disimpan di halaman.
@@ -144,6 +151,10 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       children: [
+        if (_controller.cachedAt case final savedAt?) ...[
+          RewardOfflineBanner(savedAt: savedAt, offline: _controller.isOffline),
+          const SizedBox(height: 12),
+        ],
         RewardPointsCard(
           balance: summary.balance,
           membership: summary.membership,

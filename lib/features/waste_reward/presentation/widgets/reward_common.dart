@@ -145,3 +145,56 @@ class RewardLoadError extends StatelessWidget {
     );
   }
 }
+
+/// "1 Des 2026, 19.05".
+String formatDateTime(DateTime date) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${formatShortDate(date, withYear: true)}, '
+      '${two(date.hour)}.${two(date.minute)}';
+}
+
+/// Penanda bahwa yang tampil adalah data tersimpan, bukan data terbaru server.
+class RewardOfflineBanner extends StatelessWidget {
+  const RewardOfflineBanner({
+    required this.savedAt,
+    required this.offline,
+    super.key,
+  });
+
+  final DateTime savedAt;
+
+  /// true: server tidak terjangkau. false: sedang memperbarui di belakang.
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = offline ? GreenLoopColors.red : GreenLoopColors.green700;
+    return Container(
+      key: const Key('reward-offline-banner'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: offline ? const Color(0xFFFFF4E5) : GreenLoopColors.green100,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            offline ? LucideIcons.cloudOff : LucideIcons.refreshCw,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              offline
+                  ? 'Mode offline · Data terakhir: ${formatDateTime(savedAt)}. '
+                        'Tukar voucher aktif lagi setelah tersambung.'
+                  : 'Data terakhir: ${formatDateTime(savedAt)} · memperbarui…',
+              style: rewardText(11, FontWeight.w500, color: color, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
