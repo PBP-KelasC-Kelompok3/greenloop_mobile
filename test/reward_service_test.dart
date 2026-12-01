@@ -201,6 +201,55 @@ void main() {
     );
   });
 
+  group('RewardService.transactions', () {
+    test(
+      'meminta halaman dan filter jenis, mengurai halaman berikutnya',
+      () async {
+        late Uri requested;
+        final service = _service((request) async {
+          requested = request.url;
+          return _json({
+            'count': 25,
+            'page': 2,
+            'next_page': null,
+            'results': [
+              {
+                'id': 4,
+                'kind': 'redemption',
+                'points_delta': -200,
+                'balance_after': 100,
+                'description': 'Tukar voucher Rp 10.000',
+              },
+            ],
+          });
+        });
+
+        final page = await service.transactions(page: 2, kind: 'redemption');
+
+        expect(requested.path, '/api/rewards/transactions/');
+        expect(requested.queryParameters, {'page': '2', 'kind': 'redemption'});
+        expect(page.count, 25);
+        expect(page.nextPage, isNull);
+        expect(page.results.single.pointsDelta, -200);
+      },
+    );
+
+    test('ringkasan membawa jumlah dan halaman riwayat berikutnya', () async {
+      final service = _service(
+        (_) async => _json({
+          ..._summaryJson,
+          'transactions_count': 45,
+          'transactions_next_page': 2,
+        }),
+      );
+
+      final summary = await service.summary();
+
+      expect(summary.transactionsCount, 45);
+      expect(summary.transactionsNextPage, 2);
+    });
+  });
+
   group('RewardService.redeem', () {
     test('POST dengan CSRF dan mengurai voucher baru', () async {
       late http.Request sent;

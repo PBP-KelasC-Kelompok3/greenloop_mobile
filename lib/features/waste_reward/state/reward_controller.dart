@@ -79,6 +79,15 @@ class RewardController extends ChangeNotifier {
   bool _offline = false;
   bool _disposed = false;
 
+  // Riwayat poin (infinite scroll, opsional difilter per jenis).
+  List<RewardTransaction> _history = const [];
+  int? _historyCount;
+  int? _historyNextPage;
+  String? _historyKind;
+  bool _historyLoading = false;
+  String? _historyError;
+  int _historyRequest = 0;
+
   RewardStatus get status => _status;
   RewardSummary? get summary => _summary;
 
@@ -96,6 +105,24 @@ class RewardController extends ChangeNotifier {
 
   /// Server tidak terjangkau dan yang tampil adalah data cache.
   bool get isOffline => _offline;
+
+  /// Riwayat poin yang sudah dimuat (sesuai [historyKind]).
+  List<RewardTransaction> get history => _history;
+
+  /// Jumlah seluruh riwayat (sesuai filter) di server, bila diketahui.
+  int? get historyCount => _historyCount;
+
+  /// Masih ada halaman riwayat berikutnya di server.
+  bool get hasMoreHistory => _historyNextPage != null;
+
+  /// Sedang memuat halaman riwayat (berikutnya atau hasil filter).
+  bool get isLoadingHistory => _historyLoading;
+
+  /// Pesan error pemuatan riwayat terakhir.
+  String? get historyError => _historyError;
+
+  /// Filter jenis riwayat: null (semua), `pickup`, atau `redemption`.
+  String? get historyKind => _historyKind;
 
   /// Tombol "Tukar" aktif: data ada, online, tidak sedang menukar, dan poin
   /// cukup.
@@ -124,6 +151,7 @@ class RewardController extends ChangeNotifier {
       _offline = false;
       _status = RewardStatus.success;
       _saveCache(json);
+      _resetHistory();
     } on Exception catch (error) {
       _error = rewardErrorMessage(error);
       _offline = _summary != null && isRewardNetworkError(error);
@@ -142,6 +170,7 @@ class RewardController extends ChangeNotifier {
       if (cached == null || _summary != null) return;
       _summary = RewardSummary.fromJson(cached.json);
       _cachedAt = cached.savedAt;
+      _resetHistory();
     } on Object {
       // Cache rusak atau penyimpanan tidak tersedia: abaikan, ambil dari server.
     }
@@ -193,10 +222,64 @@ class RewardController extends ChangeNotifier {
       ownedVouchers: [result.voucher, ...before.ownedVouchers],
       transactions: [?result.transaction, ...before.transactions],
     );
+    final transaction = result.transaction;
+    if (transaction != null &&
+        (_historyKind == null || _historyKind == transaction.kind)) {
+      _history = [transaction, ..._history];
+      _historyCount = (_historyCount ?? 0) + 1;
+    }
     _notify();
     // Sinkronkan riwayat dan voucher dengan server tanpa menunggu.
     load();
     return RedeemSuccess(result);
+  }
+
+  /// Kembalikan riwayat ke halaman pertama dari ringkasan (tanpa filter),
+  /// atau muat ulang halaman pertama hasil filter.
+  void _resetHistory() {
+    _historyRequest++;
+    _historyLoading = false;
+    _historyError = null;
+    final summary = _summary;
+    if (_historyKind != null) {
+      _history = const [];
+      _historyNextPage = 1;
+      _historyCount = null;
+      loadMoreHistory();
+      return;
+    }
+    _history = summary?.transactions ?? const [];
+    _historyCount = summary?.transactionsCount;
+    _historyNextPage = summary?.transactionsNextPage;
+  }
+
+  /// Muat halaman riwayat berikutnya (dipanggil saat daftar digulir ke bawah).
+  Future<void> loadMoreHistory() async {
+    final page = _historyNextPage;
+    if (page == null || _historyLoading || _offline) return;
+    final request = ++_historyRequest;
+    _historyLoading = true;
+    _historyError = null;
+    _notify();
+    try {
+      final result = await _service.transactions(
+        page: page,
+        kind: _historyKind,
+      );
+      if (request != _historyRequest) return; // filter sudah berganti
+      final seen = {for (final entry in _history) entry.id};
+      _history = [
+        ..._history,
+        ...result.results.where((entry) => seen.add(entry.id)),
+      ];
+      _historyCount = result.count;
+      _historyNextPage = result.nextPage;
+    } on Exception catch (error) {
+      if (request != _historyRequest) return;
+      _historyError = rewardErrorMessage(error);
+    }
+    _historyLoading = false;
+    _notify();
   }
 
   void _notify() {

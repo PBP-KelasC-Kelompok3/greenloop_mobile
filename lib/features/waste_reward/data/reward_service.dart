@@ -258,6 +258,8 @@ class RewardSummary {
     required this.vouchers,
     required this.ownedVouchers,
     required this.transactions,
+    this.transactionsCount,
+    this.transactionsNextPage,
   });
 
   final int balance;
@@ -265,7 +267,15 @@ class RewardSummary {
   final RewardMembership membership;
   final List<RewardVoucherOffer> vouchers;
   final List<OwnedRewardVoucher> ownedVouchers;
+
+  /// Halaman pertama riwayat poin.
   final List<RewardTransaction> transactions;
+
+  /// Jumlah seluruh riwayat di server; null bila server belum mengirimnya.
+  final int? transactionsCount;
+
+  /// Nomor halaman riwayat berikutnya; null bila sudah habis.
+  final int? transactionsNextPage;
 
   RewardSummary copyWith({
     int? balance,
@@ -279,6 +289,8 @@ class RewardSummary {
     vouchers: vouchers,
     ownedVouchers: ownedVouchers ?? this.ownedVouchers,
     transactions: transactions ?? this.transactions,
+    transactionsCount: transactionsCount,
+    transactionsNextPage: transactionsNextPage,
   );
 
   factory RewardSummary.fromJson(Map<String, dynamic> json) {
@@ -296,8 +308,39 @@ class RewardSummary {
       transactions: _list(json['transactions'])
           .map(RewardTransaction.fromJson)
           .toList(),
+      transactionsCount: json['transactions_count'] is int
+          ? json['transactions_count'] as int
+          : null,
+      transactionsNextPage: json['transactions_next_page'] is int
+          ? json['transactions_next_page'] as int
+          : null,
     );
   }
+}
+
+/// Satu halaman `/api/rewards/transactions/`.
+class RewardHistoryPage {
+  const RewardHistoryPage({
+    required this.count,
+    required this.page,
+    required this.results,
+    this.nextPage,
+  });
+
+  final int count;
+  final int page;
+  final int? nextPage;
+  final List<RewardTransaction> results;
+
+  factory RewardHistoryPage.fromJson(Map<String, dynamic> json) =>
+      RewardHistoryPage(
+        count: _int(json['count']),
+        page: _int(json['page'], 1),
+        nextPage: json['next_page'] is int ? json['next_page'] as int : null,
+        results: _list(json['results'])
+            .map(RewardTransaction.fromJson)
+            .toList(),
+      );
 }
 
 class RewardRedeemResult {
@@ -349,6 +392,15 @@ class RewardService {
   /// Saldo, level, katalog voucher, voucher milik Mitra, dan riwayat poin.
   Future<RewardSummary> summary() async =>
       RewardSummary.fromJson(await summaryJson());
+
+  /// Riwayat poin per halaman (20 entri), opsional difilter `pickup` atau
+  /// `redemption`.
+  Future<RewardHistoryPage> transactions({int page = 1, String? kind}) async {
+    final query = Uri(queryParameters: {'page': '$page', 'kind': ?kind}).query;
+    return RewardHistoryPage.fromJson(
+      _decode(await _api.get('${_base}transactions/?$query').timeout(timeout)),
+    );
+  }
 
   /// Tukar poin menjadi voucher. Melempar [ApiException] dengan pesan server,
   /// mis. status 409 saat poin belum cukup.

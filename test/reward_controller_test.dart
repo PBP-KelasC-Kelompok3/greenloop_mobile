@@ -16,8 +16,22 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Map<String, dynamic> _summary({int balance = 1000}) => {
+Map<String, dynamic> _tx(int id, {String kind = 'pickup'}) => {
+  'id': id,
+  'kind': kind,
+  'points_delta': kind == 'pickup' ? 10 : -10,
+  'balance_after': 1000,
+  'description': 'Entri $id',
+};
+
+Map<String, dynamic> _summary({
+  int balance = 1000,
+  List<Map<String, dynamic>> transactions = const [],
+  int? nextPage,
+}) => {
   'balance': balance,
+  'transactions_count': transactions.length + (nextPage == null ? 0 : 20),
+  'transactions_next_page': nextPage,
   'points_per_kg': 5,
   'vouchers': [
     {
@@ -31,7 +45,7 @@ Map<String, dynamic> _summary({int balance = 1000}) => {
     },
   ],
   'owned_vouchers': <Object>[],
-  'transactions': <Object>[],
+  'transactions': transactions,
 };
 
 Map<String, dynamic> _redeemed(int balance) => {
@@ -58,6 +72,9 @@ Map<String, dynamic> _redeemed(int balance) => {
 class _Server {
   Future<http.Response> Function() onSummary = () async => _json(_summary());
   Future<http.Response> Function() onRedeem = () async => _json(_redeemed(800));
+  Future<http.Response> Function(Uri url) onHistory = (url) async =>
+      http.Response('Not Found', 404);
+  final historyRequests = <Uri>[];
   int summaryCalls = 0;
   int redeemCalls = 0;
 
@@ -71,6 +88,10 @@ class _Server {
         if (path == '/api/rewards/') {
           summaryCalls++;
           return onSummary();
+        }
+        if (path == '/api/rewards/transactions/') {
+          historyRequests.add(request.url);
+          return onHistory(request.url);
         }
         if (path.startsWith('/api/rewards/redeem/')) {
           redeemCalls++;
@@ -322,6 +343,76 @@ void main() {
 
       expect(controller.summary, isNull);
       expect(controller.status, RewardStatus.error);
+    });
+  });
+
+  group('riwayat (infinite scroll)', () {
+    test(
+      'memuat halaman berikutnya, membuang entri ganda, berhenti di akhir',
+      () async {
+        final server = _Server()
+          ..onSummary = (() async =>
+              _json(_summary(transactions: [_tx(3), _tx(2)], nextPage: 2)))
+          ..onHistory = (url) async => _json({
+            'count': 3,
+            'page': 2,
+            'next_page': null,
+            'results': [_tx(2), _tx(1)],
+          });
+        final controller = RewardController(server.service);
+        await controller.load();
+        expect(controller.history.map((e) => e.id), [3, 2]);
+        expect(controller.hasMoreHistory, isTrue);
+
+        await controller.loadMoreHistory();
+
+        expect(server.historyRequests.single.queryParameters['page'], '2');
+        expect(controller.history.map((e) => e.id), [3, 2, 1]);
+        expect(controller.hasMoreHistory, isFalse);
+        expect(controller.historyCount, 3);
+
+        await controller.loadMoreHistory();
+        expect(server.historyRequests, hasLength(1));
+      },
+    );
+
+    test(
+      'gagal memuat halaman berikutnya menyimpan pesan dan bisa diulang',
+      () async {
+        final server = _Server()
+          ..onSummary = (() async =>
+              _json(_summary(transactions: [_tx(3)], nextPage: 2)))
+          ..onHistory = (url) async => throw http.ClientException('putus');
+        final controller = RewardController(server.service);
+        await controller.load();
+
+        await controller.loadMoreHistory();
+        expect(controller.historyError, contains('Tidak dapat terhubung'));
+        expect(controller.isLoadingHistory, isFalse);
+        expect(controller.hasMoreHistory, isTrue);
+
+        server.onHistory = (url) async => _json({
+          'count': 2,
+          'page': 2,
+          'next_page': null,
+          'results': [_tx(1)],
+        });
+        await controller.loadMoreHistory();
+        expect(controller.historyError, isNull);
+        expect(controller.history.map((e) => e.id), [3, 1]);
+      },
+    );
+
+    test('tukar voucher menambahkan entri penukaran di awal riwayat', () async {
+      final server = _Server()
+        ..onSummary = () async => _json(_summary(transactions: [_tx(3)]));
+      final controller = RewardController(server.service);
+      await controller.load();
+      server.onSummary = () => Completer<http.Response>().future;
+
+      await controller.redeem(_offer(controller));
+
+      expect(controller.history.map((e) => e.id), [9, 3]);
     });
   });
 

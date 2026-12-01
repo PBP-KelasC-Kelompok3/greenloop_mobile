@@ -128,6 +128,10 @@ class _FakeRewardBackend {
   /// Gagal karena koneksi (bukan respons error dari server).
   bool failWithNetwork = false;
   final redeemCalls = <int>[];
+  final historyPages = <String>[];
+
+  /// Respons /api/rewards/transactions/ per nomor halaman.
+  Map<String, Map<String, dynamic>> historyResponses = {};
 
   /// Bila diisi, respons redeem ditahan sampai completer ini selesai.
   Completer<void>? redeemGate;
@@ -148,6 +152,14 @@ class _FakeRewardBackend {
           return failSummary
               ? _json({'detail': 'Server sedang sibuk.'}, 503)
               : _json(summary);
+        }
+        if (path == '/api/rewards/transactions/') {
+          final page = request.url.queryParameters['page'] ?? '1';
+          historyPages.add(page);
+          final body = historyResponses[page];
+          return body == null
+              ? _json({'detail': 'Tidak ada.'}, 404)
+              : _json(body);
         }
         final match = RegExp(r'^/api/rewards/redeem/(\d+)/$').firstMatch(path);
         if (match != null && request.method == 'POST') {
@@ -431,6 +443,56 @@ void main() {
     await tester.tap(find.text('Tukar').first);
     await tester.pumpAndSettle();
     expect(backend.redeemCalls, isEmpty);
+  });
+
+  testWidgets('riwayat memuat halaman berikutnya saat digulir ke bawah', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()
+      ..summary = {
+        ..._summary(),
+        'transactions_count': 4,
+        'transactions_next_page': 2,
+      }
+      ..historyResponses = {
+        '2': {
+          'count': 4,
+          'page': 2,
+          'next_page': null,
+          'results': [
+            {
+              'id': 0,
+              'kind': 'pickup',
+              'points_delta': 60,
+              'balance_after': 60,
+              'weight_kg': '12.0',
+              'description': 'Setoran PK-0900 · 12,0 kg',
+              'created_at': '2026-08-01T09:00:00',
+            },
+          ],
+        },
+      };
+    await _pumpReward(tester, backend);
+
+    await tester.tap(find.text('Lihat semua'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('reward-scroll')),
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(backend.historyPages, ['2']);
+    await tester.drag(
+      find.byKey(const Key('reward-scroll')),
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Setoran PK-0900 · 12,0 kg'), findsOneWidget);
+    expect(
+      find.text('Semua riwayat sudah ditampilkan (4 entri)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (

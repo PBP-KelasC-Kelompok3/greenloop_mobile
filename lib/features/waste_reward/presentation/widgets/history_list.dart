@@ -82,3 +82,77 @@ class RewardHistoryRow extends StatelessWidget {
     );
   }
 }
+
+/// Baris di bawah riwayat: indikator memuat, error + coba lagi, tombol muat
+/// lagi, atau keterangan bahwa semua riwayat sudah tampil.
+class RewardHistoryFooter extends StatelessWidget {
+  const RewardHistoryFooter({
+    required this.loading,
+    required this.hasMore,
+    required this.shown,
+    required this.onLoadMore,
+    this.error,
+    this.total,
+    super.key,
+  });
+
+  final bool loading;
+  final bool hasMore;
+  final int shown;
+  final int? total;
+  final String? error;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget child;
+    if (loading) {
+      child = const SizedBox(
+        key: Key('history-loading'),
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: GreenLoopColors.green700,
+        ),
+      );
+    } else if (error != null) {
+      child = TextButton(
+        onPressed: onLoadMore,
+        child: Text(
+          '$error Ketuk untuk coba lagi.',
+          textAlign: TextAlign.center,
+          style: rewardText(11, FontWeight.w500, color: GreenLoopColors.red),
+        ),
+      );
+    } else if (hasMore) {
+      child = TextButton(
+        key: const Key('history-load-more'),
+        onPressed: onLoadMore,
+        child: Text(
+          'Muat lebih banyak',
+          style: rewardText(
+            12,
+            FontWeight.w600,
+            color: GreenLoopColors.green700,
+          ),
+        ),
+      );
+    } else if (shown > 0) {
+      child = Text(
+        'Semua riwayat sudah ditampilkan (${total ?? shown} entri)',
+        style: rewardText(
+          11,
+          FontWeight.w400,
+          color: GreenLoopColors.textMuted,
+        ),
+      );
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Center(child: child),
+    );
+  }
+}

@@ -155,100 +155,138 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     );
   }
 
+  /// Muat halaman riwayat berikutnya saat daftar hampir mentok bawah.
+  bool _onScroll(ScrollNotification notification) {
+    if (_showAllHistory &&
+        notification.metrics.axis == Axis.vertical &&
+        notification.metrics.extentAfter < 240) {
+      _controller.loadMoreHistory();
+    }
+    return false;
+  }
+
   Widget _buildContent(RewardSummary summary) {
-    final transactions = summary.transactions;
-    final history = _showAllHistory
-        ? transactions
-        : transactions.take(2).toList();
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      children: [
-        if (_controller.cachedAt case final savedAt?) ...[
-          RewardOfflineBanner(savedAt: savedAt, offline: _controller.isOffline),
-          const SizedBox(height: 12),
-        ],
-        RewardPointsCard(
-          balance: summary.balance,
-          membership: summary.membership,
-        ),
-        const SizedBox(height: 12),
-        const RewardSectionTitle(
-          title: 'Tukar Poin jadi Voucher',
-          trailing: Text(
-            'Berlaku 30 hari',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: GreenLoopColors.textMuted,
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: ListView(
+        key: const Key('reward-scroll'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        children: [
+          if (_controller.cachedAt case final savedAt?) ...[
+            RewardOfflineBanner(
+              savedAt: savedAt,
+              offline: _controller.isOffline,
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (summary.vouchers.isEmpty)
-          const RewardEmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
-        else
-          SingleChildScrollView(
-            key: const Key('voucher-catalog'),
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, voucher) in summary.vouchers.indexed) ...[
-                    if (i > 0) const SizedBox(width: 10),
-                    VoucherOfferCard(
-                      voucher: voucher,
-                      enabled: _controller.canRedeem(voucher),
-                      loading: _controller.redeemingId == voucher.id,
-                      onRedeem: () => _redeem(voucher),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: 12),
-        const RewardSectionTitle(title: 'Voucher Saya'),
-        const SizedBox(height: 12),
-        if (summary.ownedVouchers.isEmpty)
-          const RewardEmptyNote(
-            'Belum ada voucher. Tukar Waste Points-mu di atas untuk '
-            'mendapatkan potongan belanja.',
-          )
-        else
-          for (final owned in summary.ownedVouchers) ...[
-            OwnedVoucherCard(voucher: owned),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
           ],
-        const SizedBox(height: 4),
-        RewardSectionTitle(
-          title: 'Riwayat Poin',
-          trailing: transactions.length > 2
-              ? GestureDetector(
-                  onTap: () =>
-                      setState(() => _showAllHistory = !_showAllHistory),
-                  child: Text(
-                    _showAllHistory ? 'Ringkas' : 'Lihat semua',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: GreenLoopColors.green700,
-                    ),
-                  ),
-                )
-              : null,
-        ),
-        const SizedBox(height: 12),
-        if (history.isEmpty)
-          const RewardEmptyNote(
-            'Belum ada riwayat poin. Poin masuk setelah setoran limbahmu '
-            'terverifikasi dan ditimbang kurir.',
-          )
-        else
-          RewardHistoryCard(entries: history),
-      ],
+          RewardPointsCard(
+            balance: summary.balance,
+            membership: summary.membership,
+          ),
+          const SizedBox(height: 12),
+          ..._catalogSection(summary),
+          const SizedBox(height: 12),
+          ..._ownedSection(summary),
+          const SizedBox(height: 4),
+          ..._historySection(),
+        ],
+      ),
     );
+  }
+
+  List<Widget> _catalogSection(RewardSummary summary) => [
+    const RewardSectionTitle(
+      title: 'Tukar Poin jadi Voucher',
+      trailing: Text(
+        'Berlaku 30 hari',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: GreenLoopColors.textMuted,
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    if (summary.vouchers.isEmpty)
+      const RewardEmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
+    else
+      SingleChildScrollView(
+        key: const Key('voucher-catalog'),
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, voucher) in summary.vouchers.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                VoucherOfferCard(
+                  voucher: voucher,
+                  enabled: _controller.canRedeem(voucher),
+                  loading: _controller.redeemingId == voucher.id,
+                  onRedeem: () => _redeem(voucher),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+  ];
+
+  List<Widget> _ownedSection(RewardSummary summary) => [
+    const RewardSectionTitle(title: 'Voucher Saya'),
+    const SizedBox(height: 12),
+    if (summary.ownedVouchers.isEmpty)
+      const RewardEmptyNote(
+        'Belum ada voucher. Tukar Waste Points-mu di atas untuk '
+        'mendapatkan potongan belanja.',
+      )
+    else
+      for (final owned in summary.ownedVouchers) ...[
+        OwnedVoucherCard(voucher: owned),
+        const SizedBox(height: 8),
+      ],
+  ];
+
+  List<Widget> _historySection() {
+    final all = _controller.history;
+    final entries = _showAllHistory ? all : all.take(2).toList();
+    final expandable = all.length > 2 || _controller.hasMoreHistory;
+    return [
+      RewardSectionTitle(
+        title: 'Riwayat Poin',
+        trailing: expandable
+            ? GestureDetector(
+                onTap: () => setState(() => _showAllHistory = !_showAllHistory),
+                child: Text(
+                  _showAllHistory ? 'Ringkas' : 'Lihat semua',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: GreenLoopColors.green700,
+                  ),
+                ),
+              )
+            : null,
+      ),
+      const SizedBox(height: 12),
+      if (entries.isEmpty && !_controller.isLoadingHistory)
+        const RewardEmptyNote(
+          'Belum ada riwayat poin. Poin masuk setelah setoran limbahmu '
+          'terverifikasi dan ditimbang kurir.',
+        )
+      else if (entries.isNotEmpty)
+        RewardHistoryCard(entries: entries),
+      if (_showAllHistory || entries.isEmpty)
+        RewardHistoryFooter(
+          loading: _controller.isLoadingHistory,
+          error: _controller.historyError,
+          hasMore: _controller.hasMoreHistory,
+          shown: all.length,
+          total: _controller.historyCount,
+          onLoadMore: _controller.loadMoreHistory,
+        ),
+    ];
   }
 }
