@@ -32,10 +32,15 @@ TextStyle rewardText(
   double height = 1.5,
 }) => GreenLoopTypography.style(size, weight, color: color, height: height);
 
+/// Salin kode voucher ke clipboard dengan getar ringan dan snackbar.
 void copyVoucherCode(BuildContext context, String code) {
   Clipboard.setData(ClipboardData(text: code));
+  HapticFeedback.mediumImpact();
   ScaffoldMessenger.maybeOf(context)
-      ?.showSnackBar(SnackBar(content: Text('Kode $code disalin')));
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text('Kode $code disalin. Tempel di kolom voucher.')),
+    );
 }
 
 String voucherDisplayLabel(String title, String valueLabel) =>

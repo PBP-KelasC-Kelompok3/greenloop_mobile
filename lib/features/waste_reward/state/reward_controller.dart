@@ -44,6 +44,9 @@ class RedeemSkipped extends RedeemOutcome {
   const RedeemSkipped();
 }
 
+/// Hasil cek kode voucher: [result] bila ditemukan, selain itu [error].
+typedef VoucherCheckOutcome = ({VoucherCheckResult? result, String? error});
+
 /// Error koneksi (tidak sampai ke server), bukan penolakan dari server.
 bool isRewardNetworkError(Object error) =>
     error is! ApiException || error.statusCode == 0;
@@ -297,6 +300,16 @@ class RewardController extends ChangeNotifier {
     // Sinkronkan riwayat dan voucher dengan server tanpa menunggu.
     load();
     return RedeemSuccess(result);
+  }
+
+  /// Cek kode voucher ke server (tidak memakai voucher).
+  Future<VoucherCheckOutcome> checkVoucherCode(String code) async {
+    try {
+      final result = await _service.checkVoucher(code.trim().toUpperCase());
+      return (result: result, error: null);
+    } on Exception catch (error) {
+      return (result: null, error: rewardErrorMessage(error));
+    }
   }
 
   /// Kembalikan riwayat ke halaman pertama dari ringkasan (tanpa filter),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/gl_components.dart';
 import '../../../shared/theme/greenloop_theme.dart';
@@ -12,6 +13,7 @@ import 'widgets/points_card.dart';
 import 'widgets/redeem_confirm_sheet.dart';
 import 'widgets/reward_common.dart';
 import 'widgets/reward_search_field.dart';
+import 'widgets/voucher_check_sheet.dart';
 import 'widgets/voucher_offer_card.dart';
 import 'widgets/voucher_redeemed_sheet.dart';
 
@@ -281,8 +283,29 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
   List<Widget> _ownedSection(RewardSummary summary) {
     final owned = _controller.filteredOwnedVouchers;
     return [
-      const RewardSectionTitle(title: 'Voucher Saya'),
-      const SizedBox(height: 12),
+      RewardSectionTitle(
+        title: 'Voucher Saya',
+        trailing: TextButton.icon(
+          key: const Key('open-voucher-check'),
+          onPressed: () => _sheet<void>(
+            VoucherCheckSheet(onCheck: _controller.checkVoucherCode),
+          ),
+          icon: const Icon(
+            LucideIcons.scanSearch,
+            size: 16,
+            color: GreenLoopColors.green700,
+          ),
+          label: const Text(
+            'Cek kode',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: GreenLoopColors.green700,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
       if (summary.ownedVouchers.isEmpty)
         const RewardEmptyNote(
           'Belum ada voucher. Tukar Waste Points-mu di atas untuk '

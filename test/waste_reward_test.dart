@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/core/network/session_cookie_store.dart';
+import 'package:greenloop_mobile/core/widgets/greenloop_widgets.dart';
 import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/waste_reward_page.dart';
+import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/voucher_check_sheet.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -130,6 +133,10 @@ class _FakeRewardBackend {
   final redeemCalls = <int>[];
   final historyPages = <String>[];
 
+  /// Respons /api/rewards/vouchers/check/ per kode: (status HTTP, body).
+  Map<String, (int, Map<String, dynamic>)> checkResponses = {};
+  final checkedCodes = <String>[];
+
   /// Respons /api/rewards/transactions/ per nomor halaman.
   Map<String, Map<String, dynamic>> historyResponses = {};
 
@@ -152,6 +159,14 @@ class _FakeRewardBackend {
           return failSummary
               ? _json({'detail': 'Server sedang sibuk.'}, 503)
               : _json(summary);
+        }
+        if (path == '/api/rewards/vouchers/check/') {
+          final code = request.url.queryParameters['code'] ?? '';
+          checkedCodes.add(code);
+          final (status, body) =
+              checkResponses[code] ??
+              (404, {'detail': 'Kode voucher tidak ditemukan di akun kamu.'});
+          return _json(body, status);
         }
         if (path == '/api/rewards/transactions/') {
           final page = request.url.queryParameters['page'] ?? '1';
@@ -583,6 +598,142 @@ void main() {
     expect(find.text('Setoran PK-0931 · 35,2 kg'), findsNothing);
   });
 
+  test('validasi format kode voucher', () {
+    expect(validateVoucherCode(''), 'Masukkan kode voucher.');
+    expect(validateVoucherCode('DISKON10'), 'Kode voucher diawali "GLV-".');
+    expect(
+      validateVoucherCode('GLV-12'),
+      'Setelah "GLV-" isi 8–12 huruf atau angka.',
+    );
+    expect(validateVoucherCode('glv-ab12cd34'), isNull);
+    expect(validateVoucherCode('GLV-AB12CD34EF56'), isNull);
+  });
+
+  testWidgets('form cek kode: validasi langsung lalu status dari server', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()
+      ..checkResponses = {
+        'GLV-8FQ2ABCD': (
+          200,
+          {
+            'status': 'active',
+            'detail': 'Voucher aktif dan bisa dipakai saat checkout.',
+            'voucher': {
+              'id': 7,
+              'code': 'GLV-8FQ2ABCD',
+              'title': 'Diskon Rp10.000',
+              'value_label': 'Rp 10.000',
+              'kind': 'discount',
+              'expires_at': '2026-12-25T10:00:00',
+              'available': true,
+            },
+          },
+        ),
+      };
+    await _pumpReward(tester, backend);
+    await _scrollTo(tester, find.byKey(const Key('open-voucher-check')));
+    await tester.tap(find.byKey(const Key('open-voucher-check')));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const Key('voucher-code-field'));
+    final submit = find.byKey(const Key('voucher-check-submit'));
+    GreenLoopButtonFinder.expectEnabled(tester, submit, isFalse);
+
+    await tester.enterText(field, 'diskon');
+    await tester.pump();
+    expect(find.text('Kode voucher diawali "GLV-".'), findsOneWidget);
+    GreenLoopButtonFinder.expectEnabled(tester, submit, isFalse);
+
+    // Huruf kecil otomatis jadi huruf besar.
+    await tester.enterText(field, 'glv-8fq2abcd');
+    await tester.pump();
+    expect(find.text('GLV-8FQ2ABCD'), findsWidgets);
+    expect(find.text('Kode voucher diawali "GLV-".'), findsNothing);
+    GreenLoopButtonFinder.expectEnabled(tester, submit, isTrue);
+
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(backend.checkedCodes, ['GLV-8FQ2ABCD']);
+    expect(find.byKey(const Key('voucher-check-result')), findsOneWidget);
+    expect(
+      find.textContaining('Voucher aktif dan bisa dipakai saat checkout.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('form cek kode menampilkan penolakan server di bawah kolom', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    await _scrollTo(tester, find.byKey(const Key('open-voucher-check')));
+    await tester.tap(find.byKey(const Key('open-voucher-check')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('voucher-code-field')),
+      'GLV-TIDAKADA01',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('voucher-check-submit')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kode voucher tidak ditemukan di akun kamu.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('voucher-check-result')), findsNothing);
+  });
+
+  testWidgets('tahan lama kartu voucher menyalin kode dengan getar ringan', (
+    tester,
+  ) async {
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+
+    await tester.longPress(card);
+    await tester.pump();
+
+    final copy = calls.singleWhere((c) => c.method == 'Clipboard.setData');
+    expect((copy.arguments as Map)['text'], 'GLV-8FQ2ABCD');
+    expect(calls.any((c) => c.method == 'HapticFeedback.vibrate'), isTrue);
+    expect(find.textContaining('Kode GLV-8FQ2ABCD disalin'), findsOneWidget);
+  });
+
+  testWidgets('geser kartu voucher ke kiri membuka detail voucher', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+
+    await tester.fling(card, const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('voucher-detail-sheet')), findsOneWidget);
+    expect(find.text('Salin Kode'), findsOneWidget);
+    expect(find.text('25 Des 2026'), findsOneWidget);
+  });
+
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (
     tester,
   ) async {
@@ -599,4 +750,16 @@ void main() {
 
     expect(find.byType(WasteRewardPage), findsOneWidget);
   });
+}
+
+/// Cek apakah [GreenLoopButton] di [finder] bisa ditekan.
+abstract final class GreenLoopButtonFinder {
+  static void expectEnabled(
+    WidgetTester tester,
+    Finder finder,
+    Matcher matcher,
+  ) {
+    final button = tester.widget<GreenLoopButton>(finder);
+    expect(button.onPressed != null, matcher);
+  }
 }

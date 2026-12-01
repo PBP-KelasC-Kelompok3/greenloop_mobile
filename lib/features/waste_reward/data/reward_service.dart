@@ -318,6 +318,34 @@ class RewardSummary {
   }
 }
 
+/// Format kode voucher buatan server: "GLV-" + 8–12 huruf/angka.
+final voucherCodePattern = RegExp(r'^GLV-[A-Z0-9]{8,12}$');
+
+/// Hasil `/api/rewards/vouchers/check/`.
+class VoucherCheckResult {
+  const VoucherCheckResult({
+    required this.status,
+    required this.message,
+    required this.voucher,
+  });
+
+  /// `active`, `used`, atau `expired`.
+  final String status;
+  final String message;
+  final OwnedRewardVoucher voucher;
+
+  bool get isActive => status == 'active';
+
+  factory VoucherCheckResult.fromJson(Map<String, dynamic> json) =>
+      VoucherCheckResult(
+        status: json['status'] as String? ?? 'expired',
+        message: json['detail'] as String? ?? '',
+        voucher: OwnedRewardVoucher.fromJson(
+          json['voucher'] as Map<String, dynamic>? ?? const {},
+        ),
+      );
+}
+
 /// Satu halaman `/api/rewards/transactions/`.
 class RewardHistoryPage {
   const RewardHistoryPage({
@@ -399,6 +427,17 @@ class RewardService {
     final query = Uri(queryParameters: {'page': '$page', 'kind': ?kind}).query;
     return RewardHistoryPage.fromJson(
       _decode(await _api.get('${_base}transactions/?$query').timeout(timeout)),
+    );
+  }
+
+  /// Cek status voucher milik Mitra tanpa memakainya. Kode tak dikenal (404)
+  /// atau format salah (400) dilempar sebagai [ApiException].
+  Future<VoucherCheckResult> checkVoucher(String code) async {
+    final query = Uri(queryParameters: {'code': code}).query;
+    return VoucherCheckResult.fromJson(
+      _decode(
+        await _api.get('${_base}vouchers/check/?$query').timeout(timeout),
+      ),
     );
   }
 
