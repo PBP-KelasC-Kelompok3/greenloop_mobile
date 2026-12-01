@@ -552,11 +552,12 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         final found = await widget.service.searchDestinations(query.trim());
         if (mounted) setState(() => _destinations = found);
       } catch (e) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _destinations = const [];
             _error = '$e';
           });
+        }
       } finally {
         if (mounted) setState(() => _searching = false);
       }
@@ -575,12 +576,14 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       final options = widget.mitraCheckout
           ? await widget.service.shippingOptions(_destination!.id)
           : await widget.service.allShippingOptions(_destination!.id);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _options = options;
-          if (options.isEmpty)
+          if (options.isEmpty) {
             _error = 'Tidak ada layanan kurir untuk tujuan ini.';
+          }
         });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -811,32 +814,38 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                     ),
                   )
                 else if (_options.isNotEmpty)
-                  ..._options.map(
-                    (option) => RadioListTile<ShopShippingOption>(
-                      contentPadding: EdgeInsets.zero,
-                      value: option,
-                      groupValue: _selected,
-                      onChanged: (value) => setState(() => _selected = value),
-                      title: Text(
-                        '${option.courierName} ${option.service}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        option.eta.isEmpty
-                            ? option.description
-                            : '${option.eta} hari · ${option.description}',
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      secondary: Text(
-                        _money(option.cost),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                  RadioGroup<ShopShippingOption>(
+                    groupValue: _selected,
+                    onChanged: (value) => setState(() => _selected = value),
+                    child: Column(
+                      children: _options
+                          .map(
+                            (option) => RadioListTile<ShopShippingOption>(
+                              contentPadding: EdgeInsets.zero,
+                              value: option,
+                              title: Text(
+                                '${option.courierName} ${option.service}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                option.eta.isEmpty
+                                    ? option.description
+                                    : '${option.eta} hari · ${option.description}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              secondary: Text(
+                                _money(option.cost),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
                   )
                 else
@@ -1151,9 +1160,10 @@ class _ConsumerOrderCard extends StatelessWidget {
                     onPressed: () async {
                       try {
                         await service.refreshPayment(order.id);
+                        if (!context.mounted) return;
                         onChanged();
                       } catch (e) {
-                        _showMessage(context, '$e');
+                        if (context.mounted) _showMessage(context, '$e');
                       }
                     },
                     child: const Text('Cek bayar'),
@@ -1256,7 +1266,7 @@ class _TrackingSheet extends StatelessWidget {
                 const SizedBox(height: 9),
                 for (var i = 0; i < _steps.length; i++)
                   _TimelineStep(
-                    title: _steps[i].$2,
+                    title: _stepText(_steps[i].$1),
                     complete: progress >= 0 && i < progress,
                     current: i == progress,
                     last: i == _steps.length - 1,
@@ -1660,7 +1670,7 @@ class _ProductImage extends StatelessWidget {
             child: Image.network(
               url!,
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
+              errorBuilder: (_, _, _) => const Icon(
                 Icons.eco_outlined,
                 size: 38,
                 color: GreenLoopColors.forest2,
@@ -1914,11 +1924,13 @@ String _month(int m) => const [
   _ => (order.status, GreenLoopColors.muted),
 };
 String _stepText(String step) => switch (step) {
+  'CREATED' => 'Pesanan dibuat',
+  'PENDING' => 'Menunggu pembayaran',
   'PAID' => 'Dibayar',
   'PROCESSING' => 'Sedang disiapkan',
-  'PACKED' => 'Pesanan dikemas',
-  'COURIER_BOOKED' => 'Kurir menerima pesanan',
+  'PACKED' => 'Dikemas',
+  'COURIER_BOOKED' => 'Kurir disiapkan',
   'SHIPPED' => 'Dalam pengiriman',
-  'DELIVERED' => 'Pesanan diterima',
+  'DELIVERED' => 'Diterima',
   _ => step,
 };

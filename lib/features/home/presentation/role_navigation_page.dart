@@ -11,6 +11,7 @@ import '../../admin/presentation/admin_overview_page.dart';
 import '../../admin/presentation/admin_orders_page.dart';
 import '../../admin/presentation/admin_profile_page.dart';
 import '../../auth/services/auth_service.dart';
+import '../../auth/presentation/courier_pending_page.dart';
 import '../../admin/presentation/admin_dashboard_page.dart';
 import '../../consumer/presentation/consumer_shop_pages.dart';
 import '../../consumer/presentation/consumer_profile_page.dart';
@@ -68,6 +69,18 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       _selectTab(_tabs.indexWhere((tab) => tab.label == label));
 
   Widget _selectedPage() {
+    if (_tabRole == GLTabRole.kurir &&
+        widget.authService?.currentUser?.courierProfile?.isApproved == false) {
+      final user = widget.authService?.currentUser;
+      return CourierPendingPage(
+        authService: widget.authService,
+        name: user?.user.displayName,
+        email: user?.user.email,
+        plateNumber: user?.courierProfile?.plateNumber,
+        vehicleType: user?.courierProfile?.vehicleType,
+      );
+    }
+
     if (_tabRole == GLTabRole.admin && _showAdminProfile) {
       return AdminProfilePage(
         authService: widget.authService,
@@ -132,7 +145,10 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
       // --- Kurir (halaman Rafata) -------------------------------------------
       case (GLTabRole.kurir, 'Dashboard'):
-        return CourierDashboardPage(authService: widget.authService);
+        return CourierDashboardPage(
+          authService: widget.authService,
+          onOpenRoute: () => _selectTabLabel('Rute'),
+        );
       case (GLTabRole.kurir, 'Rute'):
         return CourierDashboardPage(
           authService: widget.authService,
@@ -142,6 +158,11 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return CourierDashboardPage(
           authService: widget.authService,
           mode: CourierPageMode.recap,
+        );
+      case (GLTabRole.kurir, 'Profil'):
+        return CourierDashboardPage(
+          authService: widget.authService,
+          mode: CourierPageMode.profile,
         );
 
       // --- Admin: satu shell, memakai halaman yang terhubung ke backend -----
@@ -208,6 +229,10 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
     // sendiri dan tampil tanpa tab bar, seperti di main.
     if (_tabRole == GLTabRole.mitra &&
         (_showMitraHistory || _tabs[_selectedIndex].label == 'Jemput')) {
+      return _selectedPage();
+    }
+    if (_tabRole == GLTabRole.kurir &&
+        widget.authService?.currentUser?.courierProfile?.isApproved == false) {
       return _selectedPage();
     }
 

@@ -342,9 +342,10 @@ class MitraShopService {
       fields['voucher_code'] = voucherCode.trim().toUpperCase();
     }
     if (method == 'self_pickup') {
-      if (pickupDate != null)
+      if (pickupDate != null) {
         fields['pickup_date'] =
             '${pickupDate.year.toString().padLeft(4, '0')}-${pickupDate.month.toString().padLeft(2, '0')}-${pickupDate.day.toString().padLeft(2, '0')}';
+      }
     } else {
       fields.addAll({
         'shipping_address': address.trim(),
@@ -358,11 +359,12 @@ class MitraShopService {
       await _api.postForm('/katalog/api/orders/create/', fields: fields),
     );
     final token = '${data['snap_url'] ?? ''}';
-    if (token.isEmpty || token == 'null')
+    if (token.isEmpty || token == 'null') {
       throw ApiException(
         statusCode: 502,
         message: 'Tautan pembayaran dari server belum tersedia. Pesanan mungkin belum dibuat; periksa Riwayat Pesanan sebelum mengulangi checkout.',
       );
+    }
     return ShopCheckoutResult(
       orderUrl: '${data['order_url'] ?? ''}',
       paymentUrl: _absoluteUrl(token, baseUrl) ?? token,
@@ -372,8 +374,9 @@ class MitraShopService {
 
   Future<List<ShopOrder>> orders() async {
     final response = await _api.get('/katalog/api/orders/');
-    if (response.statusCode < 200 || response.statusCode >= 300)
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       _decode(response);
+    }
     final list = jsonDecode(response.body);
     return (list as List)
         .whereType<Map>()
@@ -397,11 +400,13 @@ class MitraShopService {
     String message = 'Permintaan gagal (${response.statusCode}).';
     try {
       final decoded = jsonDecode(response.body);
-      if (decoded is Map)
+      if (decoded is Map) {
         message = '${decoded['error'] ?? decoded['detail'] ?? message}';
+      }
     } catch (_) {
-      if (response.statusCode == 403)
+      if (response.statusCode == 403) {
         message = 'Sesi login tidak berlaku atau akses katalog ditolak.';
+      }
     }
     throw ApiException(statusCode: response.statusCode, message: message);
   }

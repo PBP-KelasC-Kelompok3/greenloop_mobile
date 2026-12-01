@@ -3,15 +3,23 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
+import '../../auth/data/auth_models.dart';
 
 /// Data access for courier routes. The plan and pickup records are always read
 /// from Django; this service does not create demo route stops.
 class CourierService {
-  CourierService(this._api);
+  CourierService(this._api, this._courierProfile)
+    : _dutyOverride = _courierProfile?.isOnDuty;
 
   final ApiClient _api;
+  final CourierProfileData? _courierProfile;
+  bool? _dutyOverride;
 
-  Future<CourierPlan> fetchPlan({double? latitude, double? longitude}) async {
+  Future<CourierPlan> fetchPlan({
+    double? latitude,
+    double? longitude,
+    bool? dutyOverride,
+  }) async {
     final query = <String, String>{};
     if (latitude != null && longitude != null) {
       query['lat'] = latitude.toString();
@@ -22,7 +30,84 @@ class CourierService {
       queryParameters: query.isEmpty ? null : query,
     ).toString();
     final response = await _api.get(path);
-    return _planFromResponse(response);
+    return _planFromResponse(
+      response,
+      dutyOverride: dutyOverride ?? _dutyOverride,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchRecap({
+    String period = 'month',
+    String query = '',
+    int page = 1,
+    String start = '',
+    String end = '',
+  }) async {
+    final uri = Uri(
+      path: '/api/courier/recap/',
+      queryParameters: {
+        'period': period,
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+        'page': '$page',
+        if (start.isNotEmpty) 'start': start,
+        if (end.isNotEmpty) 'end': end,
+      },
+    );
+    return _decodeMap(await _api.get(uri.toString()));
+  }
+
+  Future<Map<String, dynamic>> fetchDashboard({String range = '365'}) async {
+    final uri = Uri(
+      path: '/api/courier/dashboard/',
+      queryParameters: {'periode': range},
+    );
+    return _decodeMap(await _api.get(uri.toString()));
+  }
+
+  Future<Map<String, dynamic>> fetchHistory({
+    String filter = 'all',
+    String date = '',
+  }) async {
+    final uri = Uri(
+      path: '/api/courier/history/',
+      queryParameters: {'filter': filter, if (date.isNotEmpty) 'tanggal': date},
+    );
+    return _decodeMap(await _api.get(uri.toString()));
+  }
+
+  Future<Map<String, dynamic>> fetchCourierProfile() async =>
+      _decodeMap(await _api.get('/api/courier/profile/'));
+
+  Future<Map<String, dynamic>> updateCourierProfile(
+    Map<String, dynamic> data,
+  ) async => _decodeMap(await _api.patch('/api/courier/profile/', body: data));
+
+  Future<void> changePassword(Map<String, dynamic> data) async {
+    _decodeMap(await _api.post('/api/courier/profile/password/', body: data));
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto({
+    required List<int> bytes,
+    required String filename,
+  }) async => _decodeMap(
+    await _api.postMultipart(
+      '/api/courier/profile/photo/',
+      fields: const {},
+      fileField: 'profile_photo',
+      fileBytes: bytes,
+      filename: filename,
+    ),
+  );
+
+  Map<String, dynamic> _decodeMap(http.Response response) {
+    final body = _decode(response);
+    if (body['ok'] != true) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: 'Respons API Kurir tidak valid.',
+      );
+    }
+    return body;
   }
 
   Future<CourierPlan> setDuty(bool onDuty) async {
@@ -30,7 +115,8 @@ class CourierService {
       '/courier/duty/',
       fields: {'on_duty': onDuty ? 'true' : 'false'},
     );
-    _decode(response);
+    final payload = _decode(response);
+    _dutyOverride = payload['is_on_duty'] as bool? ?? onDuty;
     return fetchPlan();
   }
 
@@ -39,7 +125,7 @@ class CourierService {
       '/courier/route/$id/start/',
       fields: const {},
     );
-    return _planFromResponse(response);
+    return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
   Future<CourierPlan> finishPickup({
@@ -56,10 +142,10 @@ class CourierService {
         'lng': longitude.toString(),
       },
     );
-    return _planFromResponse(response);
+    return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
-  CourierPlan _planFromResponse(http.Response response) {
+  CourierPlan _planFromResponse(http.Response response, {bool? dutyOverride}) {
     final body = _decode(response);
     final payload = body['plan'];
     if (payload is! Map<String, dynamic>) {
@@ -68,7 +154,11 @@ class CourierService {
         message: 'Server tidak mengirim data rute Kurir yang valid.',
       );
     }
-    return CourierPlan.fromJson(payload);
+    return CourierPlan.fromJson(
+      payload,
+      courierProfile: _courierProfile,
+      dutyOverride: dutyOverride,
+    );
   }
 
   Map<String, dynamic> _decode(http.Response response) {
@@ -108,6 +198,17 @@ class CourierPlan {
     required this.isApproved,
     required this.plateNumber,
     required this.vehicleType,
+    this.targetId,
+    this.weather,
+    this.geometry = const [],
+    this.targetName,
+    this.routeSummary,
+    this.origin,
+    this.directions = const [],
+    this.navigation,
+    this.boundary = const [],
+    this.routeDashed = false,
+    this.locationNote,
   });
 
   final List<CourierStop> stops;
@@ -115,8 +216,23 @@ class CourierPlan {
   final bool isApproved;
   final String plateNumber;
   final String vehicleType;
+  final int? targetId;
+  final CourierWeather? weather;
+  final List<List<double>> geometry;
+  final String? targetName;
+  final String? routeSummary;
+  final List<double>? origin;
+  final List<Map<String, dynamic>> directions;
+  final Map<String, dynamic>? navigation;
+  final List<List<double>> boundary;
+  final bool routeDashed;
+  final String? locationNote;
 
-  factory CourierPlan.fromJson(Map<String, dynamic> json) {
+  factory CourierPlan.fromJson(
+    Map<String, dynamic> json, {
+    CourierProfileData? courierProfile,
+    bool? dutyOverride,
+  }) {
     final courier = json['courier'] is Map<String, dynamic>
         ? json['courier'] as Map<String, dynamic>
         : const <String, dynamic>{};
@@ -126,12 +242,78 @@ class CourierPlan {
           .whereType<Map>()
           .map((item) => CourierStop.fromJson(Map<String, dynamic>.from(item)))
           .toList(growable: false),
-      isOnDuty: courier['isOnDuty'] as bool? ?? false,
-      isApproved: courier['isApproved'] as bool? ?? false,
-      plateNumber: courier['plateNumber'] as String? ?? '',
-      vehicleType: courier['vehicleType'] as String? ?? '',
+      isOnDuty:
+          dutyOverride ??
+          courier['isOnDuty'] as bool? ??
+          courierProfile?.isOnDuty ??
+          false,
+      isApproved:
+          courier['isApproved'] as bool? ?? courierProfile?.isApproved ?? false,
+      plateNumber: _asString(courier['plateNumber']).isNotEmpty
+          ? _asString(courier['plateNumber'])
+          : courierProfile?.plateNumber ?? '',
+      vehicleType: _asString(courier['vehicleType']).isNotEmpty
+          ? _asString(courier['vehicleType'])
+          : courierProfile?.vehicleType ?? '',
+      targetId: _asNullableInt(json['targetId']),
+      weather: json['weather'] is Map<String, dynamic>
+          ? CourierWeather.fromJson(json['weather'] as Map<String, dynamic>)
+          : null,
+      geometry:
+          (json['route'] is Map && (json['route'] as Map)['geometry'] is List)
+          ? ((json['route'] as Map)['geometry'] as List)
+                .whereType<List>()
+                .map((point) => point.map(_asDouble).toList())
+                .toList()
+          : const [],
+      targetName: _asNullableString(json['targetName']),
+      routeSummary: (json['route'] is Map)
+          ? _asNullableString((json['route'] as Map)['summary'])
+          : null,
+      origin: json['origin'] is Map
+          ? [
+              _asDouble((json['origin'] as Map)['lat']),
+              _asDouble((json['origin'] as Map)['lng']),
+            ]
+          : null,
+      directions: (json['directions'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false),
+      navigation: json['navigation'] is Map
+          ? Map<String, dynamic>.from(json['navigation'] as Map)
+          : null,
+      boundary: (json['boundary'] as List? ?? const [])
+          .whereType<List>()
+          .map((point) => point.map(_asDouble).toList(growable: false))
+          .toList(growable: false),
+      routeDashed:
+          json['route'] is Map &&
+          ((json['route'] as Map)['dashed'] as bool? ?? false),
+      locationNote: _asNullableString(json['locationNote']),
     );
   }
+}
+
+class CourierWeather {
+  const CourierWeather({
+    required this.temperature,
+    required this.description,
+    required this.icon,
+    required this.isRaining,
+  });
+
+  final int temperature;
+  final String description;
+  final String icon;
+  final bool isRaining;
+
+  factory CourierWeather.fromJson(Map<String, dynamic> json) => CourierWeather(
+    temperature: _asInt(json['temperature']),
+    description: _asString(json['text'], fallback: 'Cuaca tidak diketahui'),
+    icon: _asString(json['icon'], fallback: 'cloud'),
+    isRaining: json['rain'] as bool? ?? false,
+  );
 }
 
 class CourierStop {
@@ -146,6 +328,8 @@ class CourierStop {
     required this.vehicle,
     required this.status,
     required this.photoNote,
+    this.latitude,
+    this.longitude,
   });
 
   final int id;
@@ -158,25 +342,34 @@ class CourierStop {
   final String vehicle;
   final String status;
   final String photoNote;
+  final double? latitude;
+  final double? longitude;
 
   bool get isDone => status == 'done';
   bool get isActive => status == 'active';
 
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     id: _asInt(json['id']),
-    code: json['code'] as String? ?? '',
-    name: json['name'] as String? ?? '',
-    address: json['address'] as String? ?? '',
-    slot: json['slot'] as String? ?? '',
+    code: _asString(json['code']),
+    name: _asString(json['name']),
+    address: _asString(json['address']),
+    slot: _asString(json['slot']),
     estimatedKg: _asDouble(json['estKg']),
     actualKg: json['actualKg'] == null ? null : _asDouble(json['actualKg']),
-    vehicle: json['vehicle'] as String? ?? '',
-    status: json['status'] as String? ?? 'next',
-    photoNote: json['photoNote'] as String? ?? '',
+    vehicle: _asString(json['vehicle']),
+    status: _asString(json['status'], fallback: 'next'),
+    photoNote: _asString(json['photoNote']),
+    latitude: json['lat'] == null ? null : _asDouble(json['lat']),
+    longitude: json['lng'] == null ? null : _asDouble(json['lng']),
   );
 }
 
 int _asInt(dynamic value) =>
     value is num ? value.toInt() : int.tryParse('$value') ?? 0;
-double _asDouble(dynamic value) =>
-    value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+int? _asNullableInt(dynamic value) => value == null ? null : _asInt(value);
+String _asString(dynamic value, {String fallback = ''}) =>
+    value is String ? value : fallback;
+String? _asNullableString(dynamic value) => value is String ? value : null;
+double _asDouble(dynamic value) => value is num
+    ? value.toDouble()
+    : double.tryParse('$value'.replaceAll(',', '.')) ?? 0;

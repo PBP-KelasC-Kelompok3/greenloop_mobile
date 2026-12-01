@@ -198,7 +198,7 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
                 _MobileInput(label: 'Nama usaha', controller: _businessName, required: true),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _businessType,
+                  initialValue: _businessType,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Jenis usaha', filled: true, fillColor: Colors.white),
                   hint: const Text('Pilih jenis usaha'),

@@ -1,29 +1,48 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/courier_service.dart';
+import 'courier_secondary_pages.dart';
 
-const Color _green = Color(0xFF185D3C);
-const Color _darkGreen = Color(0xFF123D28);
-const Color _ink = Color(0xFF1E3327);
-const Color _muted = Color(0xFF7A887E);
-const Color _page = Color(0xFFF4F7F2);
-const Color _line = Color(0xFFE5EBE3);
+part 'courier_dashboard_sections.dart';
+part 'courier_route_sections.dart';
+part 'courier_widgets.dart';
 
-enum CourierPageMode { dashboard, route, recap }
+const Color _green = GreenLoopColors.forest2;
+const Color _darkGreen = GreenLoopColors.forest;
+const Color _accent = GreenLoopColors.accent;
+const Color _danger = GreenLoopColors.red;
+const Color _ink = GreenLoopColors.forest;
+const Color _muted = GreenLoopColors.darkGreen;
+const Color _page = GreenLoopColors.mint;
+const Color _line = Color(0xFFC0CCBB);
+const Color _routeGreen = GreenLoopColors.forest2;
+
+enum CourierPageMode { dashboard, route, recap, history, profile }
 
 class CourierDashboardPage extends StatefulWidget {
   const CourierDashboardPage({
     required this.authService,
     this.mode = CourierPageMode.dashboard,
+    this.onOpenRoute,
     super.key,
   });
 
   final AuthService? authService;
   final CourierPageMode mode;
+  final VoidCallback? onOpenRoute;
 
   @override
   State<CourierDashboardPage> createState() => _CourierDashboardPageState();
@@ -34,14 +53,25 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   CourierPlan? _plan;
   bool _loading = true;
   bool _saving = false;
+  bool _refreshingLocation = false;
   String? _error;
+  Map<String, dynamic>? _dashboard;
+  String _dashboardRange = '365';
+  StreamSubscription<Position>? _positionSubscription;
+  Position? _lastRoutePosition;
+  DateTime? _lastRouteFetchAt;
+  String? _locationNote;
+  bool _locationDeniedForever = false;
+  int? _selectedDirectionIndex;
+  final MapController _routeMapController = MapController();
+  final Map<int, TextEditingController> _weightInputs = {};
 
   @override
   void initState() {
     super.initState();
     final api = widget.authService?.apiClient;
-    _service = api == null ? null : CourierService(api);
     final courierProfile = widget.authService?.currentUser?.courierProfile;
+    _service = api == null ? null : CourierService(api, courierProfile);
     if (courierProfile != null) {
       _plan = CourierPlan(
         stops: const [],
@@ -51,7 +81,129 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         vehicleType: courierProfile.vehicleType ?? '',
       );
     }
-    _load();
+    if (widget.mode == CourierPageMode.dashboard ||
+        widget.mode == CourierPageMode.route) {
+      _load();
+    }
+    if (widget.mode == CourierPageMode.dashboard) {
+      _loadDashboard();
+    }
+    if (widget.mode == CourierPageMode.route) {
+      _startLocationTracking();
+    }
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    for (final controller in _weightInputs.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _startLocationTracking() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) {
+          setState(
+            () => _locationNote = 'Aktifkan lokasi perangkat untuk memperbarui rute dari posisimu.',
+          );
+        }
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        setState(() {
+          _locationDeniedForever =
+              permission == LocationPermission.deniedForever;
+          _locationNote = _locationDeniedForever
+              ? 'Izin lokasi diblokir. Aktifkan izin lokasi untuk GreenLoop di pengaturan perangkat atau browser.'
+              : 'Izinkan akses lokasi agar rute dihitung dari posisimu.';
+        });
+        return;
+      }
+      setState(() => _locationDeniedForever = false);
+      _positionSubscription = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 150,
+        ),
+      ).listen(_onRoutePosition);
+      try {
+        await _onRoutePosition(
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 20),
+            ),
+          ),
+        );
+      } catch (_) {
+        // GPS will update the route when the first stream position arrives.
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _locationNote = 'Lokasimu belum bisa ditemukan. Rute tetap menampilkan urutan titik jemput.',
+        );
+      }
+    }
+  }
+
+  Future<void> _onRoutePosition(Position position) async {
+    if (_service == null || !mounted) return;
+    final previous = _lastRoutePosition;
+    _lastRoutePosition = position;
+    setState(() {});
+    final elapsed = _lastRouteFetchAt == null
+        ? const Duration(days: 1)
+        : DateTime.now().difference(_lastRouteFetchAt!);
+    final moved = previous == null
+        ? double.infinity
+        : Geolocator.distanceBetween(
+            previous.latitude,
+            previous.longitude,
+            position.latitude,
+            position.longitude,
+          );
+    if (previous != null &&
+        (moved <= 150 || elapsed <= const Duration(seconds: 20))) {
+      return;
+    }
+    _lastRouteFetchAt = DateTime.now();
+    try {
+      final plan = await _service.fetchPlan(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (mounted) {
+        setState(() {
+          if (_plan?.targetId != plan.targetId) {
+            _selectedDirectionIndex = null;
+          }
+          _plan = plan;
+          _locationNote = plan.locationNote;
+        });
+      }
+    } catch (_) {
+      // Keep the last valid route visible when the network briefly drops.
+    }
+  }
+
+  Future<void> _loadDashboard() async {
+    if (_service == null) return;
+    try {
+      final data = await _service.fetchDashboard(range: _dashboardRange);
+      if (mounted) setState(() => _dashboard = data);
+    } catch (_) {
+      // Dashboard route stats remain available if analytics are temporarily offline.
+    }
   }
 
   Future<void> _load() async {
@@ -67,7 +219,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       _error = null;
     });
     try {
-      final plan = await _service!.fetchPlan();
+      final plan = await _service.fetchPlan();
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -88,19 +240,133 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  Future<void> _refreshFromLocation() async {
+    if (_refreshingLocation) return;
+    if (_service == null) {
+      _message('Layanan kurir belum tersedia. Coba buka ulang halaman rute.');
+      return;
+    }
+    setState(() => _refreshingLocation = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _message(
+          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
+        );
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        final blockedForever = permission == LocationPermission.deniedForever;
+        if (mounted) {
+          setState(() {
+            _locationDeniedForever = blockedForever;
+            _locationNote = blockedForever
+                ? 'Izin lokasi diblokir. Aktifkan izin lokasi untuk GreenLoop di pengaturan perangkat atau browser.'
+                : 'Izin lokasi diperlukan untuk menghitung ulang rute.';
+          });
+        }
+        if (blockedForever) {
+          _showLocationSettingsPrompt();
+        } else {
+          _message('Izin lokasi diperlukan untuk menghitung ulang rute.');
+        }
+        return;
+      }
+
+      if (mounted) setState(() => _locationDeniedForever = false);
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      _lastRoutePosition = position;
+      _lastRouteFetchAt = DateTime.now();
+      if (mounted) {
+        setState(() => _locationNote = null);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          try {
+            _routeMapController.move(
+              LatLng(position.latitude, position.longitude),
+              14,
+            );
+          } catch (_) {
+            // Map controller can still be attaching on the first frame.
+          }
+        });
+      }
+
+      final plan = await _service.fetchPlan(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (mounted) setState(() => _plan = plan);
+    } catch (error) {
+      if (mounted) _message('Lokasi/rute gagal diperbarui: $error');
+    } finally {
+      if (mounted) setState(() => _refreshingLocation = false);
+    }
+  }
+
+  void _showLocationSettingsPrompt() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Izin lokasi diblokir. Aktifkan dari pengaturan.',
+          ),
+          action: SnackBarAction(
+            label: kIsWeb ? 'Info' : 'Pengaturan',
+            onPressed: _openLocationSettings,
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openLocationSettings() async {
+    if (kIsWeb) {
+      _message(
+        'Klik ikon izin situs di browser, lalu izinkan Lokasi untuk localhost.',
+      );
+      return;
+    }
+    try {
+      final opened = await Geolocator.openAppSettings();
+      if (!opened && mounted) {
+        _message(
+          'Buka Pengaturan perangkat > Aplikasi > GreenLoop > Izin > Lokasi.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _message(
+          'Buka Pengaturan perangkat > Aplikasi > GreenLoop > Izin > Lokasi.',
+        );
+      }
+    }
+  }
+
   Future<void> _changeDuty(bool value) async {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
     try {
-      final plan = await _service!.setDuty(value);
+      final plan = await _service.setDuty(value);
       if (!mounted) return;
       setState(() {
         _plan = plan;
         _saving = false;
       });
-      _message(value
-          ? 'Status aktif. Sistem akan menugaskan pickup yang sesuai.'
-          : 'Status bertugas dinonaktifkan.');
+      _message(
+        value
+            ? 'Status aktif. Sistem akan menugaskan pickup yang sesuai.'
+            : 'Status bertugas dinonaktifkan.',
+      );
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -116,7 +382,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
     try {
-      final plan = await _service!.startPickup(stop.id);
+      final plan = await _service.startPickup(stop.id);
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -134,28 +400,14 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
-  Future<void> _finishPickup(CourierStop stop) async {
-    final controller = TextEditingController();
-    final weight = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Selesaikan penjemputan'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Masukkan berat aktual dari ${stop.name}.'),
-          const SizedBox(height: 14),
-          TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Berat aktual', suffixText: 'kg', border: OutlineInputBorder()),
+  Future<void> _finishPickup(CourierStop stop, {String? weightInput}) async {
+    final weight =
+        weightInput ??
+        await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (_) => CourierFinishPickupPage(stop: stop),
           ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Lanjutkan')),
-        ],
-      ),
-    );
-    controller.dispose();
+        );
     if (!mounted || weight == null) return;
     final parsedWeight = double.tryParse(weight.replaceAll(',', '.'));
     if (parsedWeight == null || parsedWeight < 0.1 || parsedWeight > 5000) {
@@ -172,9 +424,20 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception('Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.');
+      if (permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _locationDeniedForever = true;
+          });
+          _showLocationSettingsPrompt();
+        }
+        return;
+      }
+      if (permission == LocationPermission.denied) {
+        throw Exception(
+          'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
+        );
       }
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -193,7 +456,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _plan = plan;
         _saving = false;
       });
-      _message('Pickup ${stop.code} selesai. Berat aktual dan poin sudah dicatat.');
+      _message(
+        'Pickup ${stop.code} selesai. Berat aktual dan poin sudah dicatat.',
+      );
+      _loadDashboard();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -205,31 +471,40 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  void _update(VoidCallback callback) {
+    if (mounted) setState(callback);
+  }
+
   void _message(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _vehicleLabel(UserProfile? user) {
-    final profile = user?.courierProfile;
-    final vehicle = profile?.vehicleType?.trim() ?? '';
-    final plate = profile?.plateNumber?.trim() ?? '';
-    final vehicleLabel = switch (vehicle.toLowerCase()) {
-      'motor_box' || 'motor box' => 'Motor Box',
-      'pickup_bak' || 'pickup bak' => 'Pickup Bak',
-      _ => vehicle,
-    };
-    return [plate, vehicleLabel].where((value) => value.isNotEmpty).join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (_service != null && widget.mode == CourierPageMode.recap) {
+      return CourierRecapPage(service: _service);
+    }
+    if (_service != null && widget.mode == CourierPageMode.history) {
+      return CourierHistoryPage(service: _service);
+    }
+    if (_service != null &&
+        widget.mode == CourierPageMode.profile &&
+        widget.authService != null) {
+      return CourierProfilePage(
+        service: _service,
+        authService: widget.authService!,
+      );
+    }
     final currentUser = widget.authService?.currentUser;
     final stops = _plan?.stops ?? const <CourierStop>[];
     final completed = stops.where((stop) => stop.isDone).toList();
     final active = stops.where((stop) => !stop.isDone).toList();
-    final estimated = stops.fold<double>(0, (sum, stop) => sum + stop.estimatedKg);
+    final estimated = stops.fold<double>(
+      0,
+      (sum, stop) => sum + stop.estimatedKg,
+    );
     final weighed = completed.fold<double>(
       0,
       (sum, stop) => sum + (stop.actualKg ?? 0),
@@ -248,48 +523,126 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
                 children: [
-                  _heading(currentUser, _vehicleLabel(currentUser)),
+                  _heading(currentUser, _plan),
                   const SizedBox(height: 15),
                   if (_error != null) _errorCard(_error!),
                   if (_loading && _plan == null)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 60),
-                      child: Center(child: CircularProgressIndicator(color: _green)),
+                      child: Center(
+                        child: CircularProgressIndicator(color: _green),
+                      ),
                     )
                   else if (_plan != null) ...[
                     if (!_plan!.isApproved) _approvalNotice(),
-                    if (widget.mode != CourierPageMode.recap)
-                      _dutyCard(_plan!),
+                    if (widget.mode == CourierPageMode.route) _dutyCard(_plan!),
                     if (widget.mode == CourierPageMode.dashboard) ...[
+                      if (_plan!.weather case final weather?) ...[
+                        const SizedBox(height: 10),
+                        _weatherCard(weather),
+                      ],
                       const SizedBox(height: 12),
-                      _stats(stops.length, completed.length, estimated, weighed),
+                      _stats(
+                        stops.length,
+                        completed.length,
+                        estimated,
+                        weighed,
+                      ),
+                      if (_dashboard != null) ...[
+                        const SizedBox(height: 18),
+                        _analyticsSection(_dashboard!),
+                      ],
                       const SizedBox(height: 18),
-                      _sectionTitle('Tugas Berikutnya'),
-                      const SizedBox(height: 9),
-                      if (active.isEmpty)
-                        _emptyCard('Belum ada tugas pickup',
-                            'Pickup yang disetujui admin dan ditugaskan kepada akunmu akan muncul di sini.')
-                      else
-                        _stopCard(active.first, canStart: _plan!.isApproved),
+                      _routePreview(_plan!, stops, completed.length),
+                      if (_dashboard?['summary'] is List) ...[
+                        const SizedBox(height: 18),
+                        _performanceSummary(
+                          (_dashboard!['summary'] as List)
+                              .whereType<Map>()
+                              .toList(),
+                        ),
+                      ],
                     ] else if (widget.mode == CourierPageMode.route) ...[
                       const SizedBox(height: 17),
-                      _sectionTitle('Rute Penjemputan', subtitle: '${stops.length} tugas dari sistem'),
+                      if (_locationNote?.isNotEmpty == true)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF2DC),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _locationNote!,
+                                style: const TextStyle(
+                                  color: Color(0xFF805A17),
+                                  fontSize: 11,
+                                ),
+                              ),
+                              if (_locationDeniedForever)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: _openLocationSettings,
+                                    icon: const Icon(Icons.settings_outlined),
+                                    label: Text(
+                                      kIsWeb ? 'Izin browser' : 'Pengaturan',
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (_plan!.targetId != null ||
+                          _plan!.geometry.isNotEmpty ||
+                          _plan!.boundary.isNotEmpty ||
+                          _plan!.stops.any(
+                            (stop) =>
+                                stop.latitude != null && stop.longitude != null,
+                          )) ...[
+                        _routeMap(_plan!),
+                        const SizedBox(height: 10),
+                      ],
+                      if (stops.isNotEmpty) ...[
+                        _pickupOrder(stops),
+                        const SizedBox(height: 10),
+                      ],
                       const SizedBox(height: 9),
                       if (stops.isEmpty)
-                        _emptyCard('Rute belum tersedia',
-                            'Tugas akan muncul setelah ada pickup yang disetujui admin dan dialokasikan kepadamu.')
+                        _emptyCard(
+                          'Rute belum tersedia',
+                          'Tugas akan muncul setelah ada pickup yang disetujui admin dan dialokasikan kepadamu.',
+                        )
+                      else if (active.isEmpty)
+                        _emptyCard(
+                          'Semua pickup selesai',
+                          'Semua titik penjemputan pada rute hari ini sudah selesai.',
+                        )
                       else
-                        for (final stop in stops) ...[
-                          _stopCard(stop, canStart: _plan!.isApproved),
-                          const SizedBox(height: 9),
-                        ],
+                        _routeStopCard(
+                          active.first,
+                          stops.indexOf(active.first),
+                          stops.length,
+                        ),
+                      if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _fullDirections(_plan!),
+                      ],
                     ] else ...[
                       const SizedBox(height: 17),
-                      _sectionTitle('Rekap Penjemputan', subtitle: '${completed.length} selesai hari ini'),
+                      _sectionTitle(
+                        'Rekap Penjemputan',
+                        subtitle: '${completed.length} selesai hari ini',
+                      ),
                       const SizedBox(height: 9),
                       if (completed.isEmpty)
-                        _emptyCard('Belum ada pickup selesai',
-                            'Berat aktual dan Waste Points akan tercatat setelah proses penjemputan diselesaikan.')
+                        _emptyCard(
+                          'Belum ada pickup selesai',
+                          'Berat aktual dan Waste Points akan tercatat setelah proses penjemputan diselesaikan.',
+                        )
                       else
                         for (final stop in completed) ...[
                           _completedCard(stop),
@@ -306,207 +659,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     );
   }
 
-  Widget _heading(UserProfile? user, String vehicle) {
-    final name = user?.user.displayName ?? 'Kurir';
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Halo, $name 👋',
-              style: const TextStyle(color: _ink, fontWeight: FontWeight.w800, fontSize: 20)),
-          const SizedBox(height: 3),
-          Text(vehicle.isEmpty ? 'Kurir GreenLoop' : vehicle,
-              style: const TextStyle(color: _muted, fontSize: 11)),
-        ]),
-      ),
-      Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: _line)),
-        child: const Icon(Icons.local_shipping_outlined, color: _green, size: 21),
-      ),
-    ]);
-  }
-
-  Widget _approvalNotice() => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: const Color(0xFFFFF4DE), borderRadius: BorderRadius.circular(13)),
-        child: const Row(children: [
-          Icon(Icons.hourglass_top_rounded, color: Color(0xFFAA6B00), size: 19),
-          SizedBox(width: 8),
-          Expanded(child: Text('Akun Kurir menunggu persetujuan admin. Pickup belum dapat dimulai.', style: TextStyle(color: Color(0xFF77520C), fontSize: 11, height: 1.4))),
-        ]),
-      );
-
-  Widget _dutyCard(CourierPlan plan) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 11, 12),
-        decoration: BoxDecoration(color: _darkGreen, borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFF2C764C), borderRadius: BorderRadius.circular(11)), child: Icon(plan.isOnDuty ? Icons.power_settings_new_rounded : Icons.power_off_rounded, color: Colors.white, size: 20)),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Status bertugas', style: TextStyle(color: Colors.white70, fontSize: 10)),
-              Text(plan.isOnDuty ? 'Sedang Bertugas' : 'Tidak Bertugas', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-            ])),
-            Switch(
-              value: plan.isOnDuty,
-              onChanged: _saving || !plan.isApproved ? null : _changeDuty,
-              activeTrackColor: const Color(0xFFA6D85D),
-            ),
-          ]),
-          Text(
-            !plan.isApproved
-                ? 'Status bertugas dapat diaktifkan setelah akun disetujui admin.'
-                : plan.isOnDuty
-                    ? 'Sistem dapat menugaskan pickup yang sesuai dengan armada dan kapasitasmu.'
-                    : 'Aktifkan status agar sistem dapat mengalokasikan pickup kepadamu.',
-            style: const TextStyle(color: Colors.white, fontSize: 10, height: 1.45),
-          ),
-        ]),
-      );
-
-  Widget _stats(int count, int done, double estimate, double weighed) => Row(children: [
-        Expanded(child: _StatCard(value: '$count', label: 'Tugas hari ini')),
-        const SizedBox(width: 8),
-        Expanded(child: _StatCard(value: '$done', label: 'Selesai')),
-        const SizedBox(width: 8),
-        Expanded(child: _StatCard(value: '${_kg(weighed > 0 ? weighed : estimate)} kg', label: weighed > 0 ? 'Berat aktual' : 'Estimasi tugas')),
-      ]);
-
-  Widget _sectionTitle(String title, {String? subtitle}) => Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w800))),
-        if (subtitle != null) Text(subtitle, style: const TextStyle(color: _muted, fontSize: 10)),
-      ]);
-
-  Widget _stopCard(CourierStop stop, {required bool canStart}) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.location_on_rounded, color: _green, size: 19),
-            const SizedBox(width: 7),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(stop.name, style: const TextStyle(color: _ink, fontWeight: FontWeight.w800, fontSize: 13)),
-              if (stop.address.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(stop.address, style: const TextStyle(color: _muted, fontSize: 10, height: 1.35)),
-              ],
-            ])),
-            _statusPill(stop.status),
-          ]),
-          const SizedBox(height: 11),
-          const Divider(height: 1, color: _line),
-          const SizedBox(height: 10),
-          Wrap(spacing: 12, runSpacing: 7, children: [
-            _TaskDetail(icon: Icons.confirmation_number_outlined, text: stop.code),
-            if (stop.slot.isNotEmpty) _TaskDetail(icon: Icons.access_time_rounded, text: stop.slot),
-            _TaskDetail(
-              icon: Icons.scale_outlined,
-              text: stop.actualKg == null
-                  ? '${_kg(stop.estimatedKg)} kg estimasi'
-                  : '${_kg(stop.actualKg!)} kg aktual',
-            ),
-            if (stop.vehicle.isNotEmpty) _TaskDetail(icon: Icons.local_shipping_outlined, text: stop.vehicle),
-          ]),
-          if (stop.photoNote.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Catatan mitra: ${stop.photoNote}', style: const TextStyle(color: _muted, fontSize: 10)),
-          ],
-          if (!stop.isDone && canStart) ...[
-            const SizedBox(height: 12),
-            SizedBox(width: double.infinity, height: 40, child: FilledButton.icon(
-              onPressed: _saving
-                  ? null
-                  : stop.isActive
-                      ? () => _finishPickup(stop)
-                      : () => _startPickup(stop),
-              style: FilledButton.styleFrom(backgroundColor: _green, disabledBackgroundColor: const Color(0xFFE7EEE8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
-              icon: Icon(stop.isActive ? Icons.task_alt_rounded : Icons.play_arrow_rounded, size: 18),
-              label: Text(stop.isActive ? 'Input berat & selesaikan' : 'Mulai penjemputan', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-            )),
-          ],
-        ]),
-      );
-
-  Widget _completedCard(CourierStop stop) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _line)),
-        child: Row(children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF4B985B)),
-          const SizedBox(width: 9),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(stop.name, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
-            Text(stop.code, style: const TextStyle(color: _muted, fontSize: 10)),
-          ])),
-          Text('${_kg(stop.actualKg ?? 0)} kg', style: const TextStyle(color: _green, fontSize: 12, fontWeight: FontWeight.w800)),
-        ]),
-      );
-
-  Widget _emptyCard(String title, String subtitle) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: _line)),
-        child: Column(children: [
-          const Icon(Icons.route_outlined, color: _green, size: 27),
-          const SizedBox(height: 8),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(color: _ink, fontWeight: FontWeight.w800, fontSize: 13)),
-          const SizedBox(height: 4),
-          Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 10, height: 1.45)),
-        ]),
-      );
-
-  Widget _errorCard(String message) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: const Color(0xFFFFEAE8), borderRadius: BorderRadius.circular(13)),
-        child: Row(children: [
-          const Icon(Icons.error_outline_rounded, color: Color(0xFFD64A43), size: 19),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: const TextStyle(color: Color(0xFF9D3833), fontSize: 11))),
-          TextButton(onPressed: _load, child: const Text('Ulangi')),
-        ]),
-      );
-
-  Widget _statusPill(String status) {
-    final (label, color, background) = switch (status) {
-      'done' => ('Selesai', const Color(0xFF43874D), const Color(0xFFE7F3E7)),
-      'active' => ('Menuju', const Color(0xFF317CB5), const Color(0xFFE7F2FA)),
-      'next' => ('Berikutnya', const Color(0xFFB27610), const Color(0xFFFFF2DC)),
-      _ => ('Dijadwalkan', const Color(0xFF63736A), const Color(0xFFF0F3F0)),
-    };
-    return Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)), child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 9)));
-  }
-
-  String _kg(double value) => value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1).replaceAll('.', ',');
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 66),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: _line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 3),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 9)),
-        ]),
-      );
-}
-
-class _TaskDetail extends StatelessWidget {
-  const _TaskDetail({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: _muted, size: 13),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w600)),
-      ]);
+  String _kg(double value) => value
+      .toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
+      .replaceAll('.', ',');
 }

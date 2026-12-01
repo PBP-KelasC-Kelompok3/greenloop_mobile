@@ -242,7 +242,7 @@ class AuthService {
     // concurrent callers. A failed attempt leaves the pending profile intact.
     future.then<void>(
       (_) => clearCompletedFuture(),
-      onError: (Object _, StackTrace __) => clearCompletedFuture(),
+      onError: (Object _, StackTrace _) => clearCompletedFuture(),
     );
     return future;
   }

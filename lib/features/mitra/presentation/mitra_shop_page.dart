@@ -60,9 +60,10 @@ class _MitraShopPageState extends State<MitraShopPage> {
         SnackBar(content: Text('${product.name} masuk ke keranjang')),
       );
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
+      }
     } finally {
       if (mounted) setState(() => _adding = null);
     }
@@ -385,7 +386,7 @@ class _ShopNotice extends StatelessWidget {
             color: GreenLoopColors.muted,
           ),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     ),
   );

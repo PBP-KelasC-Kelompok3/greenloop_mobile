@@ -1060,8 +1060,9 @@ class _RegisterPageState extends State<RegisterPage> {
   String _normalizeBusinessType(String val) {
     final lower = val.toLowerCase().trim();
     if (lower.contains('kafe') || lower == 'cafe') return 'cafe';
-    if (lower.contains('restoran') || lower == 'restaurant')
+    if (lower.contains('restoran') || lower == 'restaurant') {
       return 'restaurant';
+    }
     if (lower.contains('hotel')) return 'hotel';
     return lower;
   }

@@ -66,18 +66,20 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       });
       try {
         final results = await widget.service.searchDestinations(value.trim());
-        if (mounted)
+        if (mounted) {
           setState(
             () => _destinations = results
                 .where((d) => d.label.toLowerCase().contains('depok'))
                 .toList(growable: false),
           );
+        }
       } catch (error) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _destinations = const [];
             _error = '$error';
           });
+        }
       } finally {
         if (mounted) setState(() => _searching = false);
       }
@@ -94,11 +96,12 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     });
     try {
       final options = await widget.service.shippingOptions(_destination!.id);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _options = options;
           if (options.isEmpty) _error = 'Belum ada layanan ekspedisi untuk alamat ini. Periksa konfigurasi RajaOngkir.';
         });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {
@@ -171,7 +174,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         opened = false;
       }
       if (!mounted) return;
-      if (!opened)
+      if (!opened) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -179,6 +182,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
             ),
           ),
         );
+      }
       Navigator.pop(context, true);
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
@@ -243,46 +247,47 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         const SizedBox(height: 12),
         _section(
           'Cara menerima pesanan',
-          Column(
-            children: [
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                value: 'courier',
-                groupValue: _method,
-                onChanged: _submitting
-                    ? null
-                    : (v) => setState(() {
-                        _method = v!;
-                        _error = null;
-                      }),
-                title: const Text('Kirim dengan JNE / J&T'),
-                subtitle: const Text(
-                  'Layanan dan ongkir mengikuti hasil RajaOngkir',
-                  style: TextStyle(fontSize: 11),
+          RadioGroup<String>(
+            groupValue: _method,
+            onChanged: (value) {
+              if (_submitting || value == null) return;
+              setState(() {
+                _method = value;
+                _error = null;
+              });
+            },
+            child: Column(
+              children: [
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'courier',
+                  enabled: !_submitting,
+                  title: const Text('Kirim dengan JNE / J&T'),
+                  subtitle: const Text(
+                    'Layanan dan ongkir mengikuti hasil RajaOngkir',
+                    style: TextStyle(fontSize: 11),
+                  ),
                 ),
-              ),
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                value: 'self_pickup',
-                groupValue: _method,
-                onChanged: _submitting
-                    ? null
-                    : (v) => setState(() {
-                        _method = v!;
-                        _error = null;
-                      }),
-                title: const Text('Ambil sendiri di pabrik'),
-                subtitle: const Text(
-                  'Tanpa ongkir. Admin akan mengonfirmasi kesiapan barang.',
-                  style: TextStyle(fontSize: 11),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'self_pickup',
+                  enabled: !_submitting,
+                  title: const Text('Ambil sendiri di pabrik'),
+                  subtitle: const Text(
+                    'Tanpa ongkir. Admin akan mengonfirmasi kesiapan barang.',
+                    style: TextStyle(fontSize: 11),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
         if (_method == 'courier')
-          _section(
+          RadioGroup<ShopShippingOption>(
+            groupValue: _selectedOption,
+            onChanged: (value) => setState(() => _selectedOption = value),
+            child: _section(
             'Alamat pengiriman Mitra Depok',
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,9 +353,6 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                     RadioListTile<ShopShippingOption>(
                       contentPadding: EdgeInsets.zero,
                       value: option,
-                      groupValue: _selectedOption,
-                      onChanged: (value) =>
-                          setState(() => _selectedOption = value),
                       title: Text(
                         '${option.courierName} ${option.service}',
                         style: const TextStyle(
@@ -373,6 +375,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                 ],
               ],
             ),
+          )
           )
         else
           _section(

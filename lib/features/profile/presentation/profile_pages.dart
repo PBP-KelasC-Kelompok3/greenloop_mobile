@@ -652,8 +652,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               final text = value?.trim() ?? '';
-              if (text.isEmpty || !text.contains('@'))
+              if (text.isEmpty || !text.contains('@')) {
                 return 'Masukkan email yang valid.';
+              }
               return null;
             },
           ),

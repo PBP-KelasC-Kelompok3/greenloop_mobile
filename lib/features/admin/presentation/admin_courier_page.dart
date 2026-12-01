@@ -73,9 +73,10 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
           .showSnackBar(SnackBar(content: Text(message)));
       await _load();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -361,7 +362,7 @@ Widget _notice(String title, String body, {Widget? action}) => Container(
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted),
       ),
-      if (action != null) action,
+      ?action,
     ],
   ),
 );

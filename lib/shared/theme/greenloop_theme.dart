@@ -40,7 +40,7 @@ class GreenLoopColors {
   static const cardBorder = Color(0xFFDCE5D7);
   static const amber = Color(0xFFE89B2A);
   static const amber100 = Color(0xFFFDF1DC);
-  static const red = Color(0xFFD9534F);
+  static const red = Color(0xFFD6372F);
   static const red100 = Color(0xFFFBE6E5);
   static const blue = Color(0xFF3B82C4);
   static const blue100 = Color(0xFFE3EFFA);

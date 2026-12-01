@@ -490,7 +490,7 @@ class _CatalogNotice extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     ),
   );
@@ -655,7 +655,7 @@ class _ProductFormState extends State<_ProductForm> {
           const SizedBox(height: 8),
           _formLabel('Jenis Produk'),
           DropdownButtonFormField<String>(
-            value: _category,
+            initialValue: _category,
             style: const TextStyle(fontSize: 12, color: GreenLoopColors.ink),
             decoration: _formDecoration('Jenis sabun / produk'),
             items: [

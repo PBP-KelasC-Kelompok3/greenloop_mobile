@@ -45,9 +45,10 @@ class _MitraCartPageState extends State<MitraCartPage> {
       }
       await _load();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
+      }
     }
   }
 
@@ -116,7 +117,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
                         );
                         if (changed == true && mounted) {
                           await _load();
-                          if (mounted)
+                          if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -124,6 +125,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
                                 ),
                               ),
                             );
+                          }
                         }
                       },
                       child: const Text('Lanjut ke pengiriman'),
