@@ -201,6 +201,96 @@ void main() {
     );
   });
 
+  group('RewardService.transactions', () {
+    test(
+      'meminta halaman dan filter jenis, mengurai halaman berikutnya',
+      () async {
+        late Uri requested;
+        final service = _service((request) async {
+          requested = request.url;
+          return _json({
+            'count': 25,
+            'page': 2,
+            'next_page': null,
+            'results': [
+              {
+                'id': 4,
+                'kind': 'redemption',
+                'points_delta': -200,
+                'balance_after': 100,
+                'description': 'Tukar voucher Rp 10.000',
+              },
+            ],
+          });
+        });
+
+        final page = await service.transactions(page: 2, kind: 'redemption');
+
+        expect(requested.path, '/api/rewards/transactions/');
+        expect(requested.queryParameters, {'page': '2', 'kind': 'redemption'});
+        expect(page.count, 25);
+        expect(page.nextPage, isNull);
+        expect(page.results.single.pointsDelta, -200);
+      },
+    );
+
+    test('ringkasan membawa jumlah dan halaman riwayat berikutnya', () async {
+      final service = _service(
+        (_) async => _json({
+          ..._summaryJson,
+          'transactions_count': 45,
+          'transactions_next_page': 2,
+        }),
+      );
+
+      final summary = await service.summary();
+
+      expect(summary.transactionsCount, 45);
+      expect(summary.transactionsNextPage, 2);
+    });
+  });
+
+  group('RewardService.checkVoucher', () {
+    test('mengirim kode dan mengurai status voucher', () async {
+      late Uri requested;
+      final service = _service((request) async {
+        requested = request.url;
+        return _json({
+          'status': 'active',
+          'detail': 'Voucher aktif dan bisa dipakai saat checkout.',
+          'voucher': {
+            'id': 9,
+            'code': 'GLV-8FQ2ABCD',
+            'title': 'Diskon Rp10.000',
+            'value_label': 'Rp 10.000',
+            'kind': 'discount',
+            'available': true,
+          },
+        });
+      });
+
+      final result = await service.checkVoucher('GLV-8FQ2ABCD');
+
+      expect(requested.path, '/api/rewards/vouchers/check/');
+      expect(requested.queryParameters['code'], 'GLV-8FQ2ABCD');
+      expect(result.isActive, isTrue);
+      expect(result.voucher.code, 'GLV-8FQ2ABCD');
+    });
+
+    test('kode tak dikenal dilempar sebagai ApiException 404', () async {
+      final service = _service(
+        (_) async => _json({
+          'detail': 'Kode voucher tidak ditemukan di akun kamu.',
+        }, 404),
+      );
+
+      expect(
+        service.checkVoucher('GLV-NOTFOUND01'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 404)),
+      );
+    });
+  });
+
   group('RewardService.redeem', () {
     test('POST dengan CSRF dan mengurai voucher baru', () async {
       late http.Request sent;
