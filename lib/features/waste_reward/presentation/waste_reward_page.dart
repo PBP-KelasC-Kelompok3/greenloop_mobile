@@ -168,14 +168,14 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     return false;
   }
 
+  /// Lebar minimal untuk tata letak dua kolom (tablet / landscape).
+  static const wideBreakpoint = 600.0;
+
   Widget _buildContent(RewardSummary summary) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: ListView(
-        key: const Key('reward-scroll'),
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= wideBreakpoint;
+        final top = <Widget>[
           if (_controller.cachedAt case final savedAt?) ...[
             RewardOfflineBanner(
               savedAt: savedAt,
@@ -190,13 +190,63 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
           const SizedBox(height: 12),
           RewardSearchField(onChanged: _controller.setQuery),
           const SizedBox(height: 12),
-          ..._catalogSection(summary),
-          const SizedBox(height: 12),
-          ..._ownedSection(summary),
-          const SizedBox(height: 4),
-          ..._historySection(),
-        ],
-      ),
+        ];
+        final List<Widget> children;
+        if (wide) {
+          // Kiri: saldo, katalog (grid), voucher saya. Kanan: riwayat poin.
+          children = [
+            Center(
+              child: ConstrainedBox(
+                key: const Key('reward-wide-layout'),
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...top,
+                          ..._catalogSection(summary, grid: true),
+                          const SizedBox(height: 16),
+                          ..._ownedSection(summary),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _historySection(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ];
+        } else {
+          children = [
+            ...top,
+            ..._catalogSection(summary),
+            const SizedBox(height: 12),
+            ..._ownedSection(summary),
+            const SizedBox(height: 4),
+            ..._historySection(),
+          ];
+        }
+        return NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: ListView(
+            key: const Key('reward-scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(wide ? 24 : 20, 0, wide ? 24 : 20, 16),
+            children: children,
+          ),
+        );
+      },
     );
   }
 
@@ -227,7 +277,17 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     dense: true,
   );
 
-  List<Widget> _catalogSection(RewardSummary summary) {
+  Widget _offerCard(RewardVoucherOffer voucher, {double? width}) =>
+      VoucherOfferCard(
+        voucher: voucher,
+        width: width,
+        enabled: _controller.canRedeem(voucher),
+        loading: _controller.redeemingId == voucher.id,
+        onRedeem: () => _redeem(voucher),
+      );
+
+  /// Katalog voucher: geser horizontal di HP, grid di layar lebar.
+  List<Widget> _catalogSection(RewardSummary summary, {bool grid = false}) {
     final vouchers = _controller.filteredVouchers;
     return [
       const RewardSectionTitle(
@@ -255,6 +315,24 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
         const RewardEmptyNote('Belum ada voucher yang bisa ditukar saat ini.')
       else if (vouchers.isEmpty)
         const RewardEmptyNote('Tidak ada voucher yang cocok dengan filter.')
+      else if (grid)
+        LayoutBuilder(
+          key: const Key('voucher-grid'),
+          builder: (context, constraints) {
+            const gap = 12.0;
+            final columns = (constraints.maxWidth / 190).floor().clamp(2, 4);
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final voucher in vouchers)
+                  _offerCard(voucher, width: width),
+              ],
+            );
+          },
+        )
       else
         SingleChildScrollView(
           key: const Key('voucher-catalog'),
@@ -266,12 +344,7 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
               children: [
                 for (final (i, voucher) in vouchers.indexed) ...[
                   if (i > 0) const SizedBox(width: 10),
-                  VoucherOfferCard(
-                    voucher: voucher,
-                    enabled: _controller.canRedeem(voucher),
-                    loading: _controller.redeemingId == voucher.id,
-                    onRedeem: () => _redeem(voucher),
-                  ),
+                  _offerCard(voucher),
                 ],
               ],
             ),

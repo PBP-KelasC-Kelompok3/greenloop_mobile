@@ -13,7 +13,11 @@ class VoucherOfferCard extends StatelessWidget {
     required this.enabled,
     required this.loading,
     required this.onRedeem,
+    this.width,
   });
+
+  /// Lebar kartu; default 170 untuk katalog geser di HP.
+  final double? width;
 
   final RewardVoucherOffer voucher;
   final bool enabled;
@@ -26,7 +30,7 @@ class VoucherOfferCard extends StatelessWidget {
     final accent = premium ? GreenLoopColors.lime : GreenLoopColors.green700;
     final active = enabled || loading;
     return Container(
-      width: 170,
+      width: width ?? 170,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),

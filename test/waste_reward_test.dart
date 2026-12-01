@@ -209,13 +209,20 @@ Future<void> _pumpReward(
   _FakeRewardBackend backend, {
   VoidCallback? onOpenCatalog,
   RewardCache? cache,
+  Size size = const Size(390, 844),
+  double textScale = 1,
 }) async {
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       theme: GreenLoopTheme.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: WasteRewardPage(
           service: backend.service,
@@ -732,6 +739,83 @@ void main() {
     expect(find.byKey(const Key('voucher-detail-sheet')), findsOneWidget);
     expect(find.text('Salin Kode'), findsOneWidget);
     expect(find.text('25 Des 2026'), findsOneWidget);
+  });
+
+  group('tata letak responsif', () {
+    for (final (name, size, wide) in [
+      ('HP kecil 360x800', const Size(360, 800), false),
+      ('HP 390x844', const Size(390, 844), false),
+      ('HP landscape 844x390', const Size(844, 390), true),
+      ('tablet portrait 800x1280', const Size(800, 1280), true),
+      ('tablet landscape 1280x800', const Size(1280, 800), true),
+    ]) {
+      testWidgets('$name tanpa overflow', (tester) async {
+        await _pumpReward(tester, _FakeRewardBackend(), size: size);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('2.430'), findsOneWidget);
+        expect(
+          find.byKey(const Key('reward-wide-layout')),
+          wide ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const Key('voucher-grid')),
+          wide ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const Key('voucher-catalog')),
+          wide ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('tablet: riwayat tampil di kolom kanan tanpa menggulir', (
+      tester,
+    ) async {
+      await _pumpReward(
+        tester,
+        _FakeRewardBackend(),
+        size: const Size(800, 1280),
+      );
+
+      final history = tester.getTopLeft(find.text('Riwayat Poin'));
+      final points = tester.getTopLeft(find.text('Saldo Waste Points'));
+      expect(history.dx, greaterThan(points.dx + 300));
+      expect(find.text('Setoran PK-0931 · 35,2 kg').hitTestable(), findsOne);
+    });
+
+    testWidgets('font sistem besar (1.3x) di HP kecil tanpa overflow', (
+      tester,
+    ) async {
+      await _pumpReward(
+        tester,
+        _FakeRewardBackend(),
+        size: const Size(360, 800),
+        textScale: 1.3,
+      );
+      await _scrollTo(tester, find.text('Riwayat Poin'));
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('form cek kode tidak tertutup keyboard', (tester) async {
+      await _pumpReward(
+        tester,
+        _FakeRewardBackend(),
+        size: const Size(360, 800),
+      );
+      await _scrollTo(tester, find.byKey(const Key('open-voucher-check')));
+      await tester.tap(find.byKey(const Key('open-voucher-check')));
+      await tester.pumpAndSettle();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final submit = find.byKey(const Key('voucher-check-submit'));
+      expect(submit.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(800 - 320));
+    });
   });
 
   testWidgets('tab Reward Mitra membuka halaman Waste & Reward', (

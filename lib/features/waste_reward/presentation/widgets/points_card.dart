@@ -51,30 +51,36 @@ class RewardPointsCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        formatThousands(balance),
-                        key: const Key('points-balance'),
-                        style: rewardText(
-                          32,
-                          FontWeight.w700,
-                          color: GreenLoopColors.lime,
-                          height: 1.2,
+                  // Saldo besar atau font sistem besar: perkecil, jangan meluber.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          formatThousands(balance),
+                          key: const Key('points-balance'),
+                          style: rewardText(
+                            32,
+                            FontWeight.w700,
+                            color: GreenLoopColors.lime,
+                            height: 1.2,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'poin',
-                        style: rewardText(
-                          14,
-                          FontWeight.w500,
-                          color: Colors.white,
+                        const SizedBox(width: 6),
+                        Text(
+                          'poin',
+                          style: rewardText(
+                            14,
+                            FontWeight.w500,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
