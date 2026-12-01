@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/gl_components.dart';
+import '../../../../shared/dummy/dummy_data.dart' show formatThousands;
+import '../../../../shared/theme/greenloop_theme.dart';
+import '../../data/reward_service.dart';
+import 'reward_common.dart';
+
+class RewardPointsCard extends StatelessWidget {
+  const RewardPointsCard({
+    super.key,
+    required this.balance,
+    required this.membership,
+  });
+
+  final int balance;
+  final RewardMembership membership;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiers = rewardTierThresholds.entries.toList();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        color: GreenLoopColors.green900,
+        child: Stack(
+          children: [
+            const Positioned(right: -30, top: -50, child: GLDecorCircle()),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Saldo Waste Points',
+                          style: rewardText(
+                            13,
+                            FontWeight.w400,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      GLStatusBadge(
+                        label: 'Level ${membership.tier}',
+                        tone: GLTone.lime,
+                        fontSize: 11,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        formatThousands(balance),
+                        key: const Key('points-balance'),
+                        style: rewardText(
+                          32,
+                          FontWeight.w700,
+                          color: GreenLoopColors.lime,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'poin',
+                        style: rewardText(
+                          14,
+                          FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          membership.isMaxLevel
+                              ? 'Level tertinggi tercapai'
+                              : '${formatThousands(membership.pointsToNext)} '
+                                    'poin lagi ke ${membership.nextTier}',
+                          style: rewardText(
+                            12,
+                            FontWeight.w400,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${formatThousands(balance)} / '
+                        '${formatThousands(membership.nextThreshold)}',
+                        style: rewardText(
+                          12,
+                          FontWeight.w600,
+                          color: GreenLoopColors.lime,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  GLProgressBar(value: membership.progress / 100),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 0; i < tiers.length; i++)
+                        Expanded(
+                          child: Text(
+                            '${tiers[i].key} · '
+                            '${formatThousands(tiers[i].value)}',
+                            textAlign: i == 0
+                                ? TextAlign.start
+                                : i == tiers.length - 1
+                                ? TextAlign.end
+                                : TextAlign.center,
+                            style: tiers[i].key == membership.tier
+                                ? rewardText(
+                                    10,
+                                    FontWeight.w600,
+                                    color: GreenLoopColors.lime,
+                                  )
+                                : rewardText(
+                                    10,
+                                    FontWeight.w400,
+                                    color: Colors.white,
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
