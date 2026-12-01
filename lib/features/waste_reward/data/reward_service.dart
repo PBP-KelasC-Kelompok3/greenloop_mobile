@@ -249,6 +249,20 @@ class RewardSummary {
   final List<OwnedRewardVoucher> ownedVouchers;
   final List<RewardTransaction> transactions;
 
+  RewardSummary copyWith({
+    int? balance,
+    RewardMembership? membership,
+    List<OwnedRewardVoucher>? ownedVouchers,
+    List<RewardTransaction>? transactions,
+  }) => RewardSummary(
+    balance: balance ?? this.balance,
+    pointsPerKg: pointsPerKg,
+    membership: membership ?? this.membership,
+    vouchers: vouchers,
+    ownedVouchers: ownedVouchers ?? this.ownedVouchers,
+    transactions: transactions ?? this.transactions,
+  );
+
   factory RewardSummary.fromJson(Map<String, dynamic> json) {
     final balance = _int(json['balance']);
     return RewardSummary(

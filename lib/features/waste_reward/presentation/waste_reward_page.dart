@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/network/api_client.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/reward_service.dart';
+import '../state/reward_controller.dart';
 import 'widgets/history_list.dart';
 import 'widgets/owned_voucher_card.dart';
 import 'widgets/points_card.dart';
@@ -40,51 +40,25 @@ class WasteRewardPage extends StatefulWidget {
 }
 
 class _WasteRewardPageState extends State<WasteRewardPage> {
-  late final RewardService _service =
-      widget.service ??
-      RewardService((widget.authService ?? defaultAuthService).apiClient);
+  late final RewardController _controller = RewardController(
+    widget.service ??
+        RewardService((widget.authService ?? defaultAuthService).apiClient),
+  );
 
-  RewardSummary? _summary;
-  String? _loadError;
-  bool _loading = true;
-  int? _redeemingId;
+  /// State tampilan saja (bukan data), jadi cukup disimpan di halaman.
   bool _showAllHistory = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _controller.load();
   }
 
-  Future<void> _load() async {
-    try {
-      final summary = await _service.summary();
-      if (!mounted) return;
-      setState(() {
-        _summary = summary;
-        _loadError = null;
-        _loading = false;
-      });
-    } on Exception catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loadError = _messageFor(error);
-        _loading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
-
-  Future<void> _retry() async {
-    setState(() {
-      _loading = true;
-      _loadError = null;
-    });
-    await _load();
-  }
-
-  String _messageFor(Exception error) => error is ApiException
-      ? error.message
-      : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
 
   void _showMessage(String message) {
     ScaffoldMessenger.maybeOf(context)
@@ -92,84 +66,72 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _refresh() async {
+    final error = await _controller.load();
+    if (error != null && mounted) _showMessage(error);
+  }
+
   Future<void> _redeem(RewardVoucherOffer voucher) async {
-    final summary = _summary;
-    if (summary == null || _redeemingId != null) return;
-    if (summary.balance < voucher.pointsCost) return;
-
-    setState(() => _redeemingId = voucher.id);
-    final RewardRedeemResult result;
-    try {
-      result = await _service.redeem(voucher.id);
-    } on Exception catch (error) {
-      if (!mounted) return;
-      setState(() => _redeemingId = null);
-      _showMessage(_messageFor(error));
-      // Saldo atau status voucher mungkin berubah di server; samakan ulang.
-      if (error is ApiException && error.statusCode == 409) _load();
-      return;
-    }
+    final outcome = await _controller.redeem(voucher);
     if (!mounted) return;
-
-    setState(() {
-      _redeemingId = null;
-      _summary = RewardSummary(
-        balance: result.balance,
-        pointsPerKg: summary.pointsPerKg,
-        membership: result.membership,
-        vouchers: summary.vouchers,
-        ownedVouchers: [result.voucher, ...summary.ownedVouchers],
-        transactions: [?result.transaction, ...summary.transactions],
-      );
-    });
-    // Sinkronkan riwayat dan voucher dengan server tanpa menunggu.
-    _load();
-
-    final openCatalog = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x8008140D),
-      builder: (_) => VoucherRedeemedSheet(
-        voucher: voucher,
-        owned: result.voucher,
-        remainingPoints: result.balance,
-      ),
-    );
-    if (openCatalog == true) widget.onOpenCatalog?.call();
+    switch (outcome) {
+      case RedeemSkipped():
+        return;
+      case RedeemFailure(:final message):
+        _showMessage(message);
+      case RedeemSuccess(:final result):
+        final openCatalog = await showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          barrierColor: const Color(0x8008140D),
+          builder: (_) => VoucherRedeemedSheet(
+            voucher: voucher,
+            owned: result.voucher,
+            remainingPoints: result.balance,
+          ),
+        );
+        if (openCatalog == true) widget.onOpenCatalog?.call();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final summary = _summary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GLScreenHeader(
-          title: 'Waste & Reward',
-          subtitle:
-              '1 kg terverifikasi = ${summary?.pointsPerKg ?? 5} Waste Points',
-        ),
-        Expanded(
-          child: summary != null
-              ? RefreshIndicator(
-                  color: GreenLoopColors.green700,
-                  onRefresh: _load,
-                  child: _buildContent(summary),
-                )
-              : _loading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    key: Key('reward-loading'),
-                    color: GreenLoopColors.green700,
-                  ),
-                )
-              : RewardLoadError(
-                  message: _loadError ?? 'Data reward belum bisa dimuat.',
-                  onRetry: _retry,
-                ),
-        ),
-      ],
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final summary = _controller.summary;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GLScreenHeader(
+              title: 'Waste & Reward',
+              subtitle:
+                  '1 kg terverifikasi = ${summary?.pointsPerKg ?? 5} Waste Points',
+            ),
+            Expanded(
+              child: summary != null
+                  ? RefreshIndicator(
+                      color: GreenLoopColors.green700,
+                      onRefresh: _refresh,
+                      child: _buildContent(summary),
+                    )
+                  : _controller.status == RewardStatus.error
+                  ? RewardLoadError(
+                      message:
+                          _controller.error ?? 'Data reward belum bisa dimuat.',
+                      onRetry: _controller.load,
+                    )
+                  : const Center(
+                      child: CircularProgressIndicator(
+                        key: Key('reward-loading'),
+                        color: GreenLoopColors.green700,
+                      ),
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -214,10 +176,8 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
                     if (i > 0) const SizedBox(width: 10),
                     VoucherOfferCard(
                       voucher: voucher,
-                      enabled:
-                          _redeemingId == null &&
-                          summary.balance >= voucher.pointsCost,
-                      loading: _redeemingId == voucher.id,
+                      enabled: _controller.canRedeem(voucher),
+                      loading: _controller.redeemingId == voucher.id,
                       onRedeem: () => _redeem(voucher),
                     ),
                   ],
