@@ -59,6 +59,7 @@ class MitraActivePickup {
 class MitraDashboardSummary {
   const MitraDashboardSummary({
     required this.points,
+    required this.lifetimePoints,
     required this.currentTier,
     required this.nextTier,
     required this.targetPoints,
@@ -70,6 +71,7 @@ class MitraDashboardSummary {
   });
 
   final int points;
+  final int lifetimePoints;
   final String currentTier;
   final String nextTier;
   final int targetPoints;
@@ -83,6 +85,9 @@ class MitraDashboardSummary {
     final pickupJson = json['active_pickup'];
     return MitraDashboardSummary(
       points: json['points'] as int? ?? 0,
+      lifetimePoints:
+          json['lifetime_points'] as int? ?? json['total_earned_points'] as int? ??
+          json['points'] as int? ?? 0,
       currentTier: json['current_tier'] as String? ?? 'Bronze',
       nextTier: json['next_tier'] as String? ?? 'Silver',
       targetPoints: json['target_points'] as int? ?? 1000,

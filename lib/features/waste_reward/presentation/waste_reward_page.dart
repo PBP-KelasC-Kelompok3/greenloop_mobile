@@ -111,8 +111,11 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       _redeemingId = null;
       _summary = RewardSummary(
         balance: result.balance,
+        lifetimePoints: summary.lifetimePoints,
         pointsPerKg: summary.pointsPerKg,
-        membership: result.membership,
+        // Penukaran mengurangi saldo, tetapi level tetap berdasarkan total
+        // poin yang pernah terkumpul.
+        membership: summary.membership,
         vouchers: summary.vouchers,
         ownedVouchers: [result.voucher, ...summary.ownedVouchers],
         transactions: [?result.transaction, ...summary.transactions],
@@ -178,7 +181,11 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       children: [
-        _PointsCard(balance: summary.balance, membership: summary.membership),
+        _PointsCard(
+          balance: summary.balance,
+          lifetimePoints: summary.lifetimePoints,
+          membership: summary.membership,
+        ),
         const SizedBox(height: 12),
         const _SectionTitle(
           title: 'Tukar Poin jadi Voucher',
@@ -363,9 +370,14 @@ class _LoadError extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _PointsCard extends StatelessWidget {
-  const _PointsCard({required this.balance, required this.membership});
+  const _PointsCard({
+    required this.balance,
+    required this.lifetimePoints,
+    required this.membership,
+  });
 
   final int balance;
+  final int lifetimePoints;
   final RewardMembership membership;
 
   @override
@@ -387,7 +399,7 @@ class _PointsCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Saldo Waste Points',
+                          'Saldo tersedia',
                           style: _text(13, FontWeight.w400,
                               color: Colors.white),
                         ),
@@ -430,8 +442,8 @@ class _PointsCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${formatThousands(balance)} / '
-                        '${formatThousands(membership.nextThreshold)}',
+                        '${formatThousands(lifetimePoints)} / '
+                        '${formatThousands(membership.nextThreshold)} terkumpul',
                         style: _text(12, FontWeight.w600,
                             color: GreenLoopColors.lime),
                       ),

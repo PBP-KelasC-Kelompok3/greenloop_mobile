@@ -59,11 +59,12 @@ class RewardMembership {
   final int progress;
   final bool isMaxLevel;
 
-  /// Hitung level dari saldo dengan aturan yang sama seperti backend.
-  factory RewardMembership.fromBalance(int balance) {
+  /// Hitung level dari total poin yang pernah diperoleh, bukan saldo yang
+  /// dapat berkurang ketika Mitra menukar voucher.
+  factory RewardMembership.fromBalance(int lifetimePoints) {
     var tier = 'Bronze';
     for (final entry in rewardTierThresholds.entries) {
-      if (balance >= entry.value) tier = entry.key;
+      if (lifetimePoints >= entry.value) tier = entry.key;
     }
     final next = _nextTier[tier];
     if (next == null) {
@@ -78,12 +79,13 @@ class RewardMembership {
     }
     final start = rewardTierThresholds[tier]!;
     final threshold = rewardTierThresholds[next]!;
-    final progress = ((balance - start) / (threshold - start) * 100).round();
+    final progress =
+        ((lifetimePoints - start) / (threshold - start) * 100).round();
     return RewardMembership(
       tier: tier,
       nextTier: next,
       nextThreshold: threshold,
-      pointsToNext: (threshold - balance).clamp(0, threshold),
+      pointsToNext: (threshold - lifetimePoints).clamp(0, threshold),
       progress: progress.clamp(0, 100),
       isMaxLevel: false,
     );
@@ -235,6 +237,7 @@ class RewardTransaction {
 class RewardSummary {
   const RewardSummary({
     required this.balance,
+    required this.lifetimePoints,
     required this.pointsPerKg,
     required this.membership,
     required this.vouchers,
@@ -243,6 +246,8 @@ class RewardSummary {
   });
 
   final int balance;
+  /// Total poin yang pernah didapat; tidak berkurang saat voucher ditukar.
+  final int lifetimePoints;
   final int pointsPerKg;
   final RewardMembership membership;
   final List<RewardVoucherOffer> vouchers;
@@ -251,19 +256,32 @@ class RewardSummary {
 
   factory RewardSummary.fromJson(Map<String, dynamic> json) {
     final balance = _int(json['balance']);
+    final transactions = _list(json['transactions'])
+        .map(RewardTransaction.fromJson)
+        .toList();
+    // Utamakan total kumulatif dari API jika tersedia. Untuk API lama, hitung
+    // dari ledger transaksi; saldo menjadi batas bawah jika riwayat kosong.
+    final earnedFromLedger = transactions
+        .where((entry) => entry.pointsDelta > 0)
+        .fold<int>(0, (total, entry) => total + entry.pointsDelta);
+    final lifetimePoints = _int(
+      json['lifetime_points'] ??
+          json['total_earned_points'] ??
+          json['points_earned_total'],
+      earnedFromLedger > balance ? earnedFromLedger : balance,
+    );
     return RewardSummary(
       balance: balance,
+      lifetimePoints: lifetimePoints,
       pointsPerKg: _int(json['points_per_kg'], 5),
-      membership: RewardMembership.from(json['membership'], balance),
+      membership: RewardMembership.fromBalance(lifetimePoints),
       vouchers: _list(json['vouchers'])
           .map(RewardVoucherOffer.fromJson)
           .toList(),
       ownedVouchers: _list(json['owned_vouchers'])
           .map(OwnedRewardVoucher.fromJson)
           .toList(),
-      transactions: _list(json['transactions'])
-          .map(RewardTransaction.fromJson)
-          .toList(),
+      transactions: transactions,
     );
   }
 }
