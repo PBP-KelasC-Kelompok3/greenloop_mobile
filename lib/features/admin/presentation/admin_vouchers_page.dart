@@ -4,23 +4,35 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/theme/greenloop_theme.dart';
-import '../data/admin_dummy.dart';
+import '../data/admin_reward_service.dart';
+import '../../auth/services/auth_service.dart';
 import 'admin_widgets.dart';
 
 /// M35 · Voucher Reward (Admin), dibuka dari Profil Admin.
 class AdminVouchersPage extends StatefulWidget {
-  const AdminVouchersPage({this.vouchers = AdminDummy.vouchers, super.key});
+  const AdminVouchersPage({this.authService, super.key});
 
-  final List<AdminVoucher> vouchers;
+  final AuthService? authService;
 
   @override
   State<AdminVouchersPage> createState() => _AdminVouchersPageState();
 }
 
 class _AdminVouchersPageState extends State<AdminVouchersPage> {
-  late final List<AdminVoucher> _vouchers = [...widget.vouchers];
+  AuthService get _auth => widget.authService ?? defaultAuthService;
+  late final AdminRewardService _service = AdminRewardService(_auth);
+  List<AdminRewardVoucher> _vouchers = const [];
   final _search = TextEditingController();
   bool _showArchived = false;
+  bool _loading = true;
+  String? _error;
+  final Set<int> _busyIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
@@ -28,35 +40,70 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
     super.dispose();
   }
 
-  Future<void> _openForm([AdminVoucher? voucher]) async {
-    final saved = await Navigator.of(context).push<AdminVoucher>(
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final rows = await _service.listVouchers();
+      if (!mounted) return;
+      setState(() { _vouchers = rows; _loading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _error = '$error'; _loading = false; });
+    }
+  }
+
+  void _message(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _openForm([AdminRewardVoucher? voucher]) async {
+    final saved = await Navigator.of(context).push<AdminRewardVoucher>(
       MaterialPageRoute(builder: (_) => AdminVoucherFormPage(voucher: voucher)),
     );
     if (saved == null || !mounted) return;
-    setState(() {
-      final i = voucher == null ? -1 : _vouchers.indexOf(voucher);
-      if (i >= 0) {
-        _vouchers[i] = saved;
-      } else {
-        _vouchers.add(saved);
-      }
-    });
+    try {
+      await _service.saveVoucher(saved);
+      if (!mounted) return;
+      _message(voucher == null ? 'Voucher ditambahkan.' : 'Voucher diperbarui.');
+      await _load();
+    } catch (error) {
+      if (mounted) _message('Gagal menyimpan voucher: $error');
+    }
   }
 
-  void _toggleArchive(AdminVoucher voucher) {
-    setState(() {
-      final i = _vouchers.indexOf(voucher);
-      _vouchers[i] = voucher.copyWith(active: !voucher.active);
-    });
+  Future<void> _toggleArchive(AdminRewardVoucher voucher) async {
+    final id = voucher.id;
+    if (id == null || _busyIds.contains(id)) return;
+    setState(() => _busyIds.add(id));
+    try {
+      if (voucher.isActive) {
+        await _service.archiveVoucher(id);
+      } else {
+        await _service.saveVoucher(AdminRewardVoucher(
+          id: id, code: voucher.code, title: voucher.title,
+          kind: voucher.kind, valueLabel: voucher.valueLabel,
+          audience: voucher.audience,
+          pointsCost: voucher.pointsCost, description: voucher.description,
+          validDays: voucher.validDays, sortOrder: voucher.sortOrder,
+          isActive: true,
+        ));
+      }
+      if (!mounted) return;
+      _message(voucher.isActive ? 'Voucher diarsipkan.' : 'Voucher diaktifkan.');
+      await _load();
+    } catch (error) {
+      if (mounted) _message('Gagal mengubah status voucher: $error');
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(id));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final active = _vouchers.where((v) => v.active).length;
+    final active = _vouchers.where((v) => v.isActive).length;
     final archived = _vouchers.length - active;
     final query = _search.text.trim().toLowerCase();
     final shown = _vouchers
-        .where((v) => v.active != _showArchived)
+        .where((v) => v.isActive != _showArchived)
         .where((v) => query.isEmpty || v.title.toLowerCase().contains(query))
         .toList();
 
@@ -78,7 +125,31 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!, textAlign: TextAlign.center,
+                                style: adminText(12, FontWeight.w400,
+                                    color: GreenLoopColors.textMuted)),
+                            const SizedBox(height: 10),
+                            TextButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Coba lagi'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 children: [
                   AdminSearchField(
@@ -106,11 +177,12 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
                       voucher: voucher,
                       onEdit: () => _openForm(voucher),
                       onArchive: () => _toggleArchive(voucher),
+                      busy: _busyIds.contains(voucher.id),
                     ),
                     const SizedBox(height: 8),
                   ],
                 ],
-              ),
+              )),
             ),
             GLBottomActionBar(
               child: GreenLoopButton(
@@ -126,15 +198,11 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
 }
 
 class _VoucherRow extends StatelessWidget {
-  const _VoucherRow({
-    required this.voucher,
-    required this.onEdit,
-    required this.onArchive,
-  });
-
-  final AdminVoucher voucher;
+  const _VoucherRow({required this.voucher, required this.onEdit, required this.onArchive, required this.busy});
+  final AdminRewardVoucher voucher;
   final VoidCallback onEdit;
   final VoidCallback onArchive;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -146,8 +214,7 @@ class _VoucherRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              const GLIconTile(
-                  icon: LucideIcons.ticket, size: 36, iconSize: 18),
+              const GLIconTile(icon: LucideIcons.ticket, size: 36, iconSize: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -156,11 +223,14 @@ class _VoucherRow extends StatelessWidget {
                     Text(voucher.title, style: adminText(13, FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(
-                      '${voucher.kind.summaryLabel} · '
-                      '${thousands(voucher.cost)} poin · '
+                      '${voucher.kind.summaryLabel} · ${voucher.audience.label} · '
+                      '${thousands(voucher.pointsCost)} poin · '
                       '${voucher.validDays} hari',
-                      style: adminText(10, FontWeight.w400,
-                          color: GreenLoopColors.textMuted),
+                      style: adminText(
+                        10,
+                        FontWeight.w400,
+                        color: GreenLoopColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -168,16 +238,16 @@ class _VoucherRow extends StatelessWidget {
               AdminSmallIconButton(
                 icon: LucideIcons.pencil,
                 tooltip: 'Ubah',
-                onTap: onEdit,
+                onTap: busy ? () {} : onEdit,
               ),
               const SizedBox(width: 2),
               AdminSmallIconButton(
-                icon: voucher.active
+                icon: voucher.isActive
                     ? LucideIcons.archive
                     : LucideIcons.archiveRestore,
-                tooltip: voucher.active ? 'Arsipkan' : 'Aktifkan lagi',
+                tooltip: voucher.isActive ? 'Arsipkan' : 'Aktifkan lagi',
                 color: GreenLoopColors.amber,
-                onTap: onArchive,
+                onTap: busy ? () {} : onArchive,
               ),
             ],
           ),
@@ -185,16 +255,19 @@ class _VoucherRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('${voucher.redeemed}× ditukar',
-                    style: adminText(10, FontWeight.w500,
-                        color: GreenLoopColors.green700)),
+                child: Text(
+                  voucher.code,
+                  style: adminText(10, FontWeight.w500,
+                      color: GreenLoopColors.green700),
+                ),
               ),
-              voucher.active
+              voucher.isActive
                   ? const TinyBadge(label: 'Aktif')
                   : const TinyBadge(
                       label: 'Diarsipkan',
                       background: GreenLoopColors.background,
-                      foreground: GreenLoopColors.textMuted),
+                      foreground: GreenLoopColors.textMuted,
+                    ),
             ],
           ),
         ],
@@ -207,25 +280,27 @@ class _VoucherRow extends StatelessWidget {
 class AdminVoucherFormPage extends StatefulWidget {
   const AdminVoucherFormPage({this.voucher, super.key});
 
-  final AdminVoucher? voucher;
+  final AdminRewardVoucher? voucher;
 
   @override
   State<AdminVoucherFormPage> createState() => _AdminVoucherFormPageState();
 }
 
 class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
-  late final AdminVoucher? _v = widget.voucher;
+  late final AdminRewardVoucher? _v = widget.voucher;
   late final _title = TextEditingController(text: _v?.title);
-  late final _slug = TextEditingController(text: _v?.slug);
+  late final _slug = TextEditingController(text: _v?.code);
   late final _value = TextEditingController(text: _v?.valueLabel);
   late final _cost =
-      TextEditingController(text: _v == null ? '' : _v.cost.toString());
+      TextEditingController(text: _v == null ? '' : _v.pointsCost.toString());
   late final _days =
       TextEditingController(text: '${_v?.validDays ?? 30} hari');
-  late final _order = TextEditingController(text: _v?.order.toString());
+  late final _order = TextEditingController(text: _v?.sortOrder.toString());
   late final _description = TextEditingController(text: _v?.description);
   late VoucherKind _kind = _v?.kind ?? VoucherKind.discount;
-  late bool _active = _v?.active ?? true;
+  late VoucherAudience _audience =
+      _v?.audience ?? VoucherAudience.mitra;
+  late bool _active = _v?.isActive ?? true;
 
   /// Slug ikut judul sampai admin mengubah slug sendiri.
   late bool _slugEdited = _v != null;
@@ -257,23 +332,32 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
       int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
   void _save() {
-    if (_title.text.trim().isEmpty || _number(_cost) <= 0) {
+    final code = _slug.text.trim().toLowerCase();
+    final days = _number(_days);
+    if (_title.text.trim().isEmpty ||
+        !RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(code) ||
+        _value.text.trim().isEmpty ||
+        _number(_cost) <= 0 ||
+        days <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Judul dan biaya poin wajib diisi.')),
+        const SnackBar(content: Text(
+          'Periksa judul, kode, nilai, biaya poin, dan masa aktif.',
+        )),
       );
       return;
     }
-    Navigator.of(context).pop(AdminVoucher(
+    Navigator.of(context).pop(AdminRewardVoucher(
+      id: _v?.id,
       title: _title.text.trim(),
-      slug: _slug.text.trim(),
+      code: code,
       kind: _kind,
+      audience: _audience,
       valueLabel: _value.text.trim(),
-      cost: _number(_cost),
-      validDays: _number(_days) == 0 ? 30 : _number(_days),
-      order: _number(_order),
+      pointsCost: _number(_cost),
+      validDays: days,
+      sortOrder: _number(_order),
       description: _description.text.trim(),
-      redeemed: _v?.redeemed ?? 0,
-      active: _active,
+      isActive: _active,
     ));
   }
 
@@ -319,6 +403,34 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                     selectedIndex: _kind.index,
                     onSelected: (i) =>
                         setState(() => _kind = VoucherKind.values[i]),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Berlaku untuk', style: adminText(13, FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  GLSegmentedControl(
+                    labels: [
+                      for (final audience in VoucherAudience.values)
+                        audience.label,
+                    ],
+                    selectedIndex: _audience.index,
+                    onSelected: (index) => setState(
+                      () => _audience = VoucherAudience.values[index],
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    switch (_audience) {
+                      VoucherAudience.mitra => 'Voucher tampil untuk Mitra.',
+                      VoucherAudience.consumer =>
+                        'Voucher ditujukan untuk Konsumen.',
+                      VoucherAudience.both =>
+                        'Voucher berlaku untuk Mitra dan Konsumen.',
+                    },
+                    style: adminText(
+                      10,
+                      FontWeight.w400,
+                      color: GreenLoopColors.textMuted,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(

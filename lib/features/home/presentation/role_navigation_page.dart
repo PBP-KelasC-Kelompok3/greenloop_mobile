@@ -138,6 +138,12 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return ConsumerCartPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Pesanan'):
         return ConsumerOrdersPage(authService: widget.authService);
+      case (GLTabRole.konsumen, 'Beranda'):
+        return ConsumerDashboardPage(
+          authService: widget.authService,
+          onOpenCatalog: () => _selectTabLabel('Katalog'),
+          onOpenOrders: () => _selectTabLabel('Pesanan'),
+        );
       case (GLTabRole.konsumen, 'Profil'):
         return ConsumerProfilePage(
           authService: widget.authService,

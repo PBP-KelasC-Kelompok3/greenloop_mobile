@@ -69,21 +69,45 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
       .toList(growable: false);
 
   Future<void> _advance(AdminShopOrder order) async {
+    final readyToBookCourier =
+        order.status == 'PACKED' && order.method != 'self_pickup';
+    if (readyToBookCourier ||
+        order.status == 'COURIER_BOOKED' ||
+        order.status == 'SHIPPED') {
+      if (_updating) return;
+      setState(() => _updating = true);
+      try {
+        if (readyToBookCourier || order.trackingNumber.isEmpty) {
+          final tracking = await _askTracking('');
+          if (tracking == null || tracking.isEmpty) return;
+          final message = await _service.updateOrder(
+            order,
+            'COURIER_BOOKED',
+            trackingNumber: tracking,
+          );
+          if (mounted) _message(message);
+        } else {
+          final result = await _service.refreshOrderTracking(order.id);
+          if (mounted) {
+            _message(
+              'Update ekspedisi: ${result['order_status_label'] ?? result['status'] ?? 'status belum tersedia'}.',
+            );
+          }
+        }
+        if (mounted) await _load();
+      } catch (error) {
+        if (mounted) _message('$error');
+      } finally {
+        if (mounted) setState(() => _updating = false);
+      }
+      return;
+    }
     final next = _nextStatus(order);
     if (next == null || _updating) return;
-    String? tracking;
-    if (next == 'SHIPPED') {
-      tracking = await _askTracking(order.trackingNumber);
-      if (tracking == null || tracking.isEmpty) return;
-    }
 
     setState(() => _updating = true);
     try {
-      final message = await _service.updateOrder(
-        order,
-        next,
-        trackingNumber: tracking,
-      );
+      final message = await _service.updateOrder(order, next);
       if (!mounted) return;
       _message(message);
       await _load();
@@ -99,15 +123,27 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nomor resi pengiriman'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-            labelText: 'Resi JNE/J&T',
-            hintText: 'Masukkan nomor resi',
-          ),
+        title: const Text('Atur pengiriman'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Buat pengiriman melalui ekspedisi yang dipilih, lalu masukkan '
+              'nomor resi asli dari JNE/J&T. Status pengiriman berikutnya akan '
+              'mengikuti pembaruan ekspedisi.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Resi JNE/J&T',
+                hintText: 'Masukkan nomor resi',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -261,8 +297,6 @@ String? _nextStatus(AdminShopOrder order) => switch (order.status) {
   'PROCESSING' => 'PACKED',
   'PACKED' =>
     order.method == 'self_pickup' ? 'READY_FOR_PICKUP' : 'COURIER_BOOKED',
-  'COURIER_BOOKED' => 'SHIPPED',
-  'SHIPPED' => 'DELIVERED',
   'READY_FOR_PICKUP' => 'PICKED_UP',
   _ => null,
 };
@@ -284,8 +318,8 @@ String _statusLabel(String status) => switch (status) {
 String? _nextAction(String? status) => switch (status) {
   'PROCESSING' => 'Mulai proses',
   'PACKED' => 'Tandai sudah dikemas',
-  'COURIER_BOOKED' => 'Masukkan resi & kirim',
-  'SHIPPED' => 'Tandai terkirim',
+  'COURIER_BOOKED' => 'Atur pengiriman & masukkan resi',
+  'SHIPPED' => 'Perbarui status dari ekspedisi',
   'READY_FOR_PICKUP' => 'Tandai siap diambil',
   'PICKED_UP' => 'Tandai sudah diambil',
   _ => null,
@@ -305,6 +339,10 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = _nextStatus(order);
+    final canCheckCarrier = {
+      'COURIER_BOOKED',
+      'SHIPPED',
+    }.contains(order.status);
     final isPickup = order.method == 'self_pickup';
     final code = order.id.length > 10
         ? order.id.substring(0, 10).toUpperCase()
@@ -332,7 +370,10 @@ class _OrderCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              _StatusBadge(label: _statusLabel(order.status)),
+              _StatusBadge(
+                label: _statusLabel(order.status),
+                status: order.status,
+              ),
             ],
           ),
           const SizedBox(height: 5),
@@ -398,6 +439,39 @@ class _OrderCard extends StatelessWidget {
               ),
             ),
           ],
+          if (order.deliveryLatitude != null &&
+              order.deliveryLongitude != null) ...[
+            const SizedBox(height: 7),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 15,
+                  color: GreenLoopColors.forest2,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Titik alamat penerima: ${order.deliveryLatitude!.toStringAsFixed(6)}, ${order.deliveryLongitude!.toStringAsFixed(6)}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: GreenLoopColors.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (!isPickup && order.shippingAddress.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              order.shippingAddress,
+              style: const TextStyle(
+                fontSize: 10,
+                color: GreenLoopColors.muted,
+              ),
+            ),
+          ],
           if (order.paymentStatus != 'PAID')
             const Padding(
               padding: EdgeInsets.only(top: 9),
@@ -406,7 +480,7 @@ class _OrderCard extends StatelessWidget {
                 style: TextStyle(fontSize: 11, color: Color(0xFF9A6500)),
               ),
             )
-          else if (next != null) ...[
+          else if (next != null || canCheckCarrier) ...[
             const SizedBox(height: 11),
             SizedBox(
               width: double.infinity,
@@ -419,7 +493,13 @@ class _OrderCard extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.arrow_forward_rounded, size: 17),
-                label: Text(_nextAction(next)!),
+                label: Text(
+                  canCheckCarrier
+                      ? order.trackingNumber.isEmpty
+                            ? 'Masukkan resi ekspedisi'
+                            : 'Perbarui status dari ekspedisi'
+                      : _nextAction(next) ?? 'Perbarui pesanan',
+                ),
               ),
             ),
           ],
@@ -483,26 +563,44 @@ class _OrderMetric extends StatelessWidget {
 }
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.label});
+  const _StatusBadge({required this.label, required this.status});
 
   final String label;
+  final String status;
+
+  (Color, Color) get _palette => switch (status) {
+    'PENDING' => (const Color(0xFFFFF1D8), const Color(0xFFA86608)),
+    'PAID' => (const Color(0xFFE2F3FA), const Color(0xFF19759A)),
+    'PROCESSING' => (const Color(0xFFF0E9FC), const Color(0xFF7547A5)),
+    'PACKED' => (const Color(0xFFFFE9DC), const Color(0xFFB75B2D)),
+    'COURIER_BOOKED' => (const Color(0xFFE7EEFF), const Color(0xFF4C62B8)),
+    'SHIPPED' => (const Color(0xFFE0F3F2), const Color(0xFF197C78)),
+    'DELIVERED' => (const Color(0xFFE4F3E7), const Color(0xFF31804A)),
+    'READY_FOR_PICKUP' => (const Color(0xFFFCEAF2), const Color(0xFFAD4375)),
+    'PICKED_UP' => (const Color(0xFFEAF4E4), const Color(0xFF557A32)),
+    'CANCELLED' => (const Color(0xFFFBE6E5), const Color(0xFFC43E39)),
+    _ => (const Color(0xFFF0F2EF), GreenLoopColors.muted),
+  };
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF2DE),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      label,
-      style: const TextStyle(
-        fontSize: 9,
-        fontWeight: FontWeight.w700,
-        color: Color(0xFF9A6500),
+  Widget build(BuildContext context) {
+    final (background, foreground) = _palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
       ),
-    ),
-  );
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          color: foreground,
+        ),
+      ),
+    );
+  }
 }
 
 class _OrdersNotice extends StatelessWidget {

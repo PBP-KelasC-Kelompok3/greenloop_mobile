@@ -68,7 +68,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           ?.where((item) => item.status == 'APPROVED')
           .length;
       _newCouriers = couriers?.where((item) => !item.isApproved).length;
-      _paidOrders = orders?.where((order) => order.paymentStatus == 'PAID').length;
+      _paidOrders = orders
+          ?.where((order) => order.paymentStatus == 'PAID')
+          .length;
       _loading = false;
     });
   }
@@ -110,7 +112,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
   void _openVouchers() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AdminVouchersPage()),
+      MaterialPageRoute<void>(
+        builder: (_) => AdminVouchersPage(authService: _auth),
+      ),
     );
   }
 
@@ -160,10 +164,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
           children: [
-            _welcomeCard(
-              name: greetingName,
-              onVerify: widget.onWaste,
-            ),
+            _welcomeCard(name: greetingName, onVerify: widget.onWaste),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: 2,
@@ -323,7 +324,13 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Verifikasi Sekarang', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      Text(
+                        'Verifikasi Sekarang',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       SizedBox(width: 5),
                       Icon(Icons.chevron_right, size: 17),
                     ],
@@ -383,14 +390,21 @@ class _DashboardMetric extends StatelessWidget {
             const Spacer(),
             Text(
               loading ? '…' : count?.toString() ?? '—',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
             ),
             const SizedBox(height: 3),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+              style: const TextStyle(
+                fontSize: 11,
+                color: GreenLoopColors.muted,
+              ),
             ),
           ],
         ),

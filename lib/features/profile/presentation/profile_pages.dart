@@ -13,7 +13,6 @@ import '../../mitra/data/mitra_shop_service.dart';
 import '../../mitra/presentation/mitra_edit_profile_page.dart';
 import '../../mitra/presentation/mitra_faq_page.dart';
 import '../../mitra/presentation/mitra_orders_page.dart';
-import '../../mitra/presentation/mitra_reward_page.dart';
 
 export '../../auth/data/auth_models.dart' show UserRole, UserRoleData;
 
@@ -175,11 +174,6 @@ class ProfilePage extends StatelessWidget {
           'Informasi usaha',
         ),
         _ProfileMenuData(
-          Icons.confirmation_num_outlined,
-          'Voucher Saya',
-          'Voucher dan reward',
-        ),
-        _ProfileMenuData(
           Icons.inventory_2_outlined,
           'Pesanan Saya',
           'Riwayat pesanan',
@@ -237,11 +231,6 @@ class ProfilePage extends StatelessWidget {
       switch (title) {
         case 'Data Usaha':
           _openEdit(context, auth, role);
-          return;
-        case 'Voucher Saya':
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const MitraRewardPage()),
-          );
           return;
         case 'Pesanan Saya':
           // Reuse the same authenticated API service and order page as Belanja.
