@@ -22,29 +22,28 @@ class ShopProduct {
   final String description;
   final String? imageUrl;
   final int price;
+
   /// Prices set by Admin. Null means the API did not return that price.
   final int? priceB2c;
   final int? priceB2b;
   final int stock;
   final int weightGrams;
 
-  factory ShopProduct.fromJson(Map<String, dynamic> json, String baseUrl) =>
-      ShopProduct(
-        id: _integer(json['id']),
-        name: '${json['name'] ?? ''}',
-        category: '${json['category'] ?? ''}',
-        description: '${json['description'] ?? ''}',
-        imageUrl: _absoluteUrl(json['image_url'] as String?, baseUrl),
-        price: _integer(json['price']),
-        priceB2c: json['price_b2c'] == null
-            ? null
-            : _integer(json['price_b2c']),
-        priceB2b: json['price_b2b'] == null
-            ? null
-            : _integer(json['price_b2b']),
-        stock: _integer(json['stock']),
-        weightGrams: _integer(json['weight_grams']),
-      );
+  factory ShopProduct.fromJson(
+    Map<String, dynamic> json,
+    String baseUrl,
+  ) => ShopProduct(
+    id: _integer(json['id']),
+    name: '${json['name'] ?? ''}',
+    category: '${json['category'] ?? ''}',
+    description: '${json['description'] ?? ''}',
+    imageUrl: _absoluteUrl(json['image_url'] as String?, baseUrl),
+    price: _integer(json['price']),
+    priceB2c: json['price_b2c'] == null ? null : _integer(json['price_b2c']),
+    priceB2b: json['price_b2b'] == null ? null : _integer(json['price_b2b']),
+    stock: _integer(json['stock']),
+    weightGrams: _integer(json['weight_grams']),
+  );
 }
 
 class ShopCartLine {
@@ -143,6 +142,62 @@ class ShopOrderItem {
   final int unitPrice;
 }
 
+class ShopTrackingEvent {
+  const ShopTrackingEvent({
+    required this.description,
+    required this.date,
+    required this.time,
+    required this.location,
+  });
+
+  final String description;
+  final String date;
+  final String time;
+  final String location;
+
+  factory ShopTrackingEvent.fromJson(Map<String, dynamic> json) =>
+      ShopTrackingEvent(
+        description: '${json['description'] ?? ''}',
+        date: '${json['date'] ?? ''}',
+        time: '${json['time'] ?? ''}',
+        location: '${json['location'] ?? ''}',
+      );
+}
+
+class ShopTrackingData {
+  const ShopTrackingData({
+    required this.status,
+    required this.courier,
+    required this.awb,
+    required this.delivered,
+    required this.events,
+    this.orderStatus = '',
+  });
+
+  final String status;
+  final String courier;
+  final String awb;
+  final bool delivered;
+  final List<ShopTrackingEvent> events;
+  final String orderStatus;
+
+  factory ShopTrackingData.fromJson(Map<String, dynamic> json) =>
+      ShopTrackingData(
+        status: '${json['status'] ?? ''}',
+        courier: '${json['courier'] ?? ''}',
+        awb: '${json['awb'] ?? ''}',
+        delivered: json['delivered'] == true,
+        orderStatus: '${json['order_status'] ?? ''}',
+        events: (json['events'] as List? ?? const [])
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  ShopTrackingEvent.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList(growable: false),
+      );
+}
+
 class ShopOrder {
   const ShopOrder({
     required this.id,
@@ -152,6 +207,9 @@ class ShopOrder {
     required this.fulfillmentMethod,
     required this.shippingCost,
     required this.destination,
+    required this.shippingAddress,
+    this.deliveryLatitude,
+    this.deliveryLongitude,
     required this.courierName,
     required this.courierService,
     required this.trackingNumber,
@@ -159,6 +217,9 @@ class ShopOrder {
     required this.createdAt,
     required this.snapUrl,
     required this.items,
+    this.reviewRating,
+    this.reviewComment = '',
+    this.reviewedAt = '',
   });
   final String id;
   final int amount;
@@ -167,6 +228,9 @@ class ShopOrder {
   final String fulfillmentMethod;
   final int shippingCost;
   final String destination;
+  final String shippingAddress;
+  final double? deliveryLatitude;
+  final double? deliveryLongitude;
   final String courierName;
   final String courierService;
   final String trackingNumber;
@@ -174,6 +238,14 @@ class ShopOrder {
   final String createdAt;
   final String snapUrl;
   final List<ShopOrderItem> items;
+  final int? reviewRating;
+  final String reviewComment;
+  final String reviewedAt;
+
+  bool get canReview =>
+      paymentStatus == 'PAID' &&
+      (status == 'DELIVERED' || status == 'PICKED_UP') &&
+      reviewRating == null;
 
   factory ShopOrder.fromJson(Map<String, dynamic> json) => ShopOrder(
     id: '${json['order_id'] ?? ''}',
@@ -183,12 +255,20 @@ class ShopOrder {
     fulfillmentMethod: '${json['fulfillment_method'] ?? 'courier'}',
     shippingCost: _integer(json['shipping_cost']),
     destination: '${json['destination_label'] ?? ''}',
+    shippingAddress: '${json['shipping_address'] ?? ''}',
+    deliveryLatitude: double.tryParse('${json['delivery_latitude'] ?? ''}'),
+    deliveryLongitude: double.tryParse('${json['delivery_longitude'] ?? ''}'),
     courierName: '${json['courier_name'] ?? ''}',
     courierService: '${json['courier_service'] ?? ''}',
     trackingNumber: '${json['tracking_number'] ?? ''}',
     pickupDate: '${json['pickup_date'] ?? ''}',
     createdAt: '${json['created_at'] ?? ''}',
     snapUrl: '${json['snap_url'] ?? ''}',
+    reviewRating: json['review_rating'] == null
+        ? null
+        : _integer(json['review_rating']),
+    reviewComment: '${json['review_comment'] ?? ''}',
+    reviewedAt: '${json['reviewed_at'] ?? ''}',
     items: (json['products'] as List? ?? const [])
         .whereType<Map>()
         .map(
@@ -204,13 +284,81 @@ class ShopOrder {
 
 class ShopCheckoutResult {
   const ShopCheckoutResult({
+    required this.orderId,
     required this.orderUrl,
     required this.paymentUrl,
     required this.totalAmount,
   });
+  final String orderId;
   final String orderUrl;
   final String paymentUrl;
   final int totalAmount;
+}
+
+class ShopVoucherPreview {
+  const ShopVoucherPreview({
+    required this.title,
+    required this.goodsDiscount,
+    required this.shippingDiscount,
+    required this.subtotal,
+    required this.shippingCost,
+    required this.totalDue,
+  });
+
+  final String title;
+  final int goodsDiscount;
+  final int shippingDiscount;
+  final int subtotal;
+  final int shippingCost;
+  final int totalDue;
+
+  factory ShopVoucherPreview.fromJson(Map<String, dynamic> json) =>
+      ShopVoucherPreview(
+        title: '${json['voucher_title'] ?? ''}',
+        goodsDiscount: _integer(json['goods_discount']),
+        shippingDiscount: _integer(json['shipping_discount']),
+        subtotal: _integer(json['subtotal']),
+        shippingCost: _integer(json['shipping_cost']),
+        totalDue: _integer(json['total_due']),
+      );
+}
+
+class ShopReview {
+  const ShopReview({
+    required this.id,
+    required this.orderId,
+    required this.reviewer,
+    required this.productNames,
+    required this.productIds,
+    required this.rating,
+    required this.comment,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String orderId;
+  final String reviewer;
+  final List<String> productNames;
+  final List<int> productIds;
+  final int rating;
+  final String comment;
+  final String createdAt;
+
+  factory ShopReview.fromJson(Map<String, dynamic> json) => ShopReview(
+    id: _integer(json['id']),
+    orderId: '${json['order_id'] ?? ''}',
+    reviewer: '${json['reviewer'] ?? 'Konsumen GreenLoop'}',
+    productNames: (json['product_names'] as List? ?? const [])
+        .map((value) => '$value')
+        .toList(growable: false),
+    productIds: (json['product_ids'] as List? ?? const [])
+        .whereType<num>()
+        .map((value) => value.toInt())
+        .toList(growable: false),
+    rating: _integer(json['rating']),
+    comment: '${json['comment'] ?? ''}',
+    createdAt: '${json['created_at'] ?? ''}',
+  );
 }
 
 class MitraShopService {
@@ -329,6 +477,8 @@ class MitraShopService {
     String address = '',
     String destinationId = '',
     String destinationLabel = '',
+    double? deliveryLatitude,
+    double? deliveryLongitude,
     ShopShippingOption? shipping,
     DateTime? pickupDate,
     String voucherCode = '',
@@ -353,6 +503,10 @@ class MitraShopService {
         'destination_label': destinationLabel,
         'courier_code': shipping?.courierCode ?? '',
         'courier_service': shipping?.service ?? '',
+        if (deliveryLatitude != null)
+          'delivery_latitude': deliveryLatitude.toStringAsFixed(6),
+        if (deliveryLongitude != null)
+          'delivery_longitude': deliveryLongitude.toStringAsFixed(6),
       });
     }
     final data = _decode(
@@ -365,8 +519,16 @@ class MitraShopService {
         message: 'Tautan pembayaran dari server belum tersedia. Pesanan mungkin belum dibuat; periksa Riwayat Pesanan sebelum mengulangi checkout.',
       );
     }
+    final orderUrl = '${data['order_url'] ?? ''}';
+    final orderSegments =
+        Uri.tryParse(orderUrl)?.pathSegments
+            .where((segment) => segment.isNotEmpty)
+            .toList(growable: false) ??
+        const <String>[];
     return ShopCheckoutResult(
-      orderUrl: '${data['order_url'] ?? ''}',
+      orderId:
+          '${data['order_id'] ?? (orderSegments.isEmpty ? '' : orderSegments.last)}',
+      orderUrl: orderUrl,
       paymentUrl: _absoluteUrl(token, baseUrl) ?? token,
       totalAmount: _integer(data['total_amount']),
     );
@@ -382,6 +544,57 @@ class MitraShopService {
         .whereType<Map>()
         .map((e) => ShopOrder.fromJson(Map<String, dynamic>.from(e)))
         .toList(growable: false);
+  }
+
+  Future<ShopTrackingData> trackOrder(String orderId) async {
+    final response = await _api.get('/katalog/api/orders/$orderId/tracking/');
+    final data = _decode(response);
+    return ShopTrackingData.fromJson(data);
+  }
+
+  Future<List<ShopReview>> publicReviews({int? productId}) async {
+    final path = productId == null
+        ? '/katalog/api/reviews/'
+        : '/katalog/api/reviews/?product_id=$productId';
+    final data = _decode(await _api.get(path));
+    return (data['reviews'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => ShopReview.fromJson(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
+  }
+
+  Future<ShopVoucherPreview> previewRewardVoucher({
+    required String code,
+    required int subtotal,
+    required int shippingCost,
+    required bool wholesaleOrder,
+  }) async {
+    final response = await _api.post(
+      '/api/rewards/preview/',
+      body: {
+        'voucher_code': code.trim().toUpperCase(),
+        'subtotal': subtotal,
+        'shipping_cost': shippingCost,
+        'wholesale_order': wholesaleOrder,
+      },
+    );
+    return ShopVoucherPreview.fromJson(_decode(response));
+  }
+
+  Future<ShopReview> submitReview(
+    String orderId, {
+    required int rating,
+    required String comment,
+  }) async {
+    final data = _decode(
+      await _api.post(
+        '/katalog/api/orders/$orderId/review/',
+        body: {'rating': rating, 'comment': comment.trim()},
+      ),
+    );
+    return ShopReview.fromJson(
+      Map<String, dynamic>.from(data['review'] as Map),
+    );
   }
 
   Future<void> refreshPayment(String orderId) async => _decode(

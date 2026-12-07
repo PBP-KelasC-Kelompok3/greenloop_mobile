@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/delivery_address_picker.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../data/mitra_shop_service.dart';
 
 class MitraCheckoutPage extends StatefulWidget {
@@ -20,6 +22,7 @@ class MitraCheckoutPage extends StatefulWidget {
 }
 
 class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
+  static const _mapStart = LatLng(-6.3627, 106.82715);
   static const _factoryAddress =
       'Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425';
   final _name = TextEditingController();
@@ -28,16 +31,21 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   final _address = TextEditingController();
   final _destinationSearch = TextEditingController();
   Timer? _searchDebounce;
+  String _mapAddressQuery = '';
   String _method = 'courier';
   DateTime? _pickupDate;
   List<ShopDestination> _destinations = const [];
   ShopDestination? _destination;
+  DeliveryAddressSelection? _shippingPoint;
   List<ShopShippingOption> _options = const [];
   ShopShippingOption? _selectedOption;
+  ShopVoucherPreview? _voucherPreview;
   bool _searching = false;
   bool _quoting = false;
+  bool _checkingVoucher = false;
   bool _submitting = false;
   String? _error;
+  String? _voucherError;
 
   @override
   void dispose() {
@@ -50,11 +58,17 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     super.dispose();
   }
 
-  void _search(String value) {
+  void _search(
+    String value, {
+    bool preservePin = false,
+    bool quoteUniqueResult = false,
+  }) {
     _searchDebounce?.cancel();
     _destination = null;
+    if (!preservePin) _shippingPoint = null;
     _options = const [];
     _selectedOption = null;
+    _voucherPreview = null;
     if (value.trim().length < 2) {
       setState(() => _destinations = const []);
       return;
@@ -66,12 +80,16 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       });
       try {
         final results = await widget.service.searchDestinations(value.trim());
-        if (mounted) {
-          setState(
-            () => _destinations = results
-                .where((d) => d.label.toLowerCase().contains('depok'))
-                .toList(growable: false),
-          );
+        if (!mounted) return;
+        if (quoteUniqueResult && results.length == 1) {
+          setState(() {
+            _destination = results.single;
+            _destinationSearch.text = results.single.label;
+            _destinations = const [];
+          });
+          await _getQuotes();
+        } else {
+          setState(() => _destinations = results);
         }
       } catch (error) {
         if (mounted) {
@@ -86,6 +104,26 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     });
   }
 
+  void _onShippingPointChanged(DeliveryAddressSelection? point) {
+    setState(() => _shippingPoint = point);
+    if (point == null) return;
+    // Keep the already selected nationwide RajaOngkir area and tariff when
+    // the buyer confirms a more precise pin inside that area.
+    if (_destination != null) {
+      if (_options.isEmpty && !_quoting) _getQuotes();
+      return;
+    }
+    final regionQuery = point.regionQuery.trim();
+    if (regionQuery.length < 2) return;
+    _destinationSearch.text = regionQuery;
+    _search(regionQuery, preservePin: true, quoteUniqueResult: true);
+  }
+
+  void _onDestinationInput(String query) {
+    setState(() => _mapAddressQuery = query);
+    _search(query);
+  }
+
   Future<void> _getQuotes() async {
     if (_destination == null) return;
     setState(() {
@@ -93,6 +131,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       _error = null;
       _options = const [];
       _selectedOption = null;
+      _voucherPreview = null;
     });
     try {
       final options = await widget.service.shippingOptions(_destination!.id);
@@ -109,16 +148,57 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     }
   }
 
+  Future<void> _previewVoucher() async {
+    final code = _voucher.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _voucherPreview = null;
+        _voucherError = 'Masukkan kode voucher Mitra terlebih dahulu.';
+      });
+      return;
+    }
+    if (_method == 'courier' && _selectedOption == null) {
+      setState(() {
+        _voucherPreview = null;
+        _voucherError = 'Pilih layanan kurir sebelum menghitung potongan.';
+      });
+      return;
+    }
+    setState(() {
+      _checkingVoucher = true;
+      _voucherPreview = null;
+      _voucherError = null;
+    });
+    try {
+      final preview = await widget.service.previewRewardVoucher(
+        code: code,
+        subtotal: widget.cart.subtotal,
+        shippingCost: _method == 'courier' ? _selectedOption!.cost : 0,
+        wholesaleOrder: widget.cart.count >= 24,
+      );
+      if (mounted) setState(() => _voucherPreview = preview);
+    } catch (error) {
+      if (mounted) setState(() => _voucherError = '$error');
+    } finally {
+      if (mounted) setState(() => _checkingVoucher = false);
+    }
+  }
+
   Future<void> _choosePickupDate() async {
-    final today = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selectedDate = _pickupDate ?? today;
+    final initialDate = selectedDate.weekday == DateTime.sunday
+        ? selectedDate.add(const Duration(days: 1))
+        : selectedDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _pickupDate ?? today.add(const Duration(days: 1)),
+      initialDate: initialDate,
       firstDate: today,
       lastDate: today.add(const Duration(days: 60)),
+      selectableDayPredicate: (date) => date.weekday != DateTime.sunday,
       helpText: 'Pilih tanggal pengambilan',
     );
-    if (picked != null) setState(() => _pickupDate = picked);
+    if (picked != null && mounted) setState(() => _pickupDate = picked);
   }
 
   Future<void> _submit() async {
@@ -131,14 +211,20 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     if (_method == 'courier' &&
         (_destination == null ||
             _address.text.trim().isEmpty ||
+            _shippingPoint == null ||
             _selectedOption == null)) {
       setState(
-        () => _error = 'Pilih alamat Depok, isi alamat lengkap, lalu pilih layanan pengiriman.',
+        () => _error = 'Pilih wilayah tujuan di Indonesia, pastikan pin peta, lalu pilih layanan pengiriman.',
       );
       return;
     }
     if (_method == 'self_pickup' && _pickupDate == null) {
       setState(() => _error = 'Pilih tanggal rencana pengambilan di pabrik.');
+      return;
+    }
+    if (_method == 'self_pickup' &&
+        _pickupDate!.weekday == DateTime.sunday) {
+      setState(() => _error = 'Pengambilan di pabrik tidak tersedia hari Minggu.');
       return;
     }
     setState(() {
@@ -150,45 +236,129 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         recipient: _name.text,
         phone: _phone.text,
         method: _method,
-        address: _address.text,
+        address: _method == 'courier'
+            ? _shippingPoint!.addressForOrder(_address.text)
+            : _address.text,
         destinationId: _destination?.id ?? '',
         destinationLabel: _destination?.label ?? '',
+        deliveryLatitude: _method == 'courier'
+            ? _shippingPoint?.point.latitude
+            : null,
+        deliveryLongitude: _method == 'courier'
+            ? _shippingPoint?.point.longitude
+            : null,
         shipping: _selectedOption,
         pickupDate: _pickupDate,
         voucherCode: _voucher.text,
       );
       if (!mounted) return;
-      final uri = Uri.tryParse(result.paymentUrl);
-      var opened = false;
-      try {
-        opened =
-            uri != null &&
-            await launchUrl(
-              uri,
-              webOnlyWindowName: kIsWeb ? '_self' : null,
-              mode: kIsWeb
-                  ? LaunchMode.platformDefault
-                  : LaunchMode.externalApplication,
+      final confirmedByUser = await _showPaymentLink(result.paymentUrl);
+      if (!mounted) return;
+      if (confirmedByUser && result.orderId.isNotEmpty) {
+        try {
+          await widget.service.refreshPayment(result.orderId);
+          final orders = await widget.service.orders();
+          ShopOrder? paidOrder;
+          for (final order in orders) {
+            if (order.id == result.orderId && order.paymentStatus == 'PAID') {
+              paidOrder = order;
+              break;
+            }
+          }
+          final confirmedOrder = paidOrder;
+          if (confirmedOrder != null && mounted) {
+            await showDialog<void>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => PaymentCelebrationDialog(
+                orderId: confirmedOrder.id,
+                amount: confirmedOrder.amount,
+              ),
             );
-      } catch (_) {
-        opened = false;
+          } else if (mounted) {
+            _showMessage(
+              'Pembayaran belum terkonfirmasi. Kamu bisa cek lagi di Riwayat Pesanan.',
+            );
+          }
+        } catch (_) {
+          if (mounted) {
+            _showMessage(
+              'Pembayaran sedang diperiksa. Cek statusnya lagi di Riwayat Pesanan.',
+            );
+          }
+        }
       }
       if (!mounted) return;
-      if (!opened) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Pesanan tersimpan, tetapi halaman pembayaran tidak dapat dibuka. Cek Riwayat Pesanan.',
-            ),
-          ),
-        );
-      }
       Navigator.pop(context, true);
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<bool> _showPaymentLink(String url) async {
+    final paymentUri = Uri.tryParse(url);
+    if (paymentUri == null || !paymentUri.hasScheme) {
+      _showMessage('Tautan pembayaran Midtrans tidak valid.');
+      return false;
+    }
+    var paymentPageOpened = false;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
+              constraints: const BoxConstraints(maxWidth: 350),
+              title: const Text('Lanjutkan pembayaran'),
+              content: Text(
+                paymentPageOpened
+                    ? 'Selesaikan pembayaran di halaman Midtrans. Setelah kembali ke aplikasi, tekan “Saya sudah membayar” untuk memeriksa status.'
+                    : 'Pesanan dibuat. Buka halaman Midtrans untuk menyelesaikan pembayaran.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Nanti'),
+                ),
+                if (paymentPageOpened)
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('Saya sudah membayar'),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final opened = await launchUrl(
+                        paymentUri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                      if (!dialogContext.mounted) return;
+                      if (opened) {
+                        setDialogState(() => paymentPageOpened = true);
+                      } else {
+                        _showMessage(
+                          'Halaman pembayaran tidak dapat dibuka. Buka Riwayat Pesanan untuk mencoba lagi.',
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Bayar di Midtrans'),
+                  ),
+              ],
+            ),
+          ),
+        ) ??
+        false;
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -254,6 +424,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
               setState(() {
                 _method = value;
                 _error = null;
+                _voucherPreview = null;
+                _voucherError = null;
               });
             },
             child: Column(
@@ -286,50 +458,62 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         if (_method == 'courier')
           RadioGroup<ShopShippingOption>(
             groupValue: _selectedOption,
-            onChanged: (value) => setState(() => _selectedOption = value),
+            onChanged: (value) => setState(() {
+              _selectedOption = value;
+              _voucherPreview = null;
+              _voucherError = null;
+            }),
             child: _section(
-            'Alamat pengiriman Mitra Depok',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _destinationSearch,
-                  onChanged: _search,
-                  decoration: InputDecoration(
-                    labelText: 'Cari kelurahan atau kecamatan di Depok',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searching
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-                if (_destinations.isNotEmpty && _destination == null)
-                  ..._destinations.map(
-                    (d) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.location_on_outlined),
-                      title: Text(
-                        d.label,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onTap: () {
-                        setState(() {
-                          _destination = d;
-                          _destinationSearch.text = d.label;
-                          _destinations = const [];
-                        });
-                      },
+              'Alamat pengiriman Mitra',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _destinationSearch,
+                    onChanged: _onDestinationInput,
+                    decoration: InputDecoration(
+                      labelText: 'Cari kelurahan atau kecamatan di Indonesia',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searching
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : null,
                     ),
                   ),
-                if (_destination != null) ...[
+                  if (_destinations.isNotEmpty && _destination == null)
+                    ..._destinations.map(
+                      (d) => Material(
+                        color: Colors.transparent,
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: Text(
+                            d.label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onTap: () {
+                            setState(() {
+                              _destination = d;
+                              _destinationSearch.text = d.label;
+                              if (_shippingPoint == null) {
+                                _mapAddressQuery = d.label;
+                              }
+                              _destinations = const [];
+                            });
+                            _getQuotes();
+                          },
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _address,
@@ -339,43 +523,67 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                       labelText: 'Alamat lengkap, nomor, patokan',
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _quoting ? null : _getQuotes,
-                    icon: const Icon(Icons.local_shipping_outlined),
-                    label: Text(
-                      _quoting
-                          ? 'Menghitung ongkir...'
-                          : 'Lihat layanan dan ongkir',
-                    ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Titik alamat pengiriman',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  for (final option in _options)
-                    RadioListTile<ShopShippingOption>(
-                      contentPadding: EdgeInsets.zero,
-                      value: option,
-                      title: Text(
-                        '${option.courierName} ${option.service}',
+                  const SizedBox(height: 6),
+                  DeliveryAddressPicker(
+                    key: const ValueKey('mitra-delivery-address-picker'),
+                    initialPoint: _mapStart,
+                    addressToLocate: _mapAddressQuery,
+                    onChanged: _onShippingPointChanged,
+                  ),
+                  if (_shippingPoint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        'Pin tersimpan bersama alamat: ${_shippingPoint!.coordinates}',
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta} hari' : ''}',
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      secondary: Text(
-                        _rupiah(option.cost),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                          fontSize: 11,
+                          color: GreenLoopColors.forest2,
                         ),
                       ),
                     ),
+                  if (_destination != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _quoting ? null : _getQuotes,
+                      icon: const Icon(Icons.local_shipping_outlined),
+                      label: Text(
+                        _quoting
+                            ? 'Menghitung ongkir...'
+                            : 'Lihat layanan dan ongkir',
+                      ),
+                    ),
+                    for (final option in _options)
+                      RadioListTile<ShopShippingOption>(
+                        contentPadding: EdgeInsets.zero,
+                        value: option,
+                        title: Text(
+                          '${option.courierName} ${option.service}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta} hari' : ''}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        secondary: Text(
+                          _rupiah(option.cost),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          )
           )
         else
           _section(
@@ -433,16 +641,40 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
               TextField(
                 controller: _voucher,
                 textCapitalization: TextCapitalization.characters,
+                onChanged: (_) => setState(() {
+                  _voucherPreview = null;
+                  _voucherError = null;
+                }),
+                onSubmitted: (_) => _previewVoucher(),
                 decoration: const InputDecoration(
                   labelText: 'Kode voucher Mitra (opsional)',
                   prefixIcon: Icon(Icons.confirmation_number_outlined),
+                ).copyWith(
+                  suffixIcon: TextButton(
+                    onPressed: _checkingVoucher ? null : _previewVoucher,
+                    child: Text(_checkingVoucher ? 'Cek…' : 'Terapkan'),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Voucher hanya untuk Mitra dan akan divalidasi oleh server. Harga katalog tetap sama untuk Mitra dan Konsumen.',
-                style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
-              ),
+              if (_voucherPreview != null) ...[
+                Text(
+                  'Voucher ${_voucherPreview!.title} diterapkan. Potongan dihitung server.',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: GreenLoopColors.green700,
+                  ),
+                ),
+              ] else if (_voucherError != null) ...[
+                Text(
+                  _voucherError!,
+                  style: const TextStyle(fontSize: 11, color: Colors.red),
+                ),
+              ] else
+                const Text(
+                  'Terapkan kode untuk melihat potongan sebelum membayar.',
+                  style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+                ),
               const SizedBox(height: 6),
               _row(
                 'Ongkir',
@@ -452,11 +684,24 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                     ? 'Dihitung dari alamat'
                     : _rupiah(_selectedOption!.cost),
               ),
+              if ((_voucherPreview?.goodsDiscount ?? 0) > 0)
+                _row(
+                  'Potongan produk',
+                  '-${_rupiah(_voucherPreview!.goodsDiscount)}',
+                ),
+              if ((_voucherPreview?.shippingDiscount ?? 0) > 0)
+                _row(
+                  'Potongan ongkir',
+                  '-${_rupiah(_voucherPreview!.shippingDiscount)}',
+                ),
               _row(
                 'Total sementara',
                 _rupiah(
-                  widget.cart.subtotal +
-                      (_method == 'courier' ? (_selectedOption?.cost ?? 0) : 0),
+                  _voucherPreview?.totalDue ??
+                      widget.cart.subtotal +
+                          (_method == 'courier'
+                              ? (_selectedOption?.cost ?? 0)
+                              : 0),
                 ),
                 bold: true,
               ),

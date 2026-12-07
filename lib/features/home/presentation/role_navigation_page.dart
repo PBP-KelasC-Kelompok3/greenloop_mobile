@@ -15,7 +15,9 @@ import '../../auth/presentation/courier_pending_page.dart';
 import '../../admin/presentation/admin_dashboard_page.dart';
 import '../../consumer/presentation/consumer_shop_pages.dart';
 import '../../consumer/presentation/consumer_profile_page.dart';
+import '../../courier/data/courier_service.dart';
 import '../../courier/presentation/courier_page.dart';
+import '../../courier/presentation/courier_secondary_pages.dart';
 import '../../mitra/presentation/mitra_pickup_history_page.dart';
 import '../../mitra/presentation/mitra_pickup_page.dart';
 import '../../mitra/presentation/mitra_shop_page.dart';
@@ -138,6 +140,12 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return ConsumerCartPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Pesanan'):
         return ConsumerOrdersPage(authService: widget.authService);
+      case (GLTabRole.konsumen, 'Beranda'):
+        return ConsumerDashboardPage(
+          authService: widget.authService,
+          onOpenCatalog: () => _selectTabLabel('Katalog'),
+          onOpenOrders: () => _selectTabLabel('Pesanan'),
+        );
       case (GLTabRole.konsumen, 'Profil'):
         return ConsumerProfilePage(
           authService: widget.authService,
@@ -161,6 +169,17 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return CourierDashboardPage(
           authService: widget.authService,
           mode: CourierPageMode.recap,
+        );
+      case (GLTabRole.kurir, 'Riwayat'):
+        final authService = widget.authService;
+        if (authService == null) {
+          return const Center(child: Text('Sesi kurir tidak tersedia.'));
+        }
+        return CourierHistoryPage(
+          service: CourierService(
+            authService.apiClient,
+            authService.currentUser?.courierProfile,
+          ),
         );
       case (GLTabRole.kurir, 'Profil'):
         return CourierDashboardPage(

@@ -846,7 +846,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
   Widget _routeStopCard(CourierStop stop, int index, int total) {
     final weightController = _weightInputFor(stop);
     final distance = _distanceToStop(stop);
+    final canStart = !_saving && !stop.isActive;
     final canFinish = stop.isActive && distance != null && distance <= 100;
+    const finishLabel = 'Selesai Pikap';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -960,19 +962,25 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
-                      onPressed: _saving || stop.isActive
+                      onPressed: !canStart
                           ? null
                           : () => _startPickup(stop),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF809B90),
-                        side: const BorderSide(color: Color(0xFF809B90)),
+                        foregroundColor: canStart
+                            ? _green
+                            : const Color(0xFF809B90),
+                        side: BorderSide(
+                          color: canStart
+                              ? _green
+                              : const Color(0xFF809B90),
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       icon: const Icon(Icons.near_me_outlined, size: 16),
-                      label: const FittedBox(
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           'Mulai Perjalanan',
@@ -990,27 +998,29 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: FilledButton.icon(
-                      onPressed: _saving || !canFinish
-                          ? null
-                          : () => _finishPickup(
+                      onPressed: !_saving && canFinish
+                          ? () => _finishPickup(
                               stop,
                               weightInput: weightController.text,
-                            ),
+                            )
+                          : null,
                       style: FilledButton.styleFrom(
                         backgroundColor: _green,
-                        disabledBackgroundColor: const Color(0xFF809B90),
+                        disabledBackgroundColor: _green.withValues(alpha: .6),
                         foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white.withValues(
+                          alpha: .6,
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const FittedBox(
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Selesai Pickup',
+                          finishLabel,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,

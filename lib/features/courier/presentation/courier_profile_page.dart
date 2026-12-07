@@ -25,6 +25,9 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   String _vehicle = 'pickup_bak';
   bool _editingProfile = false;
   bool _changingPassword = false;
+  bool _showOldPassword = false;
+  bool _showNewPassword = false;
+  bool _showConfirmPassword = false;
   bool _saving = false;
   bool _loading = true;
   @override
@@ -197,14 +200,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     );
   }
 
-  void _openHistory() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CourierHistoryPage(service: widget.service),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = _profile ?? {};
@@ -308,52 +303,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  _profileCard(
-                    child: InkWell(
-                      onTap: _openHistory,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: _bg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.history_rounded,
-                              color: _green,
-                              size: 21,
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Riwayat Pikap',
-                                  style: TextStyle(
-                                    color: _ink,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  'Lihat jadwal, status, dan hasil penjemputan',
-                                  style: TextStyle(color: _muted, fontSize: 11),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: _muted),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
                   const Text(
                     'Akun & Keamanan',
                     style: TextStyle(
@@ -439,14 +388,26 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         _passwordInput(
                           'Kata sandi saat ini',
                           _oldPasswordController,
+                          visible: _showOldPassword,
+                          onToggle: () => setState(
+                            () => _showOldPassword = !_showOldPassword,
+                          ),
                         ),
                         _passwordInput(
                           'Kata sandi baru',
                           _newPasswordController,
+                          visible: _showNewPassword,
+                          onToggle: () => setState(
+                            () => _showNewPassword = !_showNewPassword,
+                          ),
                         ),
                         _passwordInput(
                           'Ulangi kata sandi baru',
                           _confirmPasswordController,
+                          visible: _showConfirmPassword,
+                          onToggle: () => setState(
+                            () => _showConfirmPassword = !_showConfirmPassword,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         _profileSubmit('Ganti Kata Sandi', _savePassword),
@@ -614,22 +575,36 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     ),
   );
 
-  Widget _passwordInput(String label, TextEditingController controller) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: TextField(
-          controller: controller,
-          obscureText: false,
-          textAlignVertical: TextAlignVertical.center,
-          style: GreenLoopTypography.style(
-            13,
-            FontWeight.w400,
-            height: 1.3,
-            color: _ink,
+  Widget _passwordInput(
+    String label,
+    TextEditingController controller, {
+    required bool visible,
+    required VoidCallback onToggle,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      obscureText: !visible,
+      textAlignVertical: TextAlignVertical.center,
+      style: GreenLoopTypography.style(
+        13,
+        FontWeight.w400,
+        height: 1.3,
+        color: _ink,
+      ),
+      decoration: _profileInputDecoration(label).copyWith(
+        suffixIcon: IconButton(
+          onPressed: onToggle,
+          tooltip: visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi',
+          icon: Icon(
+            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            color: _muted,
+            size: 18,
           ),
-          decoration: _profileInputDecoration(label),
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _profileSubmit(String label, VoidCallback onPressed) => SizedBox(
     width: double.infinity,

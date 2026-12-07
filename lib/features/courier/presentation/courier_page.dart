@@ -30,7 +30,7 @@ const Color _page = GreenLoopColors.mint;
 const Color _line = Color(0xFFC0CCBB);
 const Color _routeGreen = GreenLoopColors.forest2;
 
-enum CourierPageMode { dashboard, route, recap, history, profile }
+enum CourierPageMode { dashboard, route, recap, profile }
 
 class CourierDashboardPage extends StatefulWidget {
   const CourierDashboardPage({
@@ -88,9 +88,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (widget.mode == CourierPageMode.dashboard) {
       _loadDashboard();
     }
-    if (widget.mode == CourierPageMode.route) {
-      _startLocationTracking();
-    }
   }
 
   @override
@@ -100,60 +97,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       controller.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _startLocationTracking() async {
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (mounted) {
-          setState(
-            () => _locationNote = 'Aktifkan lokasi perangkat untuk memperbarui rute dari posisimu.',
-          );
-        }
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (!mounted) return;
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        setState(() {
-          _locationDeniedForever =
-              permission == LocationPermission.deniedForever;
-          _locationNote = _locationDeniedForever
-              ? 'Izin lokasi diblokir. Aktifkan izin lokasi untuk GreenLoop di pengaturan perangkat atau browser.'
-              : 'Izinkan akses lokasi agar rute dihitung dari posisimu.';
-        });
-        return;
-      }
-      setState(() => _locationDeniedForever = false);
-      _positionSubscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 150,
-        ),
-      ).listen(_onRoutePosition);
-      try {
-        await _onRoutePosition(
-          await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 20),
-            ),
-          ),
-        );
-      } catch (_) {
-        // GPS will update the route when the first stream position arrives.
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _locationNote = 'Lokasimu belum bisa ditemukan. Rute tetap menampilkan urutan titik jemput.',
-        );
-      }
-    }
   }
 
   Future<void> _onRoutePosition(Position position) async {
@@ -248,12 +191,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
     setState(() => _refreshingLocation = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        _message(
-          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
-        );
-        return;
-      }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -269,7 +206,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                 : 'Izin lokasi diperlukan untuk menghitung ulang rute.';
           });
         }
-        if (blockedForever) {
+        if (blockedForever || kIsWeb) {
           _showLocationSettingsPrompt();
         } else {
           _message('Izin lokasi diperlukan untuk menghitung ulang rute.');
@@ -277,6 +214,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         return;
       }
 
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _message(
+          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
+        );
+        return;
+      }
       if (mounted) setState(() => _locationDeniedForever = false);
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -284,6 +227,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      _positionSubscription ??= Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 150,
+        ),
+      ).listen(_onRoutePosition);
       _lastRoutePosition = position;
       _lastRouteFetchAt = DateTime.now();
       if (mounted) {
@@ -486,9 +435,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_service != null && widget.mode == CourierPageMode.recap) {
       return CourierRecapPage(service: _service);
     }
-    if (_service != null && widget.mode == CourierPageMode.history) {
-      return CourierHistoryPage(service: _service);
-    }
     if (_service != null &&
         widget.mode == CourierPageMode.profile &&
         widget.authService != null) {
@@ -582,7 +528,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                                   fontSize: 11,
                                 ),
                               ),
-                              if (_locationDeniedForever)
+                              if (_locationDeniedForever || kIsWeb)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton.icon(

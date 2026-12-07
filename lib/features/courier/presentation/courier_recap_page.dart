@@ -120,7 +120,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                     Expanded(
                       child: _darkMetric(
                         '${summary['total_kg'] ?? 0} kg',
-                        '${_data?['period_label'] ?? 'Periode ini'}',
+                        _periodLabel,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -305,6 +305,21 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
       ),
     ],
   );
+
+  String get _periodLabel {
+    if (_period != 'month') {
+      return '${_data?['period_label'] ?? 'Periode ini'}';
+    }
+    final today = DateTime.now();
+    final lastDay = DateTime(today.year, today.month + 1, 0);
+    const monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    String format(DateTime date) =>
+        '${date.day} ${monthNames[date.month - 1]} ${date.year}';
+    return '${format(DateTime(today.year, today.month, 1))} – ${format(lastDay)}';
+  }
 
   Widget _dateRangeButton({
     required String label,

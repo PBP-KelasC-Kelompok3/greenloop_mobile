@@ -1317,6 +1317,7 @@ const Map<GLTabRole, List<GLTabItem>> glTabsByRole = {
     GLTabItem('Dashboard', LucideIcons.house),
     GLTabItem('Rute', LucideIcons.map),
     GLTabItem('Rekap', LucideIcons.scale),
+    GLTabItem('Riwayat', LucideIcons.history),
     GLTabItem('Profil', LucideIcons.user),
   ],
   GLTabRole.admin: [
