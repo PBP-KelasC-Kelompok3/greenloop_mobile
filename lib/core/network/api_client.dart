@@ -76,6 +76,21 @@ class ApiException implements Exception {
           if (messages.isNotEmpty) {
             message = messages.join('\n');
           }
+        } else {
+          final messages = <String>[];
+          for (final entry in decoded.entries) {
+            final value = entry.value;
+            if (value is List) {
+              for (final item in value) {
+                if (item is String) {
+                  messages.add('${entry.key}: $item');
+                }
+              }
+            } else if (value is String) {
+              messages.add('${entry.key}: $value');
+            }
+          }
+          if (messages.isNotEmpty) message = messages.join('\n');
         }
       }
     } catch (_) {
@@ -398,6 +413,7 @@ class ApiClient {
   /// Perform a DELETE request with CSRF token support.
   Future<http.Response> delete(
     String path, {
+    Object? body,
     Map<String, String>? headers,
     bool requireCsrf = true,
   }) async {
@@ -410,11 +426,27 @@ class ApiClient {
 
     final mergedHeaders = {
       'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json; charset=UTF-8',
       'X-CSRFToken': ?token,
       ...?headers,
     };
 
-    final response = await _client.delete(uri, headers: mergedHeaders);
+    final payload = body is String || body == null
+        ? body as String?
+        : jsonEncode(body);
+    var response = await _client.delete(
+      uri,
+      headers: mergedHeaders,
+      body: payload,
+    );
+    if (requireCsrf && response.statusCode == 403) {
+      token = await fetchCsrfToken(force: true);
+      response = await _client.delete(
+        uri,
+        headers: {...mergedHeaders, 'X-CSRFToken': token},
+        body: payload,
+      );
+    }
     _throwIfRedirect(response);
     return response;
   }

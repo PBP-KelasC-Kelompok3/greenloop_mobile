@@ -454,6 +454,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  DeleteAccountAction(authService: widget.authService),
                   TextButton.icon(
                     onPressed: _logout,
                     icon: const Icon(Icons.logout, size: 17),

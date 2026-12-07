@@ -4,8 +4,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_pages.dart';
+import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
+import '../../profile/presentation/profile_pages.dart';
 
 TextStyle _text(double size, FontWeight weight,
         {Color color = GreenLoopColors.textInk, double height = 1.5}) =>
@@ -52,112 +55,197 @@ class ConsumerProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = _auth.currentUser?.user;
-    final name = _or(user?.displayName, DummyData.consumerName);
-    final email = _or(user?.email, DummyData.consumerEmail);
-    final username = _or(user?.username, DummyData.consumerUsername);
-    final initials = user == null ? DummyData.consumerInitials : _initials(name);
+    return ValueListenableBuilder<UserProfile?>(
+      valueListenable: _auth.currentUserNotifier,
+      builder: (context, currentProfile, _) {
+        final user = currentProfile?.user ?? _auth.currentUser?.user;
+        final name = _or(user?.displayName, DummyData.consumerName);
+        final email = _or(user?.email, DummyData.consumerEmail);
+        final username = _or(user?.username, DummyData.consumerUsername);
+        final initials = user == null
+            ? DummyData.consumerInitials
+            : _initials(name);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const GLScreenHeader(title: 'Profil'),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
-            children: [
-              GLCard(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    GLAvatar(initials: initials, size: 60),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name, style: _text(16, FontWeight.w700)),
-                          const SizedBox(height: 4),
-                          Text(email,
-                              style: _text(11, FontWeight.w400,
-                                  color: GreenLoopColors.textMuted)),
-                          const SizedBox(height: 4),
-                          const GLStatusBadge(label: 'Konsumen'),
-                        ],
-                      ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const GLScreenHeader(title: 'Profil'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
+                children: [
+                  GLCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        GLAvatar(initials: initials, size: 60),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, style: _text(16, FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              Text(
+                                email,
+                                style: _text(
+                                  11,
+                                  FontWeight.w400,
+                                  color: GreenLoopColors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const GLStatusBadge(label: 'Konsumen'),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              GLCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Informasi Akun', style: _text(13, FontWeight.w600)),
-                    const SizedBox(height: 10),
-                    const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: GreenLoopColors.cardBorder),
-                    for (final (label, value) in [
-                      ('Username', username),
-                      ('Email', email),
-                      ('Role', 'Konsumen'),
-                      ('Bergabung', DummyData.consumerJoined),
-                    ]) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Text(label,
-                              style: _text(12, FontWeight.w400,
-                                  color: GreenLoopColors.textMuted)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              value,
-                              textAlign: TextAlign.end,
-                              overflow: TextOverflow.ellipsis,
-                              style: _text(12, FontWeight.w600),
+                  ),
+                  const SizedBox(height: 14),
+                  GLCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Informasi Akun',
+                                style: _text(13, FontWeight.w600),
+                              ),
                             ),
+                            InkWell(
+                              key: const Key('consumer-edit-profile-button'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => EditProfilePage(
+                                      role: UserRole.consumer,
+                                      authService: _auth,
+                                    ),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.pencil,
+                                      size: 13,
+                                      color: GreenLoopColors.forest2,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Edit',
+                                      style: _text(
+                                        12,
+                                        FontWeight.w600,
+                                        color: GreenLoopColors.forest2,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: GreenLoopColors.cardBorder,
+                        ),
+                        for (final (label, value) in [
+                          ('Username', username),
+                          ('Email', email),
+                          ('Role', 'Konsumen'),
+                          ('Bergabung', DummyData.consumerJoined),
+                        ]) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Text(
+                                label,
+                                style: _text(
+                                  12,
+                                  FontWeight.w400,
+                                  color: GreenLoopColors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  value,
+                                  textAlign: TextAlign.end,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _text(12, FontWeight.w600),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _MenuCard(
+                    items: [
+                      _MenuItem(LucideIcons.list, 'Pesanan Saya', onOpenOrders),
+                      _MenuItem(
+                        LucideIcons.shoppingCart,
+                        'Keranjang',
+                        onOpenCart,
+                      ),
+                      _MenuItem(
+                        LucideIcons.box,
+                        'Katalog Produk',
+                        onOpenCatalog,
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  DeleteAccountAction(authService: _auth),
+                ],
               ),
-              const SizedBox(height: 14),
-              _MenuCard(items: [
-                _MenuItem(LucideIcons.list, 'Pesanan Saya', onOpenOrders),
-                _MenuItem(LucideIcons.shoppingCart, 'Keranjang', onOpenCart),
-                _MenuItem(LucideIcons.box, 'Katalog Produk', onOpenCatalog),
-              ]),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () => _logout(context),
-              icon: const Icon(LucideIcons.logOut, size: 16),
-              label: Text('Keluar',
-                  style: _text(14, FontWeight.w600,
-                      color: GreenLoopColors.red, height: 1.2)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: GreenLoopColors.red,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: GreenLoopColors.red),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: SizedBox(
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () => _logout(context),
+                  icon: const Icon(LucideIcons.logOut, size: 16),
+                  label: Text(
+                    'Keluar',
+                    style: _text(
+                      14,
+                      FontWeight.w600,
+                      color: GreenLoopColors.red,
+                      height: 1.2,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: GreenLoopColors.red,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: GreenLoopColors.red),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

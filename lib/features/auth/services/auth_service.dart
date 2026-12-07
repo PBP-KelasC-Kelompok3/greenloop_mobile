@@ -52,6 +52,23 @@ class LogoutResult {
   }
 }
 
+class AccountDeactivationResult {
+  const AccountDeactivationResult({
+    required this.cookieCleanupStatus,
+    this.storageError,
+  });
+
+  final SessionCookieCleanupStatus cookieCleanupStatus;
+  final Object? storageError;
+
+  bool get localCookieCleared =>
+      cookieCleanupStatus == SessionCookieCleanupStatus.cleared &&
+      storageError == null;
+
+  bool get browserManagedCookie =>
+      cookieCleanupStatus == SessionCookieCleanupStatus.browserManaged;
+}
+
 /// The server accepted login/registration and returned a real profile, but
 /// the follow-up CSRF bootstrap failed. Retry this step instead of submitting
 /// credentials again; the profile remains private to AuthService until ready.
@@ -319,6 +336,40 @@ class AuthService {
       serverSucceeded: serverSucceeded,
       cookieCleanupStatus: cookieCleanupStatus,
       serverError: serverError,
+      storageError: storageError,
+    );
+  }
+
+  /// Deactivate the current account via DELETE /api/auth/profile/.
+  /// Local session state is cleared only after the server confirms success.
+  Future<AccountDeactivationResult> deleteAccount({
+    required String password,
+  }) async {
+    final response = await _apiClient.delete(
+      '/api/auth/profile/',
+      body: {'password': password},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException.fromResponse(response);
+    }
+
+    _setCurrentUser(null);
+    _pendingBootstrapProfile = null;
+    _sessionBootstrapFuture = null;
+    _apiClient.clearCsrfToken();
+    Object? storageError;
+    var cookieCleanupStatus = SessionCookieCleanupStatus.cleared;
+    try {
+      cookieCleanupStatus = await _apiClient.clearSessionCookie();
+    } catch (error) {
+      storageError = error;
+    }
+    _sessionCheckFuture = Future.value(
+      const SessionCheckResult(status: SessionCheckStatus.unauthenticated),
+    );
+
+    return AccountDeactivationResult(
+      cookieCleanupStatus: cookieCleanupStatus,
       storageError: storageError,
     );
   }

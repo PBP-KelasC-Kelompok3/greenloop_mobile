@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../auth/presentation/auth_pages.dart'
     show WelcomePage, logoutResultMessage;
+import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/courier_service.dart';
