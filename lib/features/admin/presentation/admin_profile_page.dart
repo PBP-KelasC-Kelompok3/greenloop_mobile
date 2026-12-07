@@ -75,62 +75,111 @@ class AdminProfilePage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
             decoration: _profileCard(),
-            child: Column(children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  color: GreenLoopColors.green900,
-                  shape: BoxShape.circle,
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: GreenLoopColors.green900,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    LucideIcons.shieldCheck,
+                    size: 23,
+                    color: GreenLoopColors.lime,
+                  ),
                 ),
-                child: const Icon(LucideIcons.shieldCheck, size: 23, color: GreenLoopColors.lime),
-              ),
-              const SizedBox(height: 8),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: GreenLoopColors.lime, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Administrator', style: TextStyle(fontSize: 10, color: GreenLoopColors.forest2, fontWeight: FontWeight.w700)),
-              ),
-            ]),
+                const SizedBox(height: 8),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: GreenLoopColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: GreenLoopColors.lime,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Administrator',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: GreenLoopColors.forest2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: _profileCard(),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Informasi Akun', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              const Divider(height: 1, color: GreenLoopColors.border),
-              _accountLine('Username', username),
-              _accountLine('Email', email),
-              _accountLine('Role', 'Administrator'),
-              _accountLine('Area Pilot', AdminDummy.pilotArea),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Informasi Akun',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                const Divider(height: 1, color: GreenLoopColors.border),
+                _accountLine('Username', username),
+                _accountLine('Email', email),
+                _accountLine('Role', 'Administrator'),
+                _accountLine('Area Pilot', AdminDummy.pilotArea),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Container(
             clipBehavior: Clip.antiAlias,
             decoration: _profileCard(),
-            child: Column(children: [
-              _ProfileAction(
-                icon: LucideIcons.ticket,
-                label: 'Voucher Reward',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AdminVouchersPage()),
+            child: Column(
+              children: [
+                _ProfileAction(
+                  icon: LucideIcons.ticket,
+                  label: 'Voucher Reward',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AdminVouchersPage(authService: _auth),
+                    ),
+                  ),
                 ),
-              ),
-              const Divider(height: 1, indent: 42, color: GreenLoopColors.border),
-              _ProfileAction(
-                icon: LucideIcons.logOut,
-                label: 'Keluar',
-                danger: true,
-                onTap: () => _logout(context),
-              ),
-            ]),
+                const Divider(
+                  height: 1,
+                  indent: 42,
+                  color: GreenLoopColors.border,
+                ),
+                _ProfileAction(
+                  icon: LucideIcons.logOut,
+                  label: 'Keluar',
+                  danger: true,
+                  onTap: () => _logout(context),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -145,15 +194,35 @@ class AdminProfilePage extends StatelessWidget {
 
   static Widget _accountLine(String label, String value) => Padding(
     padding: const EdgeInsets.only(top: 7),
-    child: Row(children: [
-      Expanded(child: Text(label, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted))),
-      Flexible(child: Text(value, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600))),
-    ]),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          ),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
 class _ProfileAction extends StatelessWidget {
-  const _ProfileAction({required this.icon, required this.label, required this.onTap, this.danger = false});
+  const _ProfileAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
 
   final IconData icon;
   final String label;

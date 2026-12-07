@@ -846,7 +846,18 @@ extension _CourierRouteSections on _CourierDashboardPageState {
   Widget _routeStopCard(CourierStop stop, int index, int total) {
     final weightController = _weightInputFor(stop);
     final distance = _distanceToStop(stop);
+    final canStart = !_saving && !stop.isActive;
     final canFinish = stop.isActive && distance != null && distance <= 100;
+    final finishLabel = !stop.isActive
+        ? 'Mulai Perjalanan dulu'
+        : distance == null
+        ? 'Coba GPS & Selesaikan'
+        : distance > 100
+        ? 'Dekati lokasi Mitra'
+        : 'Selesai Pickup';
+    final finishActionColor = canFinish || (stop.isActive && distance == null)
+        ? _green
+        : const Color(0xFFB97822);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -960,22 +971,30 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
-                      onPressed: _saving || stop.isActive
+                      onPressed: !canStart
                           ? null
                           : () => _startPickup(stop),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF809B90),
-                        side: const BorderSide(color: Color(0xFF809B90)),
+                        foregroundColor: canStart
+                            ? _green
+                            : const Color(0xFF809B90),
+                        side: BorderSide(
+                          color: canStart
+                              ? _green
+                              : const Color(0xFF809B90),
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       icon: const Icon(Icons.near_me_outlined, size: 16),
-                      label: const FittedBox(
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Mulai Perjalanan',
+                          stop.isActive
+                              ? 'Perjalanan Dimulai'
+                              : 'Mulai Perjalanan',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -990,14 +1009,31 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: FilledButton.icon(
-                      onPressed: _saving || !canFinish
+                      onPressed: _saving
                           ? null
-                          : () => _finishPickup(
+                          : canFinish
+                          ? () => _finishPickup(
                               stop,
                               weightInput: weightController.text,
-                            ),
+                            )
+                          : () {
+                              if (!stop.isActive) {
+                                _message(
+                                  'Tekan Mulai Perjalanan sebelum menyelesaikan pickup.',
+                                );
+                              } else if (distance == null) {
+                                _finishPickup(
+                                  stop,
+                                  weightInput: weightController.text,
+                                );
+                              } else {
+                                _message(
+                                  'Kamu masih ${distance.round()} m dari Mitra. Selesaikan pickup setelah berada dalam radius 100 m.',
+                                );
+                              }
+                            },
                       style: FilledButton.styleFrom(
-                        backgroundColor: _green,
+                        backgroundColor: finishActionColor,
                         disabledBackgroundColor: const Color(0xFF809B90),
                         foregroundColor: Colors.white,
                         disabledForegroundColor: Colors.white,
@@ -1007,10 +1043,10 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                         ),
                       ),
                       icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const FittedBox(
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Selesai Pickup',
+                          finishLabel,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,

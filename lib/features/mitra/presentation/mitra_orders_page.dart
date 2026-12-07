@@ -117,6 +117,7 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
                 for (final order in _orders)
                   _OrderCard(
                     order: order,
+                    service: widget.service,
                     onRefreshPayment: () => _refreshPayment(order),
                     onPay: () => _pay(order),
                   ),
@@ -129,10 +130,12 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
 class _OrderCard extends StatelessWidget {
   const _OrderCard({
     required this.order,
+    required this.service,
     required this.onRefreshPayment,
     required this.onPay,
   });
   final ShopOrder order;
+  final MitraShopService service;
   final VoidCallback onRefreshPayment;
   final VoidCallback onPay;
 
@@ -297,6 +300,10 @@ class _OrderCard extends StatelessWidget {
                 currentIndex: current,
                 awaitingPayment: order.paymentStatus != 'PAID',
               ),
+            if (!isPickup) ...[
+              const SizedBox(height: 9),
+              _MitraCarrierTracking(order: order, service: service),
+            ],
             const SizedBox(height: 10),
             Row(
               children: [
@@ -372,6 +379,146 @@ class _OrderCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MitraCarrierTracking extends StatefulWidget {
+  const _MitraCarrierTracking({required this.order, required this.service});
+
+  final ShopOrder order;
+  final MitraShopService service;
+
+  @override
+  State<_MitraCarrierTracking> createState() => _MitraCarrierTrackingState();
+}
+
+class _MitraCarrierTrackingState extends State<_MitraCarrierTracking> {
+  Future<ShopTrackingData>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    if (widget.order.trackingNumber.trim().isEmpty) return;
+    setState(() => _future = widget.service.trackOrder(widget.order.id));
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(
+      color: GreenLoopColors.surface,
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Pembaruan resmi ekspedisi',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (widget.order.trackingNumber.isNotEmpty)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Perbarui resi',
+                onPressed: _load,
+                icon: const Icon(Icons.refresh, size: 17),
+              ),
+          ],
+        ),
+        if (widget.order.trackingNumber.isEmpty)
+          const Text(
+            'Pelacakan akan tampil setelah admin memasukkan nomor resi.',
+            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          )
+        else if (_future == null)
+          const Text('Menyiapkan pelacakan resi…')
+        else
+          FutureBuilder<ShopTrackingData>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              if (snapshot.hasError) {
+                return Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Scan resi belum dapat dimuat.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: GreenLoopColors.muted,
+                        ),
+                      ),
+                    ),
+                    TextButton(onPressed: _load, child: const Text('Coba lagi')),
+                  ],
+                );
+              }
+              final tracking = snapshot.data!;
+              if (tracking.events.isEmpty) {
+                return const Text(
+                  'Belum ada pembaruan scan dari ekspedisi.',
+                  style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${tracking.courier} · ${tracking.awb} · ${tracking.status}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final event in tracking.events)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.radio_button_checked,
+                            size: 12,
+                            color: GreenLoopColors.forest2,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              [
+                                event.description,
+                                event.date,
+                                event.time,
+                                event.location,
+                              ].where((value) => value.isNotEmpty).join(' · '),
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Text(
+                    'Lokasi menunjukkan scan paket dari ekspedisi, bukan GPS kurir langsung.',
+                    style: TextStyle(fontSize: 9, color: GreenLoopColors.muted),
+                  ),
+                ],
+              );
+            },
+          ),
+      ],
+    ),
+  );
 }
 
 class _OrderTimeline extends StatelessWidget {

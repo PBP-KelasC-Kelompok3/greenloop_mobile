@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
+import 'features/waste_reward/data/reward_service.dart';
 import 'shared/theme/greenloop_theme.dart';
 
 class DashboardMitraPage extends StatefulWidget {
@@ -290,12 +291,13 @@ class _PointsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tiers = rewardTierThresholds.entries.toList();
     final progress = summary == null
         ? 0.0
         : (summary!.levelProgress.clamp(0, 100) / 100).toDouble();
     final pointsToNext = summary == null
         ? 0
-        : (summary!.targetPoints - summary!.points).clamp(0, 1 << 30);
+        : (summary!.targetPoints - summary!.lifetimePoints).clamp(0, 1 << 30);
     return Container(
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(16),
@@ -335,7 +337,7 @@ class _PointsCard extends StatelessWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Saldo Waste Points',
+                      'Saldo tersedia',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white70, fontSize: 11),
@@ -403,17 +405,39 @@ class _PointsCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                loading
-                    ? 'Mengambil saldo dari akun kamu…'
-                    : summary == null
-                    ? 'Saldo belum dapat dimuat. Tarik layar untuk mencoba lagi.'
-                    : pointsToNext == 0
-                    ? 'Kamu sudah mencapai target level berikutnya.'
-                    : '$pointsToNext poin lagi ke ${summary!.nextTier}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      loading
+                          ? 'Mengambil progres level…'
+                          : summary == null
+                          ? 'Progres level belum tersedia.'
+                          : pointsToNext == 0
+                          ? 'Level tertinggi tercapai'
+                          : '$pointsToNext poin lagi ke ${summary!.nextTier}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  if (summary != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_formatInteger(summary!.lifetimePoints)} / '
+                      '${_formatInteger(summary!.targetPoints)} terkumpul',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: GreenLoopColors.leaf,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               if (summary != null) ...[
                 const SizedBox(height: 7),
@@ -430,30 +454,27 @@ class _PointsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      summary!.currentTier,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 8,
+                    for (var i = 0; i < tiers.length; i++)
+                      Expanded(
+                        child: Text(
+                          '${tiers[i].key} · ${_formatInteger(tiers[i].value)}',
+                          textAlign: i == 0
+                              ? TextAlign.start
+                              : i == tiers.length - 1
+                              ? TextAlign.end
+                              : TextAlign.center,
+                          style: TextStyle(
+                            color: tiers[i].key == summary!.currentTier
+                                ? GreenLoopColors.leaf
+                                : Colors.white70,
+                            fontSize: 8,
+                            fontWeight: tiers[i].key == summary!.currentTier
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${_formatInteger(summary!.points)} / ${_formatInteger(summary!.targetPoints)}',
-                      style: const TextStyle(
-                        color: GreenLoopColors.leaf,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      summary!.nextTier,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 8,
-                      ),
-                    ),
                   ],
                 ),
               ],
