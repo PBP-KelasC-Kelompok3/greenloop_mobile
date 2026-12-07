@@ -25,6 +25,9 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   String _vehicle = 'pickup_bak';
   bool _editingProfile = false;
   bool _changingPassword = false;
+  bool _showOldPassword = false;
+  bool _showNewPassword = false;
+  bool _showConfirmPassword = false;
   bool _saving = false;
   bool _loading = true;
   @override
@@ -385,14 +388,26 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         _passwordInput(
                           'Kata sandi saat ini',
                           _oldPasswordController,
+                          visible: _showOldPassword,
+                          onToggle: () => setState(
+                            () => _showOldPassword = !_showOldPassword,
+                          ),
                         ),
                         _passwordInput(
                           'Kata sandi baru',
                           _newPasswordController,
+                          visible: _showNewPassword,
+                          onToggle: () => setState(
+                            () => _showNewPassword = !_showNewPassword,
+                          ),
                         ),
                         _passwordInput(
                           'Ulangi kata sandi baru',
                           _confirmPasswordController,
+                          visible: _showConfirmPassword,
+                          onToggle: () => setState(
+                            () => _showConfirmPassword = !_showConfirmPassword,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         _profileSubmit('Ganti Kata Sandi', _savePassword),
@@ -559,22 +574,36 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     ),
   );
 
-  Widget _passwordInput(String label, TextEditingController controller) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: TextField(
-          controller: controller,
-          obscureText: false,
-          textAlignVertical: TextAlignVertical.center,
-          style: GreenLoopTypography.style(
-            13,
-            FontWeight.w400,
-            height: 1.3,
-            color: _ink,
+  Widget _passwordInput(
+    String label,
+    TextEditingController controller, {
+    required bool visible,
+    required VoidCallback onToggle,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      obscureText: !visible,
+      textAlignVertical: TextAlignVertical.center,
+      style: GreenLoopTypography.style(
+        13,
+        FontWeight.w400,
+        height: 1.3,
+        color: _ink,
+      ),
+      decoration: _profileInputDecoration(label).copyWith(
+        suffixIcon: IconButton(
+          onPressed: onToggle,
+          tooltip: visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi',
+          icon: Icon(
+            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            color: _muted,
+            size: 18,
           ),
-          decoration: _profileInputDecoration(label),
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _profileSubmit(String label, VoidCallback onPressed) => SizedBox(
     width: double.infinity,
