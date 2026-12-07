@@ -1,7 +1,10 @@
 part of 'courier_secondary_pages.dart';
 
 class CourierHistoryPage extends StatefulWidget {
-  const CourierHistoryPage({required this.service, super.key});
+  const CourierHistoryPage({
+    required this.service,
+    super.key,
+  });
   final CourierService service;
   @override
   State<CourierHistoryPage> createState() => _CourierHistoryPageState();
