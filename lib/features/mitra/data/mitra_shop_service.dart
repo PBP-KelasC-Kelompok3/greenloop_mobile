@@ -628,11 +628,6 @@ class MitraShopService {
 int _integer(dynamic value) =>
     value is num ? value.round() : int.tryParse('$value') ?? 0;
 
-String _formatGrouped(int value) => value.toString().replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => '.',
-);
-
 String? _absoluteUrl(String? value, String baseUrl) {
   if (value == null || value.isEmpty || value == 'null') return null;
   final uri = Uri.tryParse(value);

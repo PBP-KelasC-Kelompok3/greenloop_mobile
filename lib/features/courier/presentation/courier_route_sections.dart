@@ -848,16 +848,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     final distance = _distanceToStop(stop);
     final canStart = !_saving && !stop.isActive;
     final canFinish = stop.isActive && distance != null && distance <= 100;
-    final finishLabel = !stop.isActive
-        ? 'Mulai Perjalanan dulu'
-        : distance == null
-        ? 'Coba GPS & Selesaikan'
-        : distance > 100
-        ? 'Dekati lokasi Mitra'
-        : 'Selesai Pickup';
-    final finishActionColor = canFinish || (stop.isActive && distance == null)
-        ? _green
-        : const Color(0xFFB97822);
+    const finishLabel = 'Selesai Pikap';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -992,9 +983,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          stop.isActive
-                              ? 'Perjalanan Dimulai'
-                              : 'Mulai Perjalanan',
+                          'Mulai Perjalanan',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -1009,34 +998,19 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: FilledButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : canFinish
+                      onPressed: !_saving && canFinish
                           ? () => _finishPickup(
                               stop,
                               weightInput: weightController.text,
                             )
-                          : () {
-                              if (!stop.isActive) {
-                                _message(
-                                  'Tekan Mulai Perjalanan sebelum menyelesaikan pickup.',
-                                );
-                              } else if (distance == null) {
-                                _finishPickup(
-                                  stop,
-                                  weightInput: weightController.text,
-                                );
-                              } else {
-                                _message(
-                                  'Kamu masih ${distance.round()} m dari Mitra. Selesaikan pickup setelah berada dalam radius 100 m.',
-                                );
-                              }
-                            },
+                          : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: finishActionColor,
-                        disabledBackgroundColor: const Color(0xFF809B90),
+                        backgroundColor: _green,
+                        disabledBackgroundColor: _green.withValues(alpha: .6),
                         foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white.withValues(
+                          alpha: .6,
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

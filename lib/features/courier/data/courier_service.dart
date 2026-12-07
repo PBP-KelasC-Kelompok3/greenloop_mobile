@@ -26,7 +26,7 @@ class CourierService {
       query['lng'] = longitude.toString();
     }
     final path = Uri(
-      path: '/courier/route/data/',
+      path: '/api/courier/route/data/',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
     final response = await _api.get(path);
@@ -112,7 +112,7 @@ class CourierService {
 
   Future<CourierPlan> setDuty(bool onDuty) async {
     final response = await _api.postForm(
-      '/courier/duty/',
+      '/api/courier/duty/',
       fields: {'on_duty': onDuty ? 'true' : 'false'},
     );
     final payload = _decode(response);
@@ -122,7 +122,7 @@ class CourierService {
 
   Future<CourierPlan> startPickup(int id) async {
     final response = await _api.postForm(
-      '/courier/route/$id/start/',
+      '/api/courier/route/$id/start/',
       fields: const {},
     );
     return _planFromResponse(response, dutyOverride: _dutyOverride);
@@ -135,7 +135,7 @@ class CourierService {
     required double longitude,
   }) async {
     final response = await _api.postForm(
-      '/courier/route/$id/finish/',
+      '/api/courier/route/$id/finish/',
       fields: {
         'weight_kg': weightKg,
         'lat': latitude.toString(),

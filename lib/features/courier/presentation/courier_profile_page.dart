@@ -197,14 +197,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     );
   }
 
-  void _openHistory() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CourierHistoryPage(service: widget.service),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = _profile ?? {};
@@ -305,52 +297,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                           last: true,
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _profileCard(
-                    child: InkWell(
-                      onTap: _openHistory,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: _bg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.history_rounded,
-                              color: _green,
-                              size: 21,
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Riwayat Pikap',
-                                  style: TextStyle(
-                                    color: _ink,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  'Lihat jadwal, status, dan hasil penjemputan',
-                                  style: TextStyle(color: _muted, fontSize: 11),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: _muted),
-                        ],
-                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
