@@ -934,6 +934,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
               _routeFact('Armada', stop.vehicle),
             ],
           ),
+          const SizedBox(height: 12),
+          _pickupPhoto(stop),
+          if (stop.photoNote.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Catatan mitra: ${stop.photoNote.trim()}',
+              style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
+            ),
+          ],
           if (!stop.isDone && _plan?.isApproved == true) ...[
             const SizedBox(height: 16),
             const Text(
@@ -1014,8 +1023,8 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                         child: Text(
                           'Mulai Perjalanan',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1051,8 +1060,8 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                         child: Text(
                           finishLabel,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1066,6 +1075,71 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       ),
     );
   }
+
+  // Foto pengajuan membantu kurir mengenali limbah sebelum pickup.
+  Widget _pickupPhoto(CourierStop stop) {
+    final photoUrl = stop.photoUrl?.trim() ?? '';
+    final hasPhoto = photoUrl.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: _line, style: BorderStyle.solid),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: SizedBox(
+              width: 54,
+              height: 54,
+              child: hasPhoto
+                  ? Image.network(
+                      photoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _pickupPhotoPlaceholder(),
+                    )
+                  : _pickupPhotoPlaceholder(),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasPhoto ? 'Foto limbah mitra' : 'Foto tidak tersedia',
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  hasPhoto
+                      ? 'Foto pengajuan yang diverifikasi admin'
+                      : 'Mitra belum mengunggah foto untuk pickup ini.',
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pickupPhotoPlaceholder() => Container(
+    color: const Color(0xFFEAF5EC),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_outlined, color: _green, size: 24),
+  );
 
   Widget _routeFact(String label, String value) => Expanded(
     child: Container(

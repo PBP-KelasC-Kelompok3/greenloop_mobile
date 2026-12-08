@@ -348,6 +348,7 @@ class CourierStop {
     required this.vehicle,
     required this.status,
     required this.photoNote,
+    this.photoUrl,
     this.latitude,
     this.longitude,
   });
@@ -362,6 +363,7 @@ class CourierStop {
   final String vehicle;
   final String status;
   final String photoNote;
+  final String? photoUrl;
   final double? latitude;
   final double? longitude;
 
@@ -380,6 +382,7 @@ class CourierStop {
     vehicle: _asString(json['vehicle']),
     status: _asString(json['status'], fallback: 'next'),
     photoNote: _asString(json['photoNote']),
+    photoUrl: _asNullableString(json['photoUrl']),
     latitude: json['lat'] == null ? null : _asDouble(json['lat']),
     longitude: json['lng'] == null ? null : _asDouble(json['lng']),
   );
