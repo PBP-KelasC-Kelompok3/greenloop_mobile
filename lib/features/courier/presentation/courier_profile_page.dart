@@ -30,6 +30,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   bool _showConfirmPassword = false;
   bool _saving = false;
   bool _loading = true;
+  String? _error;
   @override
   void initState() {
     super.initState();
@@ -37,6 +38,10 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final data = await widget.service.fetchCourierProfile();
       if (mounted) {
@@ -49,14 +54,26 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
           _plateController.text = '${_profile!['plate_number'] ?? ''}';
           _vehicle = '${_profile!['vehicle_type'] ?? 'pickup_bak'}';
           _loading = false;
+          _error = null;
         });
       }
-    } catch (e) {
+    } on ApiException catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _message(e.toString());
+          _error = error.message;
         });
+        _message(error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        const message =
+            'Profil kurir gagal dimuat. Periksa koneksi lalu coba lagi.';
+        setState(() {
+          _loading = false;
+          _error = message;
+        });
+        _message(message);
       }
     }
   }
@@ -218,8 +235,26 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-        child: _loading
+        child: _loading && _profile == null
             ? const Center(child: CircularProgressIndicator(color: _green))
+            : _error != null && _profile == null
+            ? Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _CourierErrorRetryCard(message: _error!, onRetry: _load),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _logout,
+                        child: const Text('Keluar dari akun'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
                 children: [
@@ -232,6 +267,9 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  if (_loading) const LinearProgressIndicator(),
+                  if (_error != null)
+                    _CourierErrorRetryCard(message: _error!, onRetry: _load),
                   _profileCard(
                     child: Row(
                       children: [
@@ -504,35 +542,40 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       border: Border.all(color: expanded ? _green : const Color(0xFFC0CCBB)),
       borderRadius: BorderRadius.circular(17),
     ),
-    child: Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        initiallyExpanded: expanded,
-        onExpansionChanged: onChanged,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: _bg,
-            borderRadius: BorderRadius.circular(12),
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(17),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: expanded,
+          onExpansionChanged: onChanged,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: _bg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: _green, size: 21),
           ),
-          child: Icon(icon, color: _green, size: 21),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+          title: Text(
+            title,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          subtitle: Text(
+            subtitle,
+            style: const TextStyle(color: _muted, fontSize: 11),
+          ),
+          children: [child],
         ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(color: _muted, fontSize: 11),
-        ),
-        children: [child],
       ),
     ),
   );

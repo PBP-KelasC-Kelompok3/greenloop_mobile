@@ -169,6 +169,13 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _loading = false;
       });
     } on ApiException catch (error) {
+      if (error.statusCode == 403 && widget.authService != null) {
+        try {
+          await widget.authService!.fetchProfile();
+        } catch (_) {
+          // Preserve the route request's original 403 message below.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _error = error.message;

@@ -24,6 +24,8 @@ import '../../mitra/presentation/mitra_shop_page.dart';
 import '../../profile/presentation/profile_pages.dart';
 import '../../waste_reward/presentation/waste_reward_page.dart';
 import '../../../dashboard_mitra_page.dart';
+import '../../auth/data/auth_models.dart' show UserProfile;
+import '../../auth/presentation/auth_pages.dart' show WelcomePage;
 
 /// Tab bar mana yang dipakai tiap role (komponen "Mobile / Tab Bar ..." di
 /// Figma). Mengembalikan null jika role tidak dikenal (fail-closed).
@@ -230,13 +232,31 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = widget.authService;
+    if (auth == null) {
+      return _buildShell(context, null);
+    }
+    return ValueListenableBuilder<UserProfile?>(
+      valueListenable: auth.currentUserNotifier,
+      builder: (context, currentUser, _) {
+        if (currentUser == null) {
+          return WelcomePage(authService: auth, skipSessionCheck: true);
+        }
+        return _buildShell(context, currentUser);
+      },
+    );
+  }
+
+  Widget _buildShell(BuildContext context, UserProfile? listenedUser) {
     // Fail-closed untuk role yang tidak dikenal: tidak boleh masuk ke Consumer shell
     if (widget.role == UserRole.unknown || _tabRole == null) {
       return UnknownRolePage(authService: widget.authService);
     }
 
     // Navigation guard: Cegah user membuka shell role lain yang bukan haknya
-    final currentUser = widget.authService?.currentUser;
+    final currentUser = widget.authService == null
+        ? null
+        : listenedUser;
     if (currentUser != null &&
         currentUser.role != UserRole.unknown &&
         currentUser.role != widget.role) {

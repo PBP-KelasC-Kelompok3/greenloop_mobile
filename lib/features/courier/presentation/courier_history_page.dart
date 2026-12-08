@@ -14,6 +14,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
   static const _pageSize = 10;
   int _currentPage = 1;
   bool _loading = true;
+  String? _error;
   @override
   void initState() {
     super.initState();
@@ -24,7 +25,10 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     if (_tableScrollController.hasClients) {
       _tableScrollController.jumpTo(0);
     }
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final data = await widget.service.fetchHistory(filter: _filter);
       if (mounted) {
@@ -32,14 +36,26 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
           _data = data;
           _currentPage = 1;
           _loading = false;
+          _error = null;
         });
       }
-    } catch (e) {
+    } on ApiException catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _message(e.toString());
+          _error = error.message;
         });
+        _message(error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        const message =
+            'Riwayat pikap gagal dimuat. Periksa koneksi lalu coba lagi.';
+        setState(() {
+          _loading = false;
+          _error = message;
+        });
+        _message(message);
       }
     }
   }
@@ -239,24 +255,28 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
               ),
               const SizedBox(height: 12),
               if (_loading)
-                const Center(child: CircularProgressIndicator(color: _green)),
-              if (!_loading && items.isNotEmpty)
-                _historyTable(
-                  pageItems,
-                  total: items.length,
-                  start: pageStart + 1,
-                  end: pageStart + pageItems.length,
-                  pageCount: pageCount,
-                ),
-              if (!_loading && items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    'Tidak ada riwayat untuk filter ini.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: _muted),
+                const Center(child: CircularProgressIndicator(color: _green))
+              else if (_error != null)
+                _CourierErrorRetryCard(message: _error!, onRetry: _load)
+              else ...[
+                if (items.isNotEmpty)
+                  _historyTable(
+                    pageItems,
+                    total: items.length,
+                    start: pageStart + 1,
+                    end: pageStart + pageItems.length,
+                    pageCount: pageCount,
                   ),
-                ),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Tidak ada riwayat untuk filter ini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _muted),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

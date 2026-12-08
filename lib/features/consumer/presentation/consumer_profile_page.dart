@@ -10,9 +10,12 @@ import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../profile/presentation/profile_pages.dart';
 
-TextStyle _text(double size, FontWeight weight,
-        {Color color = GreenLoopColors.textInk, double height = 1.5}) =>
-    GreenLoopTypography.style(size, weight, color: color, height: height);
+TextStyle _text(
+  double size,
+  FontWeight weight, {
+  Color color = GreenLoopColors.textInk,
+  double height = 1.5,
+}) => GreenLoopTypography.style(size, weight, color: color, height: height);
 
 /// M26 · Profil Konsumen.
 ///
@@ -281,22 +284,32 @@ class _MenuCard extends StatelessWidget {
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0)
               const Divider(
-                  height: 1, thickness: 1, color: GreenLoopColors.cardBorder),
+                height: 1,
+                thickness: 1,
+                color: GreenLoopColors.cardBorder,
+              ),
             InkWell(
               onTap: items[i].onTap,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     GLIconTile(icon: items[i].icon, size: 34, iconSize: 17),
                     const SizedBox(width: 12),
                     Expanded(
-                      child:
-                          Text(items[i].label, style: _text(13, FontWeight.w500)),
+                      child: Text(
+                        items[i].label,
+                        style: _text(13, FontWeight.w500),
+                      ),
                     ),
-                    const Icon(LucideIcons.chevronRight,
-                        size: 16, color: GreenLoopColors.textInk),
+                    const Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: GreenLoopColors.textInk,
+                    ),
                   ],
                 ),
               ),
