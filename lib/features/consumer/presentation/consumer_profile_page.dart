@@ -74,7 +74,10 @@ class ConsumerProfilePage extends StatelessWidget {
           children: [
             const GLScreenHeader(title: 'Profil'),
             Expanded(
-              child: ListView(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
                 children: [
                   GLCard(
@@ -218,11 +221,16 @@ class ConsumerProfilePage extends StatelessWidget {
                   DeleteAccountAction(authService: _auth),
                 ],
               ),
+                ),
+              ),
             ),
-            Padding(
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: SizedBox(
-                height: 48,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: OutlinedButton.icon(
                   onPressed: () => _logout(context),
                   icon: const Icon(LucideIcons.logOut, size: 16),
@@ -244,6 +252,8 @@ class ConsumerProfilePage extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
               ),
             ),
           ],

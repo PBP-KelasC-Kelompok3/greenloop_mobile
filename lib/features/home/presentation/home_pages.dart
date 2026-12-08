@@ -20,69 +20,76 @@ class PublicHomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(title: const GreenLoopLogo(width: 170)),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Container(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: ListView(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: GreenLoopColors.deepForest,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'GreenLoop',
-                  style: TextStyle(
-                    color: GreenLoopColors.leaf,
-                    fontWeight: FontWeight.w700,
-                  ),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: GreenLoopColors.deepForest,
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                SizedBox(height: 10),
-                Text(
-                  'Ekonomi sirkular dimulai dari dapurmu.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'GreenLoop',
+                      style: TextStyle(
+                        color: GreenLoopColors.leaf,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Ekonomi sirkular dimulai dari dapurmu.',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Hubungkan limbah organik dengan penjemputan '
+                      'dan produk eco-enzyme.',
+                      style: TextStyle(
+                        color: Color(0xFFD8E6DA),
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 8),
-                Text(
-                  'Hubungkan limbah organik dengan penjemputan '
-                  'dan produk eco-enzyme.',
-                  style: TextStyle(
-                    color: Color(0xFFD8E6DA),
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 14),
+              LiveImpactDashboard(service: impactService),
+              const SizedBox(height: 18),
+              GreenLoopButton(
+                label: 'Masuk ke akun',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const LoginPage()),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              GreenLoopButton(
+                label: 'Buat akun',
+                secondary: true,
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RegisterPage(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          LiveImpactDashboard(service: impactService),
-          const SizedBox(height: 18),
-          GreenLoopButton(
-            label: 'Masuk ke akun',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          GreenLoopButton(
-            label: 'Buat akun',
-            secondary: true,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

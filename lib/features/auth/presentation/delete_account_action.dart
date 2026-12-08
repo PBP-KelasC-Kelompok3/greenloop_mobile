@@ -113,6 +113,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_submitting,
     child: AlertDialog(
+      constraints: const BoxConstraints(maxWidth: 480),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('Nonaktifkan akun?'),
       content: SingleChildScrollView(
         child: Column(

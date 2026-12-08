@@ -341,7 +341,10 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-        child: _loading && _profile == null
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: _loading && _profile == null
             ? const Center(child: CircularProgressIndicator(color: _green))
             : _error != null && _profile == null
             ? Padding(
@@ -608,6 +611,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                   ),
                 ],
               ),
+          ),
+        ),
       ),
     );
   }

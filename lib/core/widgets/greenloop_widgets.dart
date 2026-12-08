@@ -46,47 +46,67 @@ class GreenLoopButton extends StatelessWidget {
         : Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+              if (icon != null) ...[
+                Icon(icon, size: 18),
+                const SizedBox(width: 8),
+              ],
               // Figma: teks tombol 15 / SemiBold
               Flexible(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           );
 
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: secondary
-          ? OutlinedButton(
-              onPressed: effectiveOnPressed,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: secondaryLabel,
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: light ? Colors.white : GreenLoopColors.green700,
-                  width: 1.5,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52, maxHeight: 120),
+      child: SizedBox(
+        width: double.infinity,
+        child: secondary
+            ? OutlinedButton(
+                onPressed: effectiveOnPressed,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: secondaryLabel,
+                  backgroundColor: Colors.white,
+                  minimumSize: const Size(0, 52),
+                  maximumSize: const Size(double.infinity, 120),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  side: BorderSide(
+                    color: light ? Colors.white : GreenLoopColors.green700,
+                    width: 1.5,
+                  ),
+                  shape: shape,
                 ),
-                shape: shape,
+                child: content,
+              )
+            : FilledButton(
+                onPressed: effectiveOnPressed,
+                style: FilledButton.styleFrom(
+                  foregroundColor: primaryLabel,
+                  backgroundColor: light
+                      ? GreenLoopColors.lime
+                      : GreenLoopColors.green700,
+                  elevation: 0,
+                  minimumSize: const Size(0, 52),
+                  maximumSize: const Size(double.infinity, 120),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: shape,
+                ),
+                child: content,
               ),
-              child: content,
-            )
-          : FilledButton(
-              onPressed: effectiveOnPressed,
-              style: FilledButton.styleFrom(
-                foregroundColor: primaryLabel,
-                backgroundColor: light
-                    ? GreenLoopColors.lime
-                    : GreenLoopColors.green700,
-                elevation: 0,
-                shape: shape,
-              ),
-              child: content,
-            ),
+      ),
     );
   }
 }
@@ -150,9 +170,8 @@ class PageIntro extends StatelessWidget {
         const SizedBox(height: 7),
         Text(
           description,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: GreenLoopColors.textMuted,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: GreenLoopColors.textMuted),
         ),
       ],
     );
@@ -227,11 +246,10 @@ class FormFieldTile extends StatelessWidget {
         obscureText: obscureText,
         maxLines: obscureText ? 1 : maxLines,
         validator: validator,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(
-              color: GreenLoopColors.textInk,
-              fontWeight: FontWeight.w500,
-            ),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: GreenLoopColors.textInk,
+          fontWeight: FontWeight.w500,
+        ),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,

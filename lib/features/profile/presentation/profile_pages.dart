@@ -59,7 +59,11 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(width: 8),
             ],
           ),
-          body: ListView(
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: ListView(
+                key: const Key('profile-content-list'),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
             children: [
               _IdentityCard(
@@ -162,6 +166,8 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 4),
               DeleteAccountAction(authService: auth),
             ],
+          ),
+            ),
           ),
         );
       },
@@ -640,8 +646,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
     appBar: AppBar(title: const Text('Edit Profil')),
     body: Form(
       key: _formKey,
-      child: ListView(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            key: const Key('edit-profile-form-list'),
         children: [
           if (_errorMessage != null) ...[
             Container(
@@ -720,6 +730,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 : const Text('Simpan perubahan'),
           ),
         ],
+      ),
+        ),
       ),
     ),
   );

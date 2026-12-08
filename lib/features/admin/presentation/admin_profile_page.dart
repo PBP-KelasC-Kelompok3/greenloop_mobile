@@ -69,7 +69,10 @@ class AdminProfilePage extends StatelessWidget {
           ],
         ),
       ),
-      body: ListView(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
         children: [
           Container(
@@ -182,6 +185,8 @@ class AdminProfilePage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }
