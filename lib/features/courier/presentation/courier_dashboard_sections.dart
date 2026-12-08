@@ -1,6 +1,8 @@
 part of 'courier_page.dart';
 
+// Bagian tampilan dashboard: statistik, cuaca, status, dan daftar tugas.
 extension _CourierDashboardSections on _CourierDashboardPageState {
+  // Pilih ikon KPI dari label yang dikirim API.
   IconData _kpiIcon(String label) {
     final normalized = label.toLowerCase();
     if (normalized.contains('limbah') || normalized.contains('berat')) {
@@ -14,6 +16,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     return Icons.eco_outlined;
   }
 
+  // Grafik dan ringkasan statistik mengikuti rentang yang dipilih kurir.
   Widget _analyticsSection(Map<String, dynamic> data) {
     final kpis = data['kpis'] as List? ?? const [];
     final chart = data['chart'] as Map? ?? const {};
@@ -83,23 +86,27 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
         ),
         if (kpis.isNotEmpty) const SizedBox(height: 9),
         if (kpis.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in kpis.asMap().entries)
-                if (entry.value is Map)
-                  SizedBox(
-                    width: (MediaQuery.sizeOf(context).width - 44) / 2,
-                    child: _StatCard(
-                      value: '${(entry.value as Map)['value'] ?? '–'}',
-                      label: '${(entry.value as Map)['label'] ?? ''}',
-                      icon: _kpiIcon('${(entry.value as Map)['label'] ?? ''}'),
-                      highlighted: entry.key == 0,
-                      minHeight: 130,
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in kpis.asMap().entries)
+                  if (entry.value is Map)
+                    SizedBox(
+                      width: (constraints.maxWidth - 8) / 2,
+                      child: _StatCard(
+                        value: '${(entry.value as Map)['value'] ?? '–'}',
+                        label: '${(entry.value as Map)['label'] ?? ''}',
+                        icon: _kpiIcon(
+                          '${(entry.value as Map)['label'] ?? ''}',
+                        ),
+                        highlighted: entry.key == 0,
+                        minHeight: 130,
+                      ),
                     ),
-                  ),
-            ],
+              ],
+            ),
           ),
         if (bars.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -201,6 +208,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     );
   }
 
+  // Sapaan dan badge status di bagian atas dashboard.
   Widget _heading(UserProfile? user, CourierPlan? plan) {
     final name = user?.user.displayName ?? 'Kurir';
     return Column(
@@ -260,6 +268,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     );
   }
 
+  // Badge status dipakai untuk menunjukkan kondisi tugas secara ringkas.
   Widget _statusBadge({
     required String label,
     required Color background,
@@ -290,31 +299,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
-  Widget _approvalNotice() => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF4DE),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: const Row(
-      children: [
-        Icon(Icons.hourglass_top_rounded, color: Color(0xFFAA6B00), size: 19),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Akun Kurir menunggu persetujuan admin. Pickup belum dapat dimulai.',
-            style: TextStyle(
-              color: Color(0xFF77520C),
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-
+  // Kartu cuaca memakai ikon dan label yang sudah dipetakan model.
   Widget _weatherCard(CourierWeather weather) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
@@ -379,6 +364,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Toggle ini mengubah status bertugas melalui aksi server.
   Widget _dutyCard(CourierPlan plan) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 11, 12),
     decoration: BoxDecoration(
@@ -436,18 +422,11 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
             ),
           ],
         ),
-        if (!plan.isApproved)
-          const Padding(
-            padding: EdgeInsets.only(top: 7),
-            child: Text(
-              'Status bertugas dapat diaktifkan setelah akun disetujui admin.',
-              style: TextStyle(color: Colors.white, fontSize: 11, height: 1.45),
-            ),
-          ),
       ],
     ),
   );
 
+  // Ringkasan jumlah pickup, penyelesaian, estimasi, dan berat aktual.
   Widget _stats(int count, int done, double estimate, double weighed) => Row(
     children: [
       Expanded(
@@ -498,6 +477,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ],
   );
 
+  // Tampilkan hasil pickup selesai termasuk berat aktual yang tercatat.
   Widget _completedCard(CourierStop stop) => Container(
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
@@ -540,6 +520,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Keadaan kosong saat belum ada tugas untuk ditampilkan.
   Widget _emptyCard(String title, String subtitle) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
     decoration: BoxDecoration(
@@ -570,6 +551,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Keadaan gagal memuat disertai pesan yang bisa dipahami pengguna.
   Widget _errorCard(String message) => Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(12),

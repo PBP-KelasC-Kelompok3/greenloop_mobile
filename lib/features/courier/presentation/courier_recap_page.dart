@@ -7,6 +7,7 @@ class CourierRecapPage extends StatefulWidget {
   State<CourierRecapPage> createState() => _CourierRecapPageState();
 }
 
+// Mengelola rekap berat, pencarian, rentang tanggal, dan halaman data.
 class _CourierRecapPageState extends State<CourierRecapPage> {
   Map<String, dynamic>? _data;
   bool _loading = true;
@@ -23,6 +24,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     _load();
   }
 
+  // Ambil rekap sesuai filter yang sedang dipilih.
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
@@ -55,6 +57,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     super.dispose();
   }
 
+  // Pilih tanggal awal/akhir dan aktifkan rentang kustom.
   Future<void> _pickDate({required bool start}) async {
     final now = DateTime.now();
     final current = DateTime.tryParse(start ? _start : _end) ?? now;
@@ -306,6 +309,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
+  // Label tanggal pada kartu ringkasan mengikuti filter periode aktif.
   String get _periodLabel {
     if (_period != 'month') {
       return '${_data?['period_label'] ?? 'Periode ini'}';
@@ -321,6 +325,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     return '${format(DateTime(today.year, today.month, 1))} – ${format(lastDay)}';
   }
 
+  // Tombol ini menampilkan dan membuka pemilih tanggal kustom.
   Widget _dateRangeButton({
     required String label,
     required VoidCallback onPressed,
@@ -355,12 +360,14 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ),
   );
 
+  // Tanggal ISO ditampilkan dengan format lokal yang lebih mudah dibaca.
   String _displayDate(String value) {
     final date = DateTime.tryParse(value);
     if (date == null) return value;
     return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}';
   }
 
+  // Satu kartu riwayat berat dari hasil rekap API.
   Widget _logCard(Map<String, dynamic> item) {
     final status = '${item['status'] ?? ''}';
     final actual = item['actual_kg'];
@@ -480,6 +487,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
+  // Badge konsisten untuk status pickup pada kartu rekap.
   Widget _historyStatus(String status) {
     final (label, foreground, background) = switch (status) {
       'scheduled' => (

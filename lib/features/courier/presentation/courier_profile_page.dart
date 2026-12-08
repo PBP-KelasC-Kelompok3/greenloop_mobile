@@ -12,6 +12,7 @@ class CourierProfilePage extends StatefulWidget {
   State<CourierProfilePage> createState() => _CourierProfilePageState();
 }
 
+// Mengelola data akun, validasi profil, dan penggantian kata sandi.
 class _CourierProfilePageState extends State<CourierProfilePage> {
   Map<String, dynamic>? _profile;
   String? _joined;
@@ -22,6 +23,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   final _oldPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _profileFormKey = GlobalKey<FormState>();
+  final _passwordFormKey = GlobalKey<FormState>();
   String _vehicle = 'pickup_bak';
   bool _editingProfile = false;
   bool _changingPassword = false;
@@ -76,6 +79,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     super.dispose();
   }
 
+  // Format tanggal bergabung dengan nama bulan berbahasa Indonesia.
   String get _joinedLabel {
     final date = DateTime.tryParse(_joined ?? '');
     if (date == null) return 'Bergabung';
@@ -96,7 +100,105 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     return 'Bergabung ${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
+  // Tombol simpan aktif hanya bila ada nilai profil yang benar-benar berubah.
+  bool get _profileChanged {
+    final profile = _profile;
+    if (profile == null) return false;
+    return _nameController.text.trim() !=
+            (profile['full_name'] ?? '').toString().trim() ||
+        _usernameController.text.trim() !=
+            (profile['username'] ?? '').toString().trim() ||
+        _emailController.text.trim() !=
+            (profile['email'] ?? '').toString().trim() ||
+        _plateController.text.trim() !=
+            (profile['plate_number'] ?? '').toString().trim() ||
+        _vehicle != (profile['vehicle_type'] ?? 'pickup_bak').toString();
+  }
+
+  // Gabungkan validasi field untuk menentukan kesiapan simpan profil.
+  bool get _profileValid =>
+      _validateName(_nameController.text) == null &&
+      _validateUsername(_usernameController.text) == null &&
+      _validateEmail(_emailController.text) == null &&
+      _validatePlate(_plateController.text) == null &&
+      _vehicle.isNotEmpty;
+
+  // Semua kolom kata sandi wajib valid sebelum permintaan dikirim.
+  bool get _passwordValid =>
+      _oldPasswordController.text.isNotEmpty &&
+      _validateNewPassword(_newPasswordController.text) == null &&
+      _validatePasswordConfirmation(_confirmPasswordController.text) == null;
+
+  // Validator menjaga format data sebelum tombol simpan dapat digunakan.
+  String? _validateName(String? value) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'Nama lengkap wajib diisi.';
+    if (name.length > 150) return 'Nama lengkap maksimal 150 karakter.';
+    if (!RegExp(r"^[\p{L}][\p{L}\s'.-]*$", unicode: true).hasMatch(name)) {
+      return 'Nama lengkap hanya boleh berisi huruf, spasi, tanda hubung, apostrof, atau titik.';
+    }
+    return null;
+  }
+
+  // Username mengikuti karakter yang diterima backend Django.
+  String? _validateUsername(String? value) {
+    final username = value?.trim() ?? '';
+    if (username.isEmpty) return 'Username wajib diisi.';
+    if (username.length > 150) return 'Username maksimal 150 karakter.';
+    if (!RegExp(r'^[\p{L}\p{N}_@.+-]+$', unicode: true).hasMatch(username)) {
+      return 'Username hanya boleh berisi huruf, angka, dan karakter . _ @ + -.';
+    }
+    return null;
+  }
+
+  // Tolak email kosong atau tanpa format alamat yang wajar.
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'Email wajib diisi.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return 'Format email tidak valid.';
+    }
+    return null;
+  }
+
+  // Validasi pola plat Indonesia sederhana sebelum dikirim ke server.
+  String? _validatePlate(String? value) {
+    final plate = value?.trim() ?? '';
+    if (plate.isEmpty) return 'Plat nomor wajib diisi.';
+    if (!RegExp(r'^[A-Za-z]{1,2}\s?\d{1,4}\s?[A-Za-z]{0,3}$').hasMatch(plate)) {
+      return 'Format plat nomor tidak valid. Contoh: B 1234 KZT.';
+    }
+    return null;
+  }
+
+  // Kata sandi baru harus cukup panjang dan berbeda dari kata sandi lama.
+  String? _validateNewPassword(String? value) {
+    final password = value ?? '';
+    if (password.isEmpty) return 'Kata sandi baru wajib diisi.';
+    if (password.length < 8) return 'Kata sandi minimal 8 karakter.';
+    if (password == _oldPasswordController.text) {
+      return 'Kata sandi baru harus berbeda dari kata sandi saat ini.';
+    }
+    return null;
+  }
+
+  // Konfirmasi harus sama persis dengan kata sandi baru.
+  String? _validatePasswordConfirmation(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Konfirmasi kata sandi wajib diisi.';
+    }
+    if (value != _newPasswordController.text) {
+      return 'Kata sandi baru tidak sama.';
+    }
+    return null;
+  }
+
+  // Simpan profil ke server lalu segarkan data akun aktif.
   Future<void> _saveProfile() async {
+    if (!(_profileFormKey.currentState?.validate() ?? false) ||
+        !_profileChanged) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       await widget.service.updateCourierProfile({
@@ -120,7 +222,9 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     }
   }
 
+  // Kirim kata sandi lama dan baru setelah seluruh field lolos validasi.
   Future<void> _savePassword() async {
+    if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
       await widget.service.changePassword({
@@ -143,6 +247,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     }
   }
 
+  // Pilih foto dari galeri lalu unggah; pembatalan tidak mengubah profil.
   Future<void> _photo() async {
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -164,6 +269,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     }
   }
 
+  // Minta konfirmasi sebelum menghapus sesi dan kembali ke halaman awal.
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -319,60 +425,84 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                     expanded: _editingProfile,
                     onChanged: (value) =>
                         setState(() => _editingProfile = value),
-                    child: Column(
-                      children: [
-                        _profileInput('Nama lengkap', _nameController),
-                        _profileInput('Username', _usernameController),
-                        _profileInput(
-                          'Email',
-                          _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        _profileInput('Plat nomor', _plateController),
-                        DropdownButtonFormField<String>(
-                          initialValue: _vehicle,
-                          decoration: _profileInputDecoration('Jenis armada'),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'pickup_bak',
-                              child: Text(
-                                'Pickup Bak',
-                                style: TextStyle(
-                                  color: _ink,
-                                  fontFamily: GreenLoopTypography.fontFamily,
-                                  fontSize: 13,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'motor_box',
-                              child: Text(
-                                'Motor Box',
-                                style: TextStyle(
-                                  color: _ink,
-                                  fontFamily: GreenLoopTypography.fontFamily,
-                                  fontSize: 13,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ],
-                          style: const TextStyle(
-                            fontFamily: GreenLoopTypography.fontFamily,
-                            color: _ink,
-                            fontSize: 13,
-                            height: 1.3,
-                            fontWeight: FontWeight.w400,
+                    child: Form(
+                      key: _profileFormKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: Column(
+                        children: [
+                          _profileInput(
+                            'Nama lengkap',
+                            _nameController,
+                            validator: _validateName,
                           ),
-                          onChanged: (value) =>
-                              setState(() => _vehicle = value ?? _vehicle),
-                        ),
-                        const SizedBox(height: 12),
-                        _profileSubmit('Simpan Perubahan', _saveProfile),
-                      ],
+                          _profileInput(
+                            'Username',
+                            _usernameController,
+                            validator: _validateUsername,
+                          ),
+                          _profileInput(
+                            'Email',
+                            _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            validator: _validateEmail,
+                          ),
+                          _profileInput(
+                            'Plat nomor',
+                            _plateController,
+                            validator: _validatePlate,
+                          ),
+                          DropdownButtonFormField<String>(
+                            initialValue: _vehicle,
+                            decoration: _profileInputDecoration('Jenis armada'),
+                            validator: (value) => value == null || value.isEmpty
+                                ? 'Jenis armada wajib dipilih.'
+                                : null,
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'pickup_bak',
+                                child: Text(
+                                  'Pickup Bak',
+                                  style: TextStyle(
+                                    color: _ink,
+                                    fontFamily: GreenLoopTypography.fontFamily,
+                                    fontSize: 13,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'motor_box',
+                                child: Text(
+                                  'Motor Box',
+                                  style: TextStyle(
+                                    color: _ink,
+                                    fontFamily: GreenLoopTypography.fontFamily,
+                                    fontSize: 13,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            style: const TextStyle(
+                              fontFamily: GreenLoopTypography.fontFamily,
+                              color: _ink,
+                              fontSize: 13,
+                              height: 1.3,
+                              fontWeight: FontWeight.w400,
+                            ),
+                            onChanged: (value) =>
+                                setState(() => _vehicle = value ?? _vehicle),
+                          ),
+                          const SizedBox(height: 12),
+                          _profileSubmit(
+                            'Simpan Perubahan',
+                            _saveProfile,
+                            enabled: _profileChanged && _profileValid,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -383,35 +513,49 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                     expanded: _changingPassword,
                     onChanged: (value) =>
                         setState(() => _changingPassword = value),
-                    child: Column(
-                      children: [
-                        _passwordInput(
-                          'Kata sandi saat ini',
-                          _oldPasswordController,
-                          visible: _showOldPassword,
-                          onToggle: () => setState(
-                            () => _showOldPassword = !_showOldPassword,
+                    child: Form(
+                      key: _passwordFormKey,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: Column(
+                        children: [
+                          _passwordInput(
+                            'Kata sandi saat ini',
+                            _oldPasswordController,
+                            validator: (value) => value == null || value.isEmpty
+                                ? 'Kata sandi saat ini wajib diisi.'
+                                : null,
+                            visible: _showOldPassword,
+                            onToggle: () => setState(
+                              () => _showOldPassword = !_showOldPassword,
+                            ),
                           ),
-                        ),
-                        _passwordInput(
-                          'Kata sandi baru',
-                          _newPasswordController,
-                          visible: _showNewPassword,
-                          onToggle: () => setState(
-                            () => _showNewPassword = !_showNewPassword,
+                          _passwordInput(
+                            'Kata sandi baru',
+                            _newPasswordController,
+                            validator: _validateNewPassword,
+                            visible: _showNewPassword,
+                            onToggle: () => setState(
+                              () => _showNewPassword = !_showNewPassword,
+                            ),
                           ),
-                        ),
-                        _passwordInput(
-                          'Ulangi kata sandi baru',
-                          _confirmPasswordController,
-                          visible: _showConfirmPassword,
-                          onToggle: () => setState(
-                            () => _showConfirmPassword = !_showConfirmPassword,
+                          _passwordInput(
+                            'Ulangi kata sandi baru',
+                            _confirmPasswordController,
+                            validator: _validatePasswordConfirmation,
+                            visible: _showConfirmPassword,
+                            onToggle: () => setState(
+                              () =>
+                                  _showConfirmPassword = !_showConfirmPassword,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        _profileSubmit('Ganti Kata Sandi', _savePassword),
-                      ],
+                          const SizedBox(height: 12),
+                          _profileSubmit(
+                            'Ganti Kata Sandi',
+                            _savePassword,
+                            enabled: _passwordValid,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -554,15 +698,19 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     ),
   );
 
+  // Field profil berbagi dekorasi dan validator dari halaman pemanggil.
   Widget _profileInput(
     String label,
     TextEditingController controller, {
     TextInputType? keyboardType,
+    String? Function(String?)? validator,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: TextField(
+    child: TextFormField(
       controller: controller,
       keyboardType: keyboardType,
+      validator: validator,
+      onChanged: (_) => setState(() {}),
       textAlignVertical: TextAlignVertical.center,
       style: GreenLoopTypography.style(
         13,
@@ -574,16 +722,20 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     ),
   );
 
+  // Field kata sandi menyatukan toggle tampil/sembunyi dan validasi input.
   Widget _passwordInput(
     String label,
     TextEditingController controller, {
     required bool visible,
     required VoidCallback onToggle,
+    String? Function(String?)? validator,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: TextField(
+    child: TextFormField(
       controller: controller,
       obscureText: !visible,
+      validator: validator,
+      onChanged: (_) => setState(() {}),
       textAlignVertical: TextAlignVertical.center,
       style: GreenLoopTypography.style(
         13,
@@ -605,13 +757,19 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     ),
   );
 
-  Widget _profileSubmit(String label, VoidCallback onPressed) => SizedBox(
+  Widget _profileSubmit(
+    String label,
+    VoidCallback onPressed, {
+    bool enabled = true,
+  }) => SizedBox(
     width: double.infinity,
     height: 45,
     child: FilledButton(
-      onPressed: _saving ? null : onPressed,
+      onPressed: _saving || !enabled ? null : onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: _green,
+        disabledBackgroundColor: const Color(0xFFD4DAD4),
+        disabledForegroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

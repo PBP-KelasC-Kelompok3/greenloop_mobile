@@ -7,6 +7,7 @@ class CourierHistoryPage extends StatefulWidget {
   State<CourierHistoryPage> createState() => _CourierHistoryPageState();
 }
 
+// Mengelola filter status, unduhan CSV, dan pagination riwayat pickup.
 class _CourierHistoryPageState extends State<CourierHistoryPage> {
   Map<String, dynamic>? _data;
   String _filter = 'all';
@@ -20,6 +21,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     _load();
   }
 
+  // Muat ulang riwayat saat filter berubah dan reset ke halaman pertama.
   Future<void> _load() async {
     if (_tableScrollController.hasClients) {
       _tableScrollController.jumpTo(0);
@@ -53,6 +55,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
   void _message(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  // Ekspor seluruh baris hasil filter ke berkas CSV.
   Future<void> _exportCsv() async {
     final rows = _data?['items'] as List? ?? const [];
     if (rows.isEmpty) {
@@ -264,6 +267,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
+  // Tabel lebar tetap dapat digeser horizontal pada layar sempit.
   Widget _historyTable(
     List<dynamic> items, {
     required int total,
@@ -388,6 +392,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
+  // Samakan warna dan label status dari kode API untuk riwayat.
   Widget _statusBadge(String status) {
     final (background, foreground) = switch (status) {
       'Selesai' => (const Color(0xFFE6F2E4), const Color(0xFF2E6B3A)),
@@ -428,6 +433,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
+  // Kontrol halaman membatasi jumlah baris yang ditampilkan sekaligus.
   Widget _pageControls(int pageCount) {
     final visiblePages = <int>{1, pageCount};
     for (var page = _currentPage - 1; page <= _currentPage + 1; page++) {
@@ -523,6 +529,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
+  // Ubah tanggal ISO dari API menjadi format singkat untuk tabel.
   String _historyDate(Object? raw) {
     final parsed = DateTime.tryParse('$raw');
     if (parsed == null) return '${raw ?? '—'}';
@@ -543,6 +550,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     return '${parsed.day} ${months[parsed.month - 1]}';
   }
 
+  // Petakan status internal API ke label yang terlihat di aplikasi.
   String _status(String status) => switch (status) {
     'scheduled' => 'Dijadwalkan',
     'ongoing' => 'Dalam perjalanan',
