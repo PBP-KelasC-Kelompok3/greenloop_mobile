@@ -30,7 +30,8 @@ const Color _page = GreenLoopColors.mint;
 const Color _line = Color(0xFFC0CCBB);
 const Color _routeGreen = GreenLoopColors.forest2;
 
-enum CourierPageMode { dashboard, route, recap, history, profile }
+// Mengatur halaman kurir yang ditampilkan di dalam navigasi utama.
+enum CourierPageMode { dashboard, route, recap, profile }
 
 class CourierDashboardPage extends StatefulWidget {
   const CourierDashboardPage({
@@ -66,21 +67,13 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   final MapController _routeMapController = MapController();
   final Map<int, TextEditingController> _weightInputs = {};
 
+  // State pusat untuk data rute, lokasi aktif, dan aksi pickup.
   @override
   void initState() {
     super.initState();
     final api = widget.authService?.apiClient;
     final courierProfile = widget.authService?.currentUser?.courierProfile;
     _service = api == null ? null : CourierService(api, courierProfile);
-    if (courierProfile != null) {
-      _plan = CourierPlan(
-        stops: const [],
-        isOnDuty: courierProfile.isOnDuty ?? false,
-        isApproved: courierProfile.isApproved ?? false,
-        plateNumber: courierProfile.plateNumber ?? '',
-        vehicleType: courierProfile.vehicleType ?? '',
-      );
-    }
     if (widget.mode == CourierPageMode.dashboard ||
         widget.mode == CourierPageMode.route) {
       _load();
@@ -88,11 +81,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (widget.mode == CourierPageMode.dashboard) {
       _loadDashboard();
     }
-    if (widget.mode == CourierPageMode.route) {
-      _startLocationTracking();
-    }
   }
 
+  // Hentikan stream lokasi dan lepas controller saat halaman ditutup.
   @override
   void dispose() {
     _positionSubscription?.cancel();
@@ -102,60 +93,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     super.dispose();
   }
 
-  Future<void> _startLocationTracking() async {
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (mounted) {
-          setState(
-            () => _locationNote = 'Aktifkan lokasi perangkat untuk memperbarui rute dari posisimu.',
-          );
-        }
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (!mounted) return;
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        setState(() {
-          _locationDeniedForever =
-              permission == LocationPermission.deniedForever;
-          _locationNote = _locationDeniedForever
-              ? 'Izin lokasi diblokir. Aktifkan izin lokasi untuk GreenLoop di pengaturan perangkat atau browser.'
-              : 'Izinkan akses lokasi agar rute dihitung dari posisimu.';
-        });
-        return;
-      }
-      setState(() => _locationDeniedForever = false);
-      _positionSubscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 150,
-        ),
-      ).listen(_onRoutePosition);
-      try {
-        await _onRoutePosition(
-          await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              timeLimit: Duration(seconds: 20),
-            ),
-          ),
-        );
-      } catch (_) {
-        // GPS will update the route when the first stream position arrives.
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _locationNote = 'Lokasimu belum bisa ditemukan. Rute tetap menampilkan urutan titik jemput.',
-        );
-      }
-    }
-  }
-
+  // Perbarui rute setelah kurir berpindah cukup jauh atau cukup lama.
   Future<void> _onRoutePosition(Position position) async {
     if (_service == null || !mounted) return;
     final previous = _lastRoutePosition;
@@ -196,6 +134,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Ambil statistik terpisah agar gangguan rekap tidak memutus data rute.
   Future<void> _loadDashboard() async {
     if (_service == null) return;
     try {
@@ -206,6 +145,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Muat plan awal dan bedakan error API dari gangguan koneksi umum.
   Future<void> _load() async {
     if (_service == null) {
       setState(() {
@@ -225,7 +165,21 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _plan = plan;
         _loading = false;
       });
+      // The role shell rebuilds this page when the courier returns to the
+      // Route tab, so the in-memory GPS position from the previous visit is
+      // gone. Read it again after the route data is ready to restore distance
+      // and proximity verification without requiring a manual map refresh.
+      if (widget.mode == CourierPageMode.route) {
+        unawaited(_refreshFromLocation());
+      }
     } on ApiException catch (error) {
+      if (error.statusCode == 403 && widget.authService != null) {
+        try {
+          await widget.authService!.fetchProfile();
+        } catch (_) {
+          // Preserve the route request's original 403 message below.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _error = error.message;
@@ -240,6 +194,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Minta izin lokasi, ambil posisi terbaru, lalu hitung ulang rute.
   Future<void> _refreshFromLocation() async {
     if (_refreshingLocation) return;
     if (_service == null) {
@@ -248,12 +203,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
     setState(() => _refreshingLocation = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        _message(
-          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
-        );
-        return;
-      }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -269,7 +218,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                 : 'Izin lokasi diperlukan untuk menghitung ulang rute.';
           });
         }
-        if (blockedForever) {
+        if (blockedForever || kIsWeb) {
           _showLocationSettingsPrompt();
         } else {
           _message('Izin lokasi diperlukan untuk menghitung ulang rute.');
@@ -277,6 +226,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         return;
       }
 
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _message(
+          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
+        );
+        return;
+      }
       if (mounted) setState(() => _locationDeniedForever = false);
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -284,6 +239,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      _positionSubscription ??= Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 150,
+        ),
+      ).listen(_onRoutePosition);
       _lastRoutePosition = position;
       _lastRouteFetchAt = DateTime.now();
       if (mounted) {
@@ -313,6 +274,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Beri jalan pintas ke pengaturan jika izin lokasi ditolak permanen.
   void _showLocationSettingsPrompt() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -329,6 +291,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       );
   }
 
+  // Web membuka instruksi izin browser; perangkat membuka pengaturan aplikasi.
   Future<void> _openLocationSettings() async {
     if (kIsWeb) {
       _message(
@@ -352,6 +315,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Simpan perubahan status bertugas ke server.
   Future<void> _changeDuty(bool value) async {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
@@ -378,6 +342,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Tandai perjalanan menuju mitra sebagai dimulai.
   Future<void> _startPickup(CourierStop stop) async {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
@@ -400,6 +365,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Validasi berat dan lokasi sebelum mengirim penyelesaian pickup.
   Future<void> _finishPickup(CourierStop stop, {String? weightInput}) async {
     final weight =
         weightInput ??
@@ -439,12 +405,19 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
         );
       }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 25),
-        ),
-      );
+      final cachedPosition = _lastRoutePosition;
+      final cachedAt = _lastRouteFetchAt;
+      final position = cachedPosition != null &&
+              cachedAt != null &&
+              DateTime.now().difference(cachedAt) <=
+                  const Duration(seconds: 60)
+          ? cachedPosition
+          : await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.high,
+                timeLimit: Duration(seconds: 25),
+              ),
+            );
       final plan = await _service!.finishPickup(
         id: stop.id,
         weightKg: weight.replaceAll(',', '.'),
@@ -471,6 +444,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Hindari setState setelah widget dilepas dari tree.
   void _update(VoidCallback callback) {
     if (mounted) setState(callback);
   }
@@ -481,13 +455,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // Pilih halaman turunan sesuai mode sebelum menyusun shell dashboard.
   @override
   Widget build(BuildContext context) {
     if (_service != null && widget.mode == CourierPageMode.recap) {
       return CourierRecapPage(service: _service);
-    }
-    if (_service != null && widget.mode == CourierPageMode.history) {
-      return CourierHistoryPage(service: _service);
     }
     if (_service != null &&
         widget.mode == CourierPageMode.profile &&
@@ -516,7 +488,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: RefreshIndicator(
               color: _green,
               onRefresh: _load,
@@ -534,7 +506,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       ),
                     )
                   else if (_plan != null) ...[
-                    if (!_plan!.isApproved) _approvalNotice(),
                     if (widget.mode == CourierPageMode.route) _dutyCard(_plan!),
                     if (widget.mode == CourierPageMode.dashboard) ...[
                       if (_plan!.weather case final weather?) ...[
@@ -582,7 +553,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                                   fontSize: 11,
                                 ),
                               ),
-                              if (_locationDeniedForever)
+                              if (_locationDeniedForever || kIsWeb)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton.icon(

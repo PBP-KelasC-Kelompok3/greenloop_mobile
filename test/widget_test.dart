@@ -15,7 +15,9 @@ import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
 import 'package:greenloop_mobile/features/auth/presentation/courier_pending_page.dart';
 import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/consumer/presentation/consumer_profile_page.dart';
+import 'package:greenloop_mobile/features/consumer/presentation/consumer_shop_pages.dart';
 import 'package:greenloop_mobile/features/home/presentation/home_pages.dart';
+import 'package:greenloop_mobile/features/impact/data/live_impact_service.dart';
 import 'package:greenloop_mobile/features/mitra/presentation/mitra_edit_profile_page.dart';
 import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dart';
 import 'package:http/http.dart' as http;
@@ -152,7 +154,10 @@ Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
       ? find.byTooltip('Keluar')
       : find.text('Keluar');
   if (logoutButton.evaluate().isEmpty) {
-    final scrollViews = [find.byType(ListView), find.byType(SingleChildScrollView)];
+    final scrollViews = [
+      find.byType(ListView),
+      find.byType(SingleChildScrollView),
+    ];
     for (final scrollView in scrollViews) {
       if (scrollView.evaluate().isEmpty) continue;
       final scrollables = find.descendant(
@@ -346,6 +351,7 @@ void main() {
               'courier_profile': {
                 'plate_number': 'B 1234 KZT',
                 'vehicle_type': 'Motor Box',
+                'is_approved': true,
               },
             },
             'csrf_token': 'new-csrf',
@@ -382,10 +388,12 @@ void main() {
   });
 
   testWidgets('registration fields follow selected role', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: RegisterPage()));
 
     expect(find.text('Admin'), findsNothing);
-
     await tester.tap(find.byKey(const Key('register-role-mitra')));
     await tester.pumpAndSettle();
 
@@ -410,6 +418,11 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 1400));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Kurir'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('register-role-courier')));
     await tester.pumpAndSettle();
 
@@ -454,6 +467,20 @@ void main() {
           headers: {'content-type': 'application/json'},
         );
       }
+      if (request.url.path == '/katalog/api/orders/') {
+        return http.Response(
+          jsonEncode(<Object>[]),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path == '/katalog/api/reviews/') {
+        return http.Response(
+          jsonEncode({'reviews': <Object>[]}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       return http.Response('Not found', 404);
     });
 
@@ -485,18 +512,85 @@ void main() {
 
     expect(find.byType(RegisterPage), findsNothing);
     expect(find.byType(RoleNavigationPage), findsOneWidget);
-    expect(find.text('Ruang Consumer di GreenLoop'), findsOneWidget);
+    expect(find.byType(ConsumerDashboardPage), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ConsumerDashboardPage),
+        matching: find.text('Beranda'),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('public home displays Live Impact placeholder', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: PublicHomePage()));
+  testWidgets('public home displays Live Impact data from API', (tester) async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/impact/') {
+        return http.Response(
+          jsonEncode({
+            'total_waste_kg': 1250.0,
+            'carbon_reduction_kg': 625.0,
+            'partner_count': 12,
+            'completed_pickups': 8,
+            'points_per_kg': 5,
+            'monthly': [
+              {'label': 'Jul', 'year': 2026, 'month': 7, 'kg': 0, 'percent': 0},
+              {'label': 'Agu', 'year': 2026, 'month': 8, 'kg': 0, 'percent': 0},
+              {
+                'label': 'Sep',
+                'year': 2026,
+                'month': 9,
+                'kg': 250,
+                'percent': 25,
+              },
+              {
+                'label': 'Okt',
+                'year': 2026,
+                'month': 10,
+                'kg': 0,
+                'percent': 0,
+              },
+              {
+                'label': 'Nov',
+                'year': 2026,
+                'month': 11,
+                'kg': 0,
+                'percent': 0,
+              },
+              {
+                'label': 'Des',
+                'year': 2026,
+                'month': 12,
+                'kg': 1000,
+                'percent': 100,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+    final impactService = LiveImpactService(
+      apiClient: ApiClient(client: mockClient),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: PublicHomePage(impactService: impactService)),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('Live Impact'), findsOneWidget);
-    expect(find.textContaining('endpoint Live Impact'), findsOneWidget);
+    expect(find.text('1.250 kg'), findsOneWidget);
+    expect(find.text('625 kg CO₂e'), findsOneWidget);
     expect(find.textContaining('12.480'), findsNothing);
 
     final loginButton = find.text('Masuk ke akun');
-    await tester.ensureVisible(loginButton);
+    await tester.scrollUntilVisible(
+      loginButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(loginButton);
     await tester.pumpAndSettle();
 
@@ -794,6 +888,7 @@ void main() {
               'courier_profile': {
                 'plate_number': 'B 9999 KZT',
                 'vehicle_type': 'motor_box',
+                'is_approved': true,
               },
             }),
             200,

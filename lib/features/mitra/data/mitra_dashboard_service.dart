@@ -15,6 +15,7 @@ class MitraActivePickup {
     required this.status,
     required this.statusLabel,
     this.courierName,
+    this.cancellationReason = '',
   });
 
   final int id;
@@ -26,6 +27,7 @@ class MitraActivePickup {
   final String status;
   final String statusLabel;
   final String? courierName;
+  final String cancellationReason;
 
   String get code => 'PK-${id.toString().padLeft(4, '0')}';
 
@@ -40,6 +42,7 @@ class MitraActivePickup {
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
         courierName: json['courier_name'] as String?,
+        cancellationReason: json['cancellation_reason'] as String? ?? '',
       );
 
   factory MitraActivePickup.fromHistory(MitraPickupItem item) =>
@@ -53,12 +56,14 @@ class MitraActivePickup {
         status: item.status,
         statusLabel: item.statusLabel,
         courierName: item.courierName,
+        cancellationReason: item.cancellationReason,
       );
 }
 
 class MitraDashboardSummary {
   const MitraDashboardSummary({
     required this.points,
+    required this.lifetimePoints,
     required this.currentTier,
     required this.nextTier,
     required this.targetPoints,
@@ -70,6 +75,7 @@ class MitraDashboardSummary {
   });
 
   final int points;
+  final int lifetimePoints;
   final String currentTier;
   final String nextTier;
   final int targetPoints;
@@ -83,6 +89,9 @@ class MitraDashboardSummary {
     final pickupJson = json['active_pickup'];
     return MitraDashboardSummary(
       points: json['points'] as int? ?? 0,
+      lifetimePoints:
+          json['lifetime_points'] as int? ?? json['total_earned_points'] as int? ??
+          json['points'] as int? ?? 0,
       currentTier: json['current_tier'] as String? ?? 'Bronze',
       nextTier: json['next_tier'] as String? ?? 'Silver',
       targetPoints: json['target_points'] as int? ?? 1000,

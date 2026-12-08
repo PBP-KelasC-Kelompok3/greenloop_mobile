@@ -783,7 +783,7 @@ void main() {
       );
 
       final history = tester.getTopLeft(find.text('Riwayat Poin'));
-      final points = tester.getTopLeft(find.text('Saldo Waste Points'));
+      final points = tester.getTopLeft(find.text('Saldo tersedia'));
       expect(history.dx, greaterThan(points.dx + 300));
       expect(find.text('Setoran PK-0931 · 35,2 kg').hitTestable(), findsOne);
     });

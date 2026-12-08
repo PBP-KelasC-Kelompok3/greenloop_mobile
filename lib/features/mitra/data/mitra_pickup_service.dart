@@ -11,6 +11,7 @@ class MitraPickupItem {
     required this.estimatedWeight,
     this.actualWeight,
     this.courierName,
+    this.wasteTypes = const [],
     required this.pickupDate,
     required this.timeSlot,
     required this.vehicle,
@@ -19,11 +20,13 @@ class MitraPickupItem {
     this.points,
     this.notes = '',
     this.photoUrl,
+    this.cancellationReason = '',
   });
 
   final int id;
   final String wasteType;
   final String wasteTypeLabel;
+  final List<String> wasteTypes;
   final double estimatedWeight;
   final double? actualWeight;
   final String? courierName;
@@ -35,6 +38,7 @@ class MitraPickupItem {
   final int? points;
   final String notes;
   final String? photoUrl;
+  final String cancellationReason;
 
   int get pointsEarned {
     if (points != null) return points!;
@@ -53,6 +57,10 @@ class MitraPickupItem {
         id: json['id'] as int,
         wasteType: json['waste_type'] as String? ?? '',
         wasteTypeLabel: json['waste_type_label'] as String? ?? 'Limbah organik',
+        wasteTypes: (json['waste_types'] as List<dynamic>?)
+                ?.whereType<String>()
+                .toList(growable: false) ??
+            [json['waste_type'] as String? ?? ''],
         estimatedWeight: (json['estimated_weight'] as num).toDouble(),
         actualWeight: (json['actual_weight'] as num?)?.toDouble(),
         courierName: json['courier_name'] as String?,
@@ -64,6 +72,7 @@ class MitraPickupItem {
         points: (json['points'] as num?)?.toInt(),
         notes: json['notes'] as String? ?? '',
         photoUrl: json['photo_url'] as String?,
+        cancellationReason: json['cancellation_reason'] as String? ?? '',
       );
 }
 
@@ -124,7 +133,7 @@ class MitraPickupService {
     required int pickupId,
     required DateTime date,
     required String timeSlot,
-    required String wasteType,
+    required List<String> wasteTypes,
     required String estimatedWeight,
     required String vehicle,
     String notes = '',
@@ -134,7 +143,8 @@ class MitraPickupService {
     final fields = <String, String>{
       'pickup_date': _formatDate(date),
       'pickup_time_slot': timeSlot,
-      'waste_type': wasteType,
+      'waste_type': wasteTypes.first,
+      'waste_types': jsonEncode(wasteTypes),
       'estimated_weight': estimatedWeight,
       'armada': vehicle,
       'notes': notes,

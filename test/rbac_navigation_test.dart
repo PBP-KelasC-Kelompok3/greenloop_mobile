@@ -8,9 +8,24 @@ import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
 import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 class MockTestAuthService extends AuthService {
-  MockTestAuthService({this.mockUser}) : super(apiClient: ApiClient());
+  MockTestAuthService({this.mockUser})
+    : super(
+        apiClient: ApiClient(
+          client: MockClient(
+            (_) async => http.Response(
+              '{}',
+              200,
+              headers: {'content-type': 'application/json'},
+            ),
+          ),
+        ),
+      ) {
+    currentUserNotifier.value = mockUser;
+  }
 
   UserProfile? mockUser;
   bool logoutCalled = false;
@@ -22,16 +37,22 @@ class MockTestAuthService extends AuthService {
   @override
   bool get isAuthenticated => mockUser != null;
 
+  void setMockUser(UserProfile? user) {
+    mockUser = user;
+    currentUserNotifier.value = user;
+  }
+
   @override
   Future<UserProfile> fetchProfile() async {
     fetchProfileCalled = true;
+    currentUserNotifier.value = mockUser;
     return mockUser!;
   }
 
   @override
   Future<LogoutResult> logout() async {
     logoutCalled = true;
-    mockUser = null;
+    setMockUser(null);
     return const LogoutResult(
       serverSucceeded: true,
       cookieCleanupStatus: SessionCookieCleanupStatus.cleared,
@@ -82,6 +103,27 @@ void main() {
       expect(find.text('Reward'), findsNothing);
       expect(find.text('Rute'), findsNothing);
       expect(find.text('Pikap'), findsNothing);
+    });
+
+    testWidgets('Desktop menggunakan navigation rail tanpa mengubah role', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GreenLoopTheme.light,
+          home: const RoleNavigationPage(role: UserRole.consumer),
+        ),
+      );
+
+      expect(find.byType(GLRoleNavigationRail), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.text('Katalog'), findsOneWidget);
+      expect(find.text('Keranjang'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Role Mitra mendapatkan navigasi Mitra', (tester) async {
@@ -219,6 +261,54 @@ void main() {
       expect(find.byType(GLTabBar), findsNothing);
       expect(find.text('Pikap'), findsNothing);
       expect(find.text('Kurir'), findsNothing);
+    });
+
+    testWidgets(
+        'RoleNavigationPage mengevaluasi ulang role saat currentUserNotifier berubah',
+        (tester) async {
+      final auth = MockTestAuthService(
+        mockUser: _makeProfile(UserRole.consumer),
+      );
+
+      await _pump(
+        tester,
+        RoleNavigationPage(role: UserRole.consumer, authService: auth),
+      );
+      expect(find.byType(GLTabBar), findsOneWidget);
+      expect(find.byType(UnauthorizedAccessPage), findsNothing);
+
+      auth.setMockUser(_makeProfile(UserRole.mitra));
+      await tester.pump();
+
+      expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
+    });
+
+    testWidgets(
+        'RoleNavigationPage menampilkan WelcomePage saat sesi menjadi null',
+        (tester) async {
+      final auth = MockTestAuthService(
+        mockUser: _makeProfile(UserRole.consumer),
+      );
+
+      await _pump(
+        tester,
+        RoleNavigationPage(role: UserRole.consumer, authService: auth),
+      );
+      expect(find.byType(GLTabBar), findsOneWidget);
+
+      auth.setMockUser(null);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WelcomePage), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.byType(UnauthorizedAccessPage), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
     });
 
     testWidgets('Session dengan role yang tidak dikenal ditangani secara aman',

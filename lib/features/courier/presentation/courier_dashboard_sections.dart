@@ -1,6 +1,8 @@
 part of 'courier_page.dart';
 
+// Bagian tampilan dashboard: statistik, cuaca, status, dan daftar tugas.
 extension _CourierDashboardSections on _CourierDashboardPageState {
+  // Pilih ikon KPI dari label yang dikirim API.
   IconData _kpiIcon(String label) {
     final normalized = label.toLowerCase();
     if (normalized.contains('limbah') || normalized.contains('berat')) {
@@ -14,10 +16,12 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     return Icons.eco_outlined;
   }
 
+  // Grafik dan ringkasan statistik mengikuti rentang yang dipilih kurir.
   Widget _analyticsSection(Map<String, dynamic> data) {
     final kpis = data['kpis'] as List? ?? const [];
     final chart = data['chart'] as Map? ?? const {};
     final bars = chart['bars'] as List? ?? const [];
+    final ticks = chart['ticks'] as List? ?? const [];
     final composition = data['composition'] as List? ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,9 +35,9 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
           child: Row(
             children: [
               for (final range in const [
-                ('7', '7 Hari'),
-                ('30', '30 Hari'),
-                ('365', '12 Bulan'),
+                ('7', 'Per Minggu'),
+                ('30', 'Per Bulan'),
+                ('365', 'Per Tahun'),
               ])
                 Expanded(
                   child: GestureDetector(
@@ -83,82 +87,190 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
         ),
         if (kpis.isNotEmpty) const SizedBox(height: 9),
         if (kpis.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in kpis.asMap().entries)
-                if (entry.value is Map)
-                  SizedBox(
-                    width: (MediaQuery.sizeOf(context).width - 44) / 2,
-                    child: _StatCard(
-                      value: '${(entry.value as Map)['value'] ?? '–'}',
-                      label: '${(entry.value as Map)['label'] ?? ''}',
-                      icon: _kpiIcon('${(entry.value as Map)['label'] ?? ''}'),
-                      highlighted: entry.key == 0,
-                      minHeight: 130,
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in kpis.asMap().entries)
+                  if (entry.value is Map)
+                    SizedBox(
+                      width: (constraints.maxWidth - 8) / 2,
+                      child: _StatCard(
+                        value: '${(entry.value as Map)['value'] ?? '–'}',
+                        label: '${(entry.value as Map)['label'] ?? ''}',
+                        icon: _kpiIcon(
+                          '${(entry.value as Map)['label'] ?? ''}',
+                        ),
+                        highlighted: entry.key == 0,
+                        minHeight: 130,
+                      ),
                     ),
-                  ),
-            ],
+              ],
+            ),
           ),
         if (bars.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text(
-            '${data['chart_title'] ?? 'Limbah terkumpul'}',
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
           Container(
-            height: 142,
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _line),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final raw in bars)
-                  if (raw is Map)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                Text(
+                  '${data['chart_title'] ?? 'Limbah terkumpul'}',
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if ('${chart['subtitle'] ?? ''}'.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${chart['subtitle']}',
+                    style: const TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  height: 283,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: Container(
-                                  height:
-                                      (raw['height'] as num? ?? 0).toDouble() *
-                                      .85,
-                                  decoration: BoxDecoration(
-                                    color: _accent,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
+                            SizedBox(
+                              width: 26,
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  for (final raw in ticks.reversed)
+                                    if (raw is Map)
+                                      Text(
+                                        '${raw['value'] ?? ''}',
+                                        style: const TextStyle(
+                                          color: _muted,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                ],
                               ),
                             ),
-                            if ('${raw['label'] ?? ''}'.isNotEmpty)
-                              Text(
-                                '${raw['label']}',
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: const TextStyle(
-                                  fontSize: 7,
-                                  color: _muted,
-                                ),
+                            Expanded(
+                              child: Stack(
+                                children: [
+                                  for (final raw in ticks)
+                                    if (raw is Map)
+                                      Align(
+                                        alignment: Alignment(
+                                          0,
+                                          1 -
+                                              2 *
+                                                  ((raw['bottom'] as num? ?? 0)
+                                                          .toDouble() /
+                                                      100),
+                                        ),
+                                        child: Container(
+                                          height: 1,
+                                          color: const Color(0xFFE8EEE6),
+                                        ),
+                                      ),
+                                  Positioned.fill(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (final raw in bars)
+                                          if (raw is Map)
+                                            Expanded(
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 1,
+                                                    ),
+                                                child: Align(
+                                                  alignment:
+                                                      Alignment.bottomCenter,
+                                                  child: FractionallySizedBox(
+                                                    heightFactor:
+                                                        ((raw['height'] as num? ??
+                                                                        0)
+                                                                    .toDouble() /
+                                                                100)
+                                                            .clamp(0.0, 1.0),
+                                                    widthFactor: 0.6,
+                                                    alignment:
+                                                        Alignment.bottomCenter,
+                                                    child: DecoratedBox(
+                                                      decoration: BoxDecoration(
+                                                        color:
+                                                            raw['is_last'] ==
+                                                                true
+                                                            ? _darkGreen
+                                                            : _accent,
+                                                        borderRadius:
+                                                            const BorderRadius.vertical(
+                                                              top:
+                                                                  Radius.circular(
+                                                                    5,
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                      child:
+                                                          const SizedBox.expand(),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
                           ],
                         ),
                       ),
-                    ),
+                      SizedBox(
+                        height: 22,
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 26),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  for (final raw in bars)
+                                    if (raw is Map)
+                                      Expanded(
+                                        child: Center(
+                                          child: Text(
+                                            '${raw['label'] ?? ''}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.clip,
+                                            style: const TextStyle(
+                                              color: _muted,
+                                              fontSize: 9,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -201,8 +313,20 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     );
   }
 
+  // Sapaan dan badge status dashboard mengikuti informasi di web.
   Widget _heading(UserProfile? user, CourierPlan? plan) {
     final name = user?.user.displayName ?? 'Kurir';
+    final updated = _dashboard?['updated_display']?.toString().trim();
+    final liveLabel = updated == null || updated.isEmpty
+        ? 'Live'
+        : 'Live · $updated';
+    final vehicle = _vehicleDisplayName(plan?.vehicleType ?? '');
+    final plate = plan?.plateNumber.trim() ?? '';
+    final vehicleLabel = [
+      if (vehicle.isNotEmpty) vehicle,
+      if (plate.isNotEmpty) plate,
+    ].join(' · ');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -241,7 +365,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
             runSpacing: 6,
             children: [
               _statusBadge(
-                label: 'Live',
+                label: liveLabel,
                 background: const Color(0xFFD7F1E4),
                 foreground: _darkGreen,
                 dotColor: _darkGreen,
@@ -249,10 +373,18 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
               _statusBadge(
                 label: plan?.isOnDuty == true
                     ? 'Sedang Bertugas'
-                    : 'Tidak Aktif',
-                background: _accent,
+                    : 'Tidak Bertugas',
+                background: plan?.isOnDuty == true
+                    ? _accent
+                    : const Color(0xFFE8F3E9),
                 foreground: _darkGreen,
               ),
+              if (vehicleLabel.isNotEmpty)
+                _statusBadge(
+                  label: vehicleLabel,
+                  background: const Color(0xFFD7F1E4),
+                  foreground: _darkGreen,
+                ),
             ],
           ),
         ],
@@ -260,6 +392,19 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     );
   }
 
+  // Ubah kode armada API menjadi label yang sama dengan profil web.
+  String _vehicleDisplayName(String value) {
+    switch (value.trim().toLowerCase()) {
+      case 'pickup_bak':
+        return 'Pickup Bak';
+      case 'motor_box':
+        return 'Motor Box';
+      default:
+        return value.trim();
+    }
+  }
+
+  // Badge status dipakai untuk menunjukkan kondisi tugas secara ringkas.
   Widget _statusBadge({
     required String label,
     required Color background,
@@ -290,31 +435,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
-  Widget _approvalNotice() => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF4DE),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: const Row(
-      children: [
-        Icon(Icons.hourglass_top_rounded, color: Color(0xFFAA6B00), size: 19),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Akun Kurir menunggu persetujuan admin. Pickup belum dapat dimulai.',
-            style: TextStyle(
-              color: Color(0xFF77520C),
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-
+  // Kartu cuaca memakai ikon dan label yang sudah dipetakan model.
   Widget _weatherCard(CourierWeather weather) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
@@ -379,6 +500,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Toggle ini mengubah status bertugas melalui aksi server.
   Widget _dutyCard(CourierPlan plan) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 11, 12),
     decoration: BoxDecoration(
@@ -436,18 +558,11 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
             ),
           ],
         ),
-        if (!plan.isApproved)
-          const Padding(
-            padding: EdgeInsets.only(top: 7),
-            child: Text(
-              'Status bertugas dapat diaktifkan setelah akun disetujui admin.',
-              style: TextStyle(color: Colors.white, fontSize: 11, height: 1.45),
-            ),
-          ),
       ],
     ),
   );
 
+  // Ringkasan jumlah pickup, penyelesaian, estimasi, dan berat aktual.
   Widget _stats(int count, int done, double estimate, double weighed) => Row(
     children: [
       Expanded(
@@ -498,6 +613,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ],
   );
 
+  // Tampilkan hasil pickup selesai termasuk berat aktual yang tercatat.
   Widget _completedCard(CourierStop stop) => Container(
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
@@ -540,6 +656,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Keadaan kosong saat belum ada tugas untuk ditampilkan.
   Widget _emptyCard(String title, String subtitle) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
     decoration: BoxDecoration(
@@ -570,6 +687,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Keadaan gagal memuat disertai pesan yang bisa dipahami pengguna.
   Widget _errorCard(String message) => Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(12),

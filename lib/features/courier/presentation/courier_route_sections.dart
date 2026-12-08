@@ -1,6 +1,8 @@
 part of 'courier_page.dart';
 
+// Komponen rute, petunjuk arah, peta, serta tindakan pada tiap pickup.
 extension _CourierRouteSections on _CourierDashboardPageState {
+  // Pilih instruksi yang sedang aktif agar kartu navigasi dan daftar arah selaras.
   int _activeDirectionIndex(CourierPlan plan) {
     if (plan.directions.isEmpty) return -1;
     final visibleIndexes = <int>[];
@@ -42,8 +44,10 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     return visibleIndexes.first;
   }
 
+  // Rapikan teks agar instruksi API bisa dicocokkan tanpa beda kapital/spasi.
   String _normalizeDirectionText(String value) =>
       value.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+  // Utamakan instruksi belok API; sediakan pesan tujuan jika arahan belum ada.
   Map<String, dynamic>? _navigationFor(CourierPlan plan) {
     if (plan.directions.isEmpty) {
       if (plan.navigation != null) return plan.navigation;
@@ -72,6 +76,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     };
   }
 
+  // Kartu instruksi aktif dan jarak menuju belokan/tujuan berikutnya.
   Widget _routeNavigationCard(
     Map<String, dynamic> navigation,
     CourierPlan plan,
@@ -197,6 +202,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
         ),
       );
 
+  // Preview ringkas rute untuk dashboard, dengan ukuran mengikuti lebar kolom.
   Widget _routePreview(
     CourierPlan plan,
     List<CourierStop> stops,
@@ -204,106 +210,118 @@ extension _CourierRouteSections on _CourierDashboardPageState {
   ) {
     final pending = stops.where((stop) => !stop.isDone).toList();
     final nextStop = pending.isEmpty ? null : pending.first;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: SizedBox(
-        height: 220,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(painter: _RoutePreviewPainter(stops: stops)),
-            Positioned(
-              top: 13,
-              left: 13,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x180F3D2A), blurRadius: 9),
-                  ],
-                ),
-                child: Text(
-                  '$completedCount dari ${stops.length} titik selesai · Depok',
-                  style: const TextStyle(
-                    color: _ink,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final previewWidth = constraints.maxWidth;
+        final previewHeight = (previewWidth * 0.42)
+            .clamp(270.0, 600.0)
+            .toDouble();
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox(
+            width: double.infinity,
+            height: previewHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(painter: _RoutePreviewPainter(stops: stops)),
+                Positioned(
+                  top: 13,
+                  left: 13,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x180F3D2A), blurRadius: 9),
+                      ],
+                    ),
+                    child: Text(
+                      '$completedCount dari ${stops.length} titik selesai · Depok',
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              left: 13,
-              right: 13,
-              bottom: 12,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
-                decoration: BoxDecoration(
-                  color: _darkGreen,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nextStop == null ? 'Rute hari ini' : 'Berikutnya ·',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 10,
+                Positioned(
+                  left: 13,
+                  right: 13,
+                  bottom: 12,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+                    decoration: BoxDecoration(
+                      color: _darkGreen,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nextStop == null
+                                    ? 'Rute hari ini'
+                                    : 'Berikutnya ·',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                nextStop?.name ?? 'Semua pickup selesai',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: widget.onOpenRoute,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _accent,
+                            foregroundColor: _darkGreen,
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                            minimumSize: const Size(0, 33),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            nextStop?.name ?? 'Semua pickup selesai',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
+                          child: const Text(
+                            'Buka Rute',
+                            style: TextStyle(
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: widget.onOpenRoute,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _accent,
-                        foregroundColor: _darkGreen,
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        minimumSize: const Size(0, 33),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
                         ),
-                      ),
-                      child: const Text(
-                        'Buka Rute',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
+  // Rangkuman performa rute disusun dari statistik respons plan.
   Widget _performanceSummary(List<Map> summary) => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
     decoration: BoxDecoration(
@@ -373,6 +391,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     ),
   );
 
+  // Peta interaktif menampilkan titik pickup, jalur, dan posisi kurir.
   Widget _routeMap(CourierPlan plan) {
     final routePoints = plan.geometry
         .where((point) => point.length >= 2)
@@ -425,156 +444,165 @@ extension _CourierRouteSections on _CourierDashboardPageState {
         : boundary.isNotEmpty
         ? boundary[boundary.length ~/ 2]
         : const LatLng(-6.4025, 106.7942);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: SizedBox(
-        height: (MediaQuery.sizeOf(context).height * 0.60).clamp(390.0, 620.0),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FlutterMap(
-              mapController: _routeMapController,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: 12,
-                initialCameraFit: fitPoints.length > 1
-                    ? CameraFit.coordinates(
-                        coordinates: fitPoints,
-                        padding: const EdgeInsets.all(28),
-                        maxZoom: 14,
-                      )
-                    : null,
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mapWidth = constraints.maxWidth;
+        final mapHeight = (mapWidth * 0.58).clamp(390.0, 740.0).toDouble();
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: SizedBox(
+            width: double.infinity,
+            height: mapHeight,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'id.greenloop.mobile',
-                ),
-                if (boundary.length > 2)
-                  PolygonLayer(
-                    polygons: [
-                      Polygon(
-                        points: boundary,
-                        color: const Color(0x10145238),
-                        borderColor: _routeGreen,
-                        borderStrokeWidth: 1.4,
-                      ),
-                    ],
+                FlutterMap(
+                  mapController: _routeMapController,
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: 12,
+                    initialCameraFit: fitPoints.length > 1
+                        ? CameraFit.coordinates(
+                            coordinates: fitPoints,
+                            padding: const EdgeInsets.all(28),
+                            maxZoom: 14,
+                          )
+                        : null,
                   ),
-                if (routePoints.length > 1)
-                  PolylineLayer(
-                    polylines: [
-                      Polyline(
-                        points: routePoints,
-                        color: const Color(0xFF3168EC),
-                        strokeWidth: 5,
-                        pattern: const StrokePattern.solid(),
-                      ),
-                    ],
-                  ),
-                MarkerLayer(markers: markers),
-                RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution(
-                      '© OpenStreetMap contributors',
-                      onTap: () => launchUrl(
-                        Uri.https('www.openstreetmap.org', '/copyright'),
-                        mode: LaunchMode.externalApplication,
-                      ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'id.greenloop.mobile',
                     ),
-                  ],
-                ),
-              ],
-            ),
-            if (plan.routeSummary?.isNotEmpty == true)
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x22000000),
-                        blurRadius: 10,
-                        offset: Offset(0, 3),
+                    if (boundary.length > 2)
+                      PolygonLayer(
+                        polygons: [
+                          Polygon(
+                            points: boundary,
+                            color: const Color(0x10145238),
+                            borderColor: _routeGreen,
+                            borderStrokeWidth: 1.4,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        plan.routeSummary!,
-                        style: const TextStyle(
-                          color: _ink,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
+                    if (routePoints.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: routePoints,
+                            color: const Color(0xFF3168EC),
+                            strokeWidth: 5,
+                            pattern: const StrokePattern.solid(),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: _refreshingLocation ? null : _refreshFromLocation,
-                  borderRadius: BorderRadius.circular(15),
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 10,
-                          offset: Offset(0, 3),
+                    MarkerLayer(markers: markers),
+                    RichAttributionWidget(
+                      attributions: [
+                        TextSourceAttribution(
+                          '© OpenStreetMap contributors',
+                          onTap: () => launchUrl(
+                            Uri.https('www.openstreetmap.org', '/copyright'),
+                            mode: LaunchMode.externalApplication,
+                          ),
                         ),
                       ],
                     ),
-                    alignment: Alignment.center,
-                    child: _refreshingLocation
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: _green,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.my_location,
-                            color: _green,
-                            size: 21,
+                  ],
+                ),
+                if (plan.routeSummary?.isNotEmpty == true)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(15),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
                           ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            plan.routeSummary!,
+                            style: const TextStyle(
+                              color: _ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _refreshingLocation ? null : _refreshFromLocation,
+                      borderRadius: BorderRadius.circular(15),
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x22000000),
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: _refreshingLocation
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: _green,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.my_location,
+                                color: _green,
+                                size: 21,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (_navigationFor(plan) case final navigation?)
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: _routeNavigationCard(navigation, plan),
+                  ),
+              ],
             ),
-            if (_navigationFor(plan) case final navigation?)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 10,
-                child: _routeNavigationCard(navigation, plan),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
+  // Gunakan satu controller per tugas agar input berat tetap tersimpan saat rebuild.
   TextEditingController _weightInputFor(CourierStop stop) =>
       _weightInputs.putIfAbsent(stop.id, TextEditingController.new);
 
@@ -591,6 +619,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     );
   }
 
+  // Urutkan tampilan pickup dengan tugas aktif berada di posisi yang jelas.
   Widget _pickupOrder(List<CourierStop> stops) {
     final activeIndex = stops.indexWhere((stop) => !stop.isDone);
     return Container(
@@ -623,6 +652,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     );
   }
 
+  // Penanda activeIndex membedakan tugas yang sedang dikerjakan dari antrean.
   Widget _pickupOrderItem(CourierStop stop, int index, int activeIndex) {
     final isCurrent = index == activeIndex;
     final label = stop.isDone
@@ -719,6 +749,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     );
   }
 
+  // Daftar instruksi lengkap; arah yang aktif disorot agar mudah diikuti.
   Widget _fullDirections(CourierPlan plan) {
     final pendingStops = plan.stops.where((stop) => !stop.isDone);
     final nextStop = pendingStops.isEmpty ? null : pendingStops.first;
@@ -755,6 +786,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     );
   }
 
+  // Ambil teks instruksi dari beberapa bentuk respons API yang didukung.
   String _directionLabel(Map<String, dynamic> direction) {
     final text = direction['text']?.toString();
     final instruction = direction['instruction']?.toString();
@@ -843,10 +875,13 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     );
   }
 
+  // Kartu detail mitra menyediakan aksi mulai atau selesaikan pickup.
   Widget _routeStopCard(CourierStop stop, int index, int total) {
     final weightController = _weightInputFor(stop);
     final distance = _distanceToStop(stop);
+    final canStart = !_saving && !stop.isActive;
     final canFinish = stop.isActive && distance != null && distance <= 100;
+    const finishLabel = 'Selesai Pikap';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -899,6 +934,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
               _routeFact('Armada', stop.vehicle),
             ],
           ),
+          const SizedBox(height: 12),
+          _pickupPhoto(stop),
+          if (stop.photoNote.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Catatan mitra: ${stop.photoNote.trim()}',
+              style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
+            ),
+          ],
           if (!stop.isDone && _plan?.isApproved == true) ...[
             const SizedBox(height: 16),
             const Text(
@@ -960,25 +1004,27 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
-                      onPressed: _saving || stop.isActive
-                          ? null
-                          : () => _startPickup(stop),
+                      onPressed: !canStart ? null : () => _startPickup(stop),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF809B90),
-                        side: const BorderSide(color: Color(0xFF809B90)),
+                        foregroundColor: canStart
+                            ? _green
+                            : const Color(0xFF809B90),
+                        side: BorderSide(
+                          color: canStart ? _green : const Color(0xFF809B90),
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       icon: const Icon(Icons.near_me_outlined, size: 16),
-                      label: const FittedBox(
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           'Mulai Perjalanan',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -990,30 +1036,41 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                   child: SizedBox(
                     height: 44,
                     child: FilledButton.icon(
-                      onPressed: _saving || !canFinish
-                          ? null
-                          : () => _finishPickup(
+                      onPressed: !_saving && canFinish
+                          ? () => _finishPickup(
                               stop,
                               weightInput: weightController.text,
-                            ),
+                            )
+                          : null,
                       style: FilledButton.styleFrom(
                         backgroundColor: _green,
-                        disabledBackgroundColor: const Color(0xFF809B90),
+                        disabledBackgroundColor: _green.withValues(alpha: .6),
                         foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white.withValues(
+                          alpha: .6,
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const FittedBox(
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.check_rounded, size: 16),
+                      label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Selesai Pickup',
+                          _saving ? 'Menyimpan...' : finishLabel,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1027,6 +1084,71 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       ),
     );
   }
+
+  // Foto pengajuan membantu kurir mengenali limbah sebelum pickup.
+  Widget _pickupPhoto(CourierStop stop) {
+    final photoUrl = stop.photoUrl?.trim() ?? '';
+    final hasPhoto = photoUrl.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: _line, style: BorderStyle.solid),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: SizedBox(
+              width: 54,
+              height: 54,
+              child: hasPhoto
+                  ? Image.network(
+                      photoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _pickupPhotoPlaceholder(),
+                    )
+                  : _pickupPhotoPlaceholder(),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasPhoto ? 'Foto limbah mitra' : 'Foto tidak tersedia',
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  hasPhoto
+                      ? 'Foto pengajuan yang diverifikasi admin'
+                      : 'Mitra belum mengunggah foto untuk pickup ini.',
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pickupPhotoPlaceholder() => Container(
+    color: const Color(0xFFEAF5EC),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_outlined, color: _green, size: 24),
+  );
 
   Widget _routeFact(String label, String value) => Expanded(
     child: Container(

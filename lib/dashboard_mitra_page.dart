@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
+import 'features/waste_reward/data/reward_service.dart';
 import 'shared/theme/greenloop_theme.dart';
 
 class DashboardMitraPage extends StatefulWidget {
@@ -155,6 +156,58 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               const SizedBox(height: 10),
             ],
             _PointsCard(summary: _summary, loading: _loading),
+            if (_displayPickup?.status == 'CANCELLED') ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEFED),
+                  border: Border.all(color: const Color(0xFFF0B5B0)),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.event_busy_rounded,
+                      color: Color(0xFFB83F3A),
+                      size: 19,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pickup ${_displayPickup!.code} dibatalkan',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _displayPickup!.cancellationReason.isEmpty
+                                ? 'Jadwal penjemputan terlewat. Silakan ajukan ulang.'
+                                : _displayPickup!.cancellationReason,
+                            style: const TextStyle(color: Color(0xFF8C4540), fontSize: 10, height: 1.4),
+                          ),
+                          TextButton.icon(
+                            onPressed: widget.onCreatePickup,
+                            icon: const Icon(Icons.replay_rounded, size: 15),
+                            label: const Text('Ajukan ulang'),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -290,12 +343,13 @@ class _PointsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tiers = rewardTierThresholds.entries.toList();
     final progress = summary == null
         ? 0.0
         : (summary!.levelProgress.clamp(0, 100) / 100).toDouble();
     final pointsToNext = summary == null
         ? 0
-        : (summary!.targetPoints - summary!.points).clamp(0, 1 << 30);
+        : (summary!.targetPoints - summary!.lifetimePoints).clamp(0, 1 << 30);
     return Container(
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(16),
@@ -335,7 +389,7 @@ class _PointsCard extends StatelessWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Saldo Waste Points',
+                      'Saldo tersedia',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white70, fontSize: 11),
@@ -403,17 +457,39 @@ class _PointsCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                loading
-                    ? 'Mengambil saldo dari akun kamu…'
-                    : summary == null
-                    ? 'Saldo belum dapat dimuat. Tarik layar untuk mencoba lagi.'
-                    : pointsToNext == 0
-                    ? 'Kamu sudah mencapai target level berikutnya.'
-                    : '$pointsToNext poin lagi ke ${summary!.nextTier}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      loading
+                          ? 'Mengambil progres level…'
+                          : summary == null
+                          ? 'Progres level belum tersedia.'
+                          : pointsToNext == 0
+                          ? 'Level tertinggi tercapai'
+                          : '$pointsToNext poin lagi ke ${summary!.nextTier}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  if (summary != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_formatInteger(summary!.lifetimePoints)} / '
+                      '${_formatInteger(summary!.targetPoints)} terkumpul',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: GreenLoopColors.leaf,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               if (summary != null) ...[
                 const SizedBox(height: 7),
@@ -430,30 +506,27 @@ class _PointsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      summary!.currentTier,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 8,
+                    for (var i = 0; i < tiers.length; i++)
+                      Expanded(
+                        child: Text(
+                          '${tiers[i].key} · ${_formatInteger(tiers[i].value)}',
+                          textAlign: i == 0
+                              ? TextAlign.start
+                              : i == tiers.length - 1
+                              ? TextAlign.end
+                              : TextAlign.center,
+                          style: TextStyle(
+                            color: tiers[i].key == summary!.currentTier
+                                ? GreenLoopColors.leaf
+                                : Colors.white70,
+                            fontSize: 8,
+                            fontWeight: tiers[i].key == summary!.currentTier
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${_formatInteger(summary!.points)} / ${_formatInteger(summary!.targetPoints)}',
-                      style: const TextStyle(
-                        color: GreenLoopColors.leaf,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      summary!.nextTier,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 8,
-                      ),
-                    ),
                   ],
                 ),
               ],

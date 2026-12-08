@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
 import 'package:greenloop_mobile/features/consumer/presentation/consumer_profile_page.dart';
+import 'package:greenloop_mobile/features/consumer/presentation/consumer_shop_pages.dart';
 import 'package:greenloop_mobile/features/consumer/presentation/order_tracking_page.dart';
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
-import 'package:greenloop_mobile/features/mitra/presentation/mitra_shop_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 
 void _phoneSize(WidgetTester tester) {
@@ -59,6 +59,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ConsumerProfilePage), findsNothing);
-    expect(find.byType(MitraShopPage), findsOneWidget);
+    expect(find.byType(ConsumerCatalogPage), findsOneWidget);
   });
 }

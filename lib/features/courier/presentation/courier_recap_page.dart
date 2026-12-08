@@ -7,9 +7,11 @@ class CourierRecapPage extends StatefulWidget {
   State<CourierRecapPage> createState() => _CourierRecapPageState();
 }
 
+// Mengelola rekap berat, pencarian, rentang tanggal, dan halaman data.
 class _CourierRecapPageState extends State<CourierRecapPage> {
   Map<String, dynamic>? _data;
   bool _loading = true;
+  String? _error;
   String _period = 'month';
   String _query = '';
   String _start = '';
@@ -23,8 +25,12 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     _load();
   }
 
+  // Ambil rekap sesuai filter yang sedang dipilih.
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final data = await widget.service.fetchRecap(
         period: _period,
@@ -37,14 +43,26 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
         setState(() {
           _data = data;
           _loading = false;
+          _error = null;
         });
       }
-    } catch (error) {
+    } on ApiException catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _show(error.toString());
+          _error = error.message;
         });
+        _show(error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        const message =
+            'Rekap timbangan gagal dimuat. Periksa koneksi lalu coba lagi.';
+        setState(() {
+          _loading = false;
+          _error = message;
+        });
+        _show(message);
       }
     }
   }
@@ -55,6 +73,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     super.dispose();
   }
 
+  // Pilih tanggal awal/akhir dan aktifkan rentang kustom.
   Future<void> _pickDate({required bool start}) async {
     final now = DateTime.now();
     final current = DateTime.tryParse(start ? _start : _end) ?? now;
@@ -120,7 +139,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                     Expanded(
                       child: _darkMetric(
                         '${summary['total_kg'] ?? 0} kg',
-                        '${_data?['period_label'] ?? 'Periode ini'}',
+                        _periodLabel,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -238,43 +257,47 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                     padding: EdgeInsets.all(25),
                     child: CircularProgressIndicator(color: _green),
                   ),
-                ),
-              for (final raw in items)
-                if (raw is Map) _logCard(Map<String, dynamic>.from(raw)),
-              if (!_loading && items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Text(
-                    'Belum ada catatan pada periode ini.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: _muted),
+                )
+              else if (_error != null)
+                _CourierErrorRetryCard(message: _error!, onRetry: _load)
+              else ...[
+                for (final raw in items)
+                  if (raw is Map) _logCard(Map<String, dynamic>.from(raw)),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Text(
+                      'Belum ada catatan pada periode ini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _muted),
+                    ),
                   ),
-                ),
-              if ((pagination['pages'] as int? ?? 1) > 1)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      onPressed: _page > 1
-                          ? () {
-                              _page--;
-                              _load();
-                            }
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text('Halaman $_page / ${pagination['pages']}'),
-                    IconButton(
-                      onPressed: _page < (pagination['pages'] as int)
-                          ? () {
-                              _page++;
-                              _load();
-                            }
-                          : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
+                if ((pagination['pages'] as int? ?? 1) > 1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        onPressed: _page > 1
+                            ? () {
+                                _page--;
+                                _load();
+                              }
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text('Halaman $_page / ${pagination['pages']}'),
+                      IconButton(
+                        onPressed: _page < (pagination['pages'] as int)
+                            ? () {
+                                _page++;
+                                _load();
+                              }
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
+              ],
             ],
           ),
         ),
@@ -306,6 +329,23 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
+  // Label tanggal pada kartu ringkasan mengikuti filter periode aktif.
+  String get _periodLabel {
+    if (_period != 'month') {
+      return '${_data?['period_label'] ?? 'Periode ini'}';
+    }
+    final today = DateTime.now();
+    final lastDay = DateTime(today.year, today.month + 1, 0);
+    const monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    String format(DateTime date) =>
+        '${date.day} ${monthNames[date.month - 1]} ${date.year}';
+    return '${format(DateTime(today.year, today.month, 1))} – ${format(lastDay)}';
+  }
+
+  // Tombol ini menampilkan dan membuka pemilih tanggal kustom.
   Widget _dateRangeButton({
     required String label,
     required VoidCallback onPressed,
@@ -340,12 +380,14 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ),
   );
 
+  // Tanggal ISO ditampilkan dengan format lokal yang lebih mudah dibaca.
   String _displayDate(String value) {
     final date = DateTime.tryParse(value);
     if (date == null) return value;
     return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}';
   }
 
+  // Satu kartu riwayat berat dari hasil rekap API.
   Widget _logCard(Map<String, dynamic> item) {
     final status = '${item['status'] ?? ''}';
     final actual = item['actual_kg'];
@@ -465,6 +507,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
+  // Badge konsisten untuk status pickup pada kartu rekap.
   Widget _historyStatus(String status) {
     final (label, foreground, background) = switch (status) {
       'scheduled' => (

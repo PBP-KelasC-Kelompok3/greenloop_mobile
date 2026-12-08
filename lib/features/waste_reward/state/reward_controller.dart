@@ -261,9 +261,9 @@ class RewardController extends ChangeNotifier {
 
     final optimisticBalance = before.balance - voucher.pointsCost;
     _redeemingId = voucher.id;
+    // Level dihitung dari total poin kumulatif, jadi hanya saldo yang turun.
     _summary = before.copyWith(
       balance: optimisticBalance,
-      membership: RewardMembership.fromBalance(optimisticBalance),
       ownedVouchers: [
         OwnedRewardVoucher.pending(voucher),
         ...before.ownedVouchers,
@@ -286,7 +286,11 @@ class RewardController extends ChangeNotifier {
     _redeemingId = null;
     _summary = before.copyWith(
       balance: result.balance,
-      membership: result.membership,
+      lifetimePoints: result.lifetimePoints,
+      // Server lama tanpa lifetime_points: pertahankan level sebelumnya.
+      membership: result.lifetimePoints == null
+          ? before.membership
+          : result.membership,
       ownedVouchers: [result.voucher, ...before.ownedVouchers],
       transactions: [?result.transaction, ...before.transactions],
     );

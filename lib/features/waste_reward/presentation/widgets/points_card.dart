@@ -11,10 +11,14 @@ class RewardPointsCard extends StatelessWidget {
   const RewardPointsCard({
     super.key,
     required this.balance,
+    required this.lifetimePoints,
     required this.membership,
   });
 
   final int balance;
+
+  /// Total poin yang pernah didapat; dasar level, tidak berkurang saat tukar.
+  final int lifetimePoints;
   final RewardMembership membership;
 
   @override
@@ -36,7 +40,7 @@ class RewardPointsCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Saldo Waste Points',
+                          'Saldo tersedia',
                           style: rewardText(
                             13,
                             FontWeight.w400,
@@ -112,13 +116,25 @@ class RewardPointsCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        '${formatThousands(balance)} / '
-                        '${formatThousands(membership.nextThreshold)}',
-                        style: rewardText(
-                          12,
-                          FontWeight.w600,
-                          color: GreenLoopColors.lime,
+                      const SizedBox(width: 8),
+                      // Total poin kumulatif (dasar level): satu baris,
+                      // mengecil bila layar sempit atau font sistem besar.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${formatThousands(lifetimePoints)} / '
+                            '${formatThousands(membership.nextThreshold)} '
+                            'terkumpul',
+                            key: const Key('lifetime-points'),
+                            maxLines: 1,
+                            style: rewardText(
+                              12,
+                              FontWeight.w600,
+                              color: GreenLoopColors.lime,
+                            ),
+                          ),
                         ),
                       ),
                     ],

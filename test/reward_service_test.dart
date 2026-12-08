@@ -180,6 +180,23 @@ void main() {
       },
     );
 
+    test('level dihitung dari lifetime_points, bukan saldo', () async {
+      // Saldo tinggal 400 karena sudah tukar voucher, tetapi total poin yang
+      // pernah didapat 1.200: level tetap Silver.
+      final json = Map<String, dynamic>.of(_summaryJson)
+        ..remove('membership')
+        ..['balance'] = 400
+        ..['lifetime_points'] = 1200;
+      final service = _service((_) async => _json(json));
+
+      final summary = await service.summary();
+
+      expect(summary.balance, 400);
+      expect(summary.lifetimePoints, 1200);
+      expect(summary.membership.tier, 'Silver');
+      expect(summary.membership.pointsToNext, 1800);
+    });
+
     test(
       'melempar ApiException dengan pesan server untuk akun non-Mitra',
       () async {

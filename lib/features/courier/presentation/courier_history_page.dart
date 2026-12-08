@@ -7,79 +7,71 @@ class CourierHistoryPage extends StatefulWidget {
   State<CourierHistoryPage> createState() => _CourierHistoryPageState();
 }
 
+// Mengelola filter status, unduhan CSV, dan pagination riwayat pickup.
 class _CourierHistoryPageState extends State<CourierHistoryPage> {
   Map<String, dynamic>? _data;
   String _filter = 'all';
-  final _date = TextEditingController();
-  Timer? _dateSearchDebounce;
+  final _tableScrollController = ScrollController(keepScrollOffset: false);
+  static const _pageSize = 10;
+  int _currentPage = 1;
   bool _loading = true;
+  String? _error;
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  // Muat ulang riwayat saat filter berubah dan reset ke halaman pertama.
   Future<void> _load() async {
-    final dateInput = _date.text.trim();
-    final apiDate = _apiDate(dateInput);
-    if (dateInput.isNotEmpty && apiDate == null) {
-      _message('Gunakan format tanggal dd-mm-yyyy yang valid.');
-      return;
+    if (_tableScrollController.hasClients) {
+      _tableScrollController.jumpTo(0);
     }
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final data = await widget.service.fetchHistory(
-        filter: _filter,
-        date: apiDate ?? '',
-      );
+      final data = await widget.service.fetchHistory(filter: _filter);
       if (mounted) {
         setState(() {
           _data = data;
+          _currentPage = 1;
           _loading = false;
+          _error = null;
         });
       }
-    } catch (e) {
+    } on ApiException catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _message(e.toString());
+          _error = error.message;
         });
+        _message(error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        const message =
+            'Riwayat pikap gagal dimuat. Periksa koneksi lalu coba lagi.';
+        setState(() {
+          _loading = false;
+          _error = message;
+        });
+        _message(message);
       }
     }
-  }
-
-  String? _apiDate(String input) {
-    if (input.isEmpty) return '';
-    final match = RegExp(r'^(\d{2})-(\d{2})-(\d{4})$').firstMatch(input);
-    if (match == null) return null;
-    final day = int.parse(match.group(1)!);
-    final month = int.parse(match.group(2)!);
-    final year = int.parse(match.group(3)!);
-    final date = DateTime(year, month, day);
-    if (date.year != year || date.month != month || date.day != day) {
-      return null;
-    }
-    return '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
-  }
-
-  void _onDateChanged(String value) {
-    _dateSearchDebounce?.cancel();
-    _dateSearchDebounce = Timer(const Duration(milliseconds: 450), () {
-      if (!mounted) return;
-      if (value.trim().isEmpty || _apiDate(value.trim()) != null) _load();
-    });
   }
 
   @override
   void dispose() {
-    _dateSearchDebounce?.cancel();
-    _date.dispose();
+    _tableScrollController.dispose();
     super.dispose();
   }
 
   void _message(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  // Ekspor seluruh baris hasil filter ke berkas CSV.
   Future<void> _exportCsv() async {
     final rows = _data?['items'] as List? ?? const [];
     if (rows.isEmpty) {
@@ -133,6 +125,11 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
   Widget build(BuildContext context) {
     final items = _data?['items'] as List? ?? const [];
     final counts = _data?['counts'] as Map? ?? const {};
+    final pageCount = items.isEmpty
+        ? 1
+        : (items.length + _pageSize - 1) ~/ _pageSize;
+    final pageStart = (_currentPage - 1) * _pageSize;
+    final pageItems = items.skip(pageStart).take(_pageSize).toList();
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
@@ -143,27 +140,6 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
             children: [
               Row(
                 children: [
-                  SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: Material(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        side: const BorderSide(color: Color(0xFFC0CCBB)),
-                      ),
-                      child: InkWell(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        borderRadius: BorderRadius.circular(15),
-                        child: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: _green,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +155,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))} penjemputan ditangani',
+                          '${items.length} penjemputan ditangani',
                           style: const TextStyle(color: _muted, fontSize: 13),
                         ),
                       ],
@@ -224,10 +200,42 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                             (entry) => Padding(
                               padding: const EdgeInsets.only(right: 7),
                               child: ChoiceChip(
-                                label: Text(
-                                  entry.$1 == 'all'
-                                      ? '${entry.$2} ${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
-                                      : '${entry.$2} ${counts[entry.$1] ?? 0}',
+                                label: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      entry.$2,
+                                      style: TextStyle(
+                                        color: _filter == entry.$1
+                                            ? Colors.white
+                                            : _ink,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _filter == entry.$1
+                                            ? const Color(0xFF39BD83)
+                                            : const Color(0xFFF1F4EF),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        entry.$1 == 'all'
+                                            ? '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
+                                            : '${counts[entry.$1] ?? 0}',
+                                        style: const TextStyle(
+                                          color: _ink,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 selected: _filter == entry.$1,
                                 selectedColor: const Color(0xFF0F3D2A),
@@ -238,12 +246,6 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                                 ),
                                 shape: const StadiumBorder(),
                                 visualDensity: VisualDensity.compact,
-                                labelStyle: TextStyle(
-                                  color: _filter == entry.$1
-                                      ? Colors.white
-                                      : _ink,
-                                  fontSize: 11,
-                                ),
                                 onSelected: (_) {
                                   setState(() => _filter = entry.$1);
                                   _load();
@@ -254,39 +256,30 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                           .toList(),
                 ),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _date,
-                keyboardType: TextInputType.datetime,
-                maxLength: 10,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: 'Tanggal (dd-mm-yyyy)',
-                  counterText: '',
-                  suffixIcon: IconButton(
-                    onPressed: _load,
-                    icon: const Icon(Icons.search),
-                  ),
-                ),
-                onChanged: _onDateChanged,
-                onSubmitted: (_) => _load(),
-              ),
               const SizedBox(height: 12),
               if (_loading)
-                const Center(child: CircularProgressIndicator(color: _green)),
-              for (final row in items)
-                if (row is Map) _historyCard(Map<String, dynamic>.from(row)),
-              if (!_loading && items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    'Tidak ada riwayat untuk filter ini.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: _muted),
+                const Center(child: CircularProgressIndicator(color: _green))
+              else if (_error != null)
+                _CourierErrorRetryCard(message: _error!, onRetry: _load)
+              else ...[
+                if (items.isNotEmpty)
+                  _historyTable(
+                    pageItems,
+                    total: items.length,
+                    start: pageStart + 1,
+                    end: pageStart + pageItems.length,
+                    pageCount: pageCount,
                   ),
-                ),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Tidak ada riwayat untuk filter ini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: _muted),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
@@ -294,127 +287,290 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
-  Widget _historyCard(Map<String, dynamic> row) {
-    final status = _status(row['status']?.toString() ?? '');
-    final date = _historyDate(row['date'] ?? row['date_display']);
-    final weight = row['actual_kg'] == null || '${row['actual_kg']}'.isEmpty
-        ? '${row['est_kg'] ?? '—'} kg estimasi'
-        : '${row['actual_kg']} kg aktual';
-    final address = '${row['area'] ?? ''}';
-    final note = '${row['note'] ?? ''}';
+  // Tabel lebar tetap dapat digeser horizontal pada layar sempit.
+  Widget _historyTable(
+    List<dynamic> items, {
+    required int total,
+    required int start,
+    required int end,
+    required int pageCount,
+  }) {
+    const widths = [92.0, 170.0, 205.0, 230.0, 105.0, 120.0, 125.0, 155.0];
+    Widget heading(String text, int index) => SizedBox(
+      width: widths[index],
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: _muted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    DataCell cell(String value, int index, {bool strong = false}) => DataCell(
+      SizedBox(
+        width: widths[index],
+        child: Text(
+          value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: _ink,
+            fontSize: 11,
+            fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+
+    final rows = items.whereType<Map>().map((raw) {
+      final row = Map<String, dynamic>.from(raw);
+      final actual = row['actual_kg'];
+      final actualText = actual == null || '$actual'.isEmpty || actual == 0
+          ? '–'
+          : '${'$actual'.replaceAll('.', ',')} kg';
+      return DataRow(
+        cells: [
+          cell('${row['code'] ?? '—'}', 0, strong: true),
+          cell(
+            '${_historyDate(row['date_display'] ?? row['date'])} · ${row['slot'] ?? '—'}',
+            1,
+          ),
+          cell('${row['partner'] ?? '—'}', 2),
+          cell('${row['area'] ?? '—'}', 3),
+          cell('${row['est_kg'] ?? '—'} kg', 4),
+          cell(actualText, 5),
+          cell('${row['vehicle'] ?? '—'}', 6),
+          DataCell(_statusBadge(_status('${row['status'] ?? ''}'))),
+        ],
+      );
+    }).toList();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(13),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFC0CCBB)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.location_on_rounded, color: _green, size: 19),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${row['partner'] ?? 'Mitra'}',
-                      style: const TextStyle(
-                        color: _ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              controller: _tableScrollController,
+              child: DataTable(
+                horizontalMargin: 16,
+                columnSpacing: 18,
+                headingRowHeight: 44,
+                dataRowMinHeight: 58,
+                dataRowMaxHeight: 66,
+                headingRowColor: const WidgetStatePropertyAll(
+                  Color(0xFFF6F8F5),
+                ),
+                dividerThickness: 0.7,
+                columns: [
+                  DataColumn(label: heading('ID', 0)),
+                  DataColumn(label: heading('Tanggal & Slot', 1)),
+                  DataColumn(label: heading('Mitra', 2)),
+                  DataColumn(label: heading('Area', 3)),
+                  DataColumn(label: heading('Estimasi', 4)),
+                  DataColumn(label: heading('Berat Aktual', 5)),
+                  DataColumn(label: heading('Armada', 6)),
+                  DataColumn(label: heading('Status', 7)),
+                ],
+                rows: rows,
+              ),
+            ),
+            const Divider(height: 1, color: Color(0xFFC0CCBB)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 10,
+                spacing: 12,
+                children: [
+                  Text(
+                    'Menampilkan $start–$end dari $total penjemputan',
+                    style: const TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 12,
                     ),
-                    if (address.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        address,
-                        style: const TextStyle(color: _muted, fontSize: 11),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _bg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  status,
-                  style: const TextStyle(
-                    color: _green,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10,
                   ),
-                ),
+                  if (pageCount > 1) _pageControls(pageCount),
+                ],
               ),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: Color(0xFFC0CCBB)),
-          ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 7,
-            children: [
-              _historyMeta(
-                Icons.confirmation_number_outlined,
-                '${row['code'] ?? '—'}',
-              ),
-              _historyMeta(
-                Icons.schedule_rounded,
-                '${row['slot'] ?? '—'} · $date',
-              ),
-              _historyMeta(Icons.scale_outlined, weight),
-              _historyMeta(
-                Icons.local_shipping_outlined,
-                '${row['vehicle'] ?? '—'}',
-              ),
-            ],
-          ),
-          if (note.isNotEmpty) ...[
-            const SizedBox(height: 9),
-            Text(note, style: const TextStyle(color: _muted, fontSize: 11)),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // Samakan warna dan label status dari kode API untuk riwayat.
+  Widget _statusBadge(String status) {
+    final (background, foreground) = switch (status) {
+      'Selesai' => (const Color(0xFFE6F2E4), const Color(0xFF2E6B3A)),
+      'Dalam perjalanan' => (_ink, const Color(0xFFC8F0D2)),
+      'Dibatalkan' => (const Color(0xFFFDE8E8), const Color(0xFFD6372F)),
+      _ => (const Color(0xFFE8F0FE), const Color(0xFF2F6FDB)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: foreground,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            status,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _historyMeta(IconData icon, String text) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, color: _muted, size: 14),
-      const SizedBox(width: 4),
-      Text(
-        text,
-        style: const TextStyle(
-          color: _ink,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+  // Kontrol halaman membatasi jumlah baris yang ditampilkan sekaligus.
+  Widget _pageControls(int pageCount) {
+    final visiblePages = <int>{1, pageCount};
+    for (var page = _currentPage - 1; page <= _currentPage + 1; page++) {
+      if (page > 0 && page <= pageCount) visiblePages.add(page);
+    }
+    final pages = visiblePages.toList()..sort();
+    final controls = <Widget>[
+      _pageButton(
+        icon: Icons.chevron_left_rounded,
+        label: 'Halaman sebelumnya',
+        enabled: _currentPage > 1,
+        onTap: () => setState(() => _currentPage--),
+      ),
+    ];
+    var previous = 0;
+    for (final page in pages) {
+      if (previous != 0 && page - previous > 1) {
+        controls.add(
+          const SizedBox(
+            width: 20,
+            height: 30,
+            child: Center(
+              child: Text('…', style: TextStyle(color: Color(0xFF6B7280))),
+            ),
+          ),
+        );
+      }
+      controls.add(
+        _pageButton(
+          text: '$page',
+          selected: page == _currentPage,
+          onTap: () => setState(() => _currentPage = page),
+        ),
+      );
+      previous = page;
+    }
+    controls.add(
+      _pageButton(
+        icon: Icons.chevron_right_rounded,
+        label: 'Halaman berikutnya',
+        enabled: _currentPage < pageCount,
+        onTap: () => setState(() => _currentPage++),
+      ),
+    );
+    return Wrap(spacing: 6, children: controls);
+  }
+
+  Widget _pageButton({
+    String? text,
+    IconData? icon,
+    String? label,
+    bool selected = false,
+    bool enabled = true,
+    required VoidCallback onTap,
+  }) {
+    final foreground = selected ? Colors.white : _ink;
+    return Semantics(
+      button: true,
+      label: label ?? 'Halaman $text',
+      selected: selected,
+      enabled: enabled,
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: Material(
+          color: selected ? _ink : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: selected ? _ink : const Color(0xFFC0CCBB)),
+          ),
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(8),
+            child: Center(
+              child: icon == null
+                  ? Text(
+                      text!,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  : Icon(
+                      icon,
+                      color: enabled ? _ink : _muted.withValues(alpha: 0.4),
+                      size: 20,
+                    ),
+            ),
+          ),
         ),
       ),
-    ],
-  );
+    );
+  }
 
+  // Ubah tanggal ISO dari API menjadi format singkat untuk tabel.
   String _historyDate(Object? raw) {
     final parsed = DateTime.tryParse('$raw');
     if (parsed == null) return '${raw ?? '—'}';
-    final day = parsed.day.toString().padLeft(2, '0');
-    final month = parsed.month.toString().padLeft(2, '0');
-    return '$day-$month-${parsed.year}';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${parsed.day} ${months[parsed.month - 1]}';
   }
 
+  // Petakan status internal API ke label yang terlihat di aplikasi.
   String _status(String status) => switch (status) {
     'scheduled' => 'Dijadwalkan',
     'ongoing' => 'Dalam perjalanan',

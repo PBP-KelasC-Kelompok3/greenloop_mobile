@@ -90,6 +90,10 @@ class AdminShopOrder {
     required this.courierService,
     required this.trackingNumber,
     required this.pickupDate,
+    required this.shippingAddress,
+    required this.destinationLabel,
+    required this.deliveryLatitude,
+    required this.deliveryLongitude,
     required this.items,
   });
   final String id;
@@ -103,6 +107,10 @@ class AdminShopOrder {
   final String courierService;
   final String trackingNumber;
   final String pickupDate;
+  final String shippingAddress;
+  final String destinationLabel;
+  final double? deliveryLatitude;
+  final double? deliveryLongitude;
   final List<String> items;
   factory AdminShopOrder.fromJson(Map<String, dynamic> json) => AdminShopOrder(
     id: '${json['order_id'] ?? ''}',
@@ -116,6 +124,10 @@ class AdminShopOrder {
     courierService: '${json['courier_service'] ?? ''}',
     trackingNumber: '${json['tracking_number'] ?? ''}',
     pickupDate: '${json['pickup_date'] ?? ''}',
+    shippingAddress: '${json['shipping_address'] ?? ''}',
+    destinationLabel: '${json['destination_label'] ?? ''}',
+    deliveryLatitude: double.tryParse('${json['delivery_latitude'] ?? ''}'),
+    deliveryLongitude: double.tryParse('${json['delivery_longitude'] ?? ''}'),
     items: (json['items'] as List? ?? const [])
         .whereType<Map>()
         .map((item) => '${item['name'] ?? ''} × ${item['quantity'] ?? 0}')
@@ -206,6 +218,14 @@ class AdminManagementService {
     );
     return decoded['detail'] as String? ?? 'Status pesanan diperbarui.';
   }
+
+  Future<Map<String, dynamic>> simulateOrderDelivery(String orderId) async =>
+      _decodeMap(
+        await _api.post(
+          '/katalog/api/admin/orders/$orderId/simulate-delivery/',
+          body: const {},
+        ),
+      );
 
   Map<String, dynamic> _decodeMap(dynamic response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {

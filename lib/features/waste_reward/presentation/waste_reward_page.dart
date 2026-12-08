@@ -189,6 +189,7 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
           ],
           RewardPointsCard(
             balance: summary.balance,
+            lifetimePoints: summary.lifetimePoints,
             membership: summary.membership,
           ),
           const SizedBox(height: 12),

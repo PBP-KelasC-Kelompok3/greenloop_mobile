@@ -193,18 +193,49 @@ void main() {
       final controller = RewardController(server.service);
       await controller.load();
 
+      final tierBefore = controller.summary!.membership.tier;
       final pending = controller.redeem(_offer(controller));
       await Future<void>.delayed(Duration.zero);
       expect(controller.summary!.balance, 800);
       expect(controller.summary!.ownedVouchers.first.pending, isTrue);
-      expect(controller.summary!.membership.tier, 'Bronze');
+      // Level dari total poin kumulatif: saldo turun, level tidak ikut turun.
+      expect(controller.summary!.membership.tier, tierBefore);
 
       gate.complete(_json(_redeemed(800)));
       await pending;
       final first = controller.summary!.ownedVouchers.first;
       expect(first.pending, isFalse);
       expect(first.code, 'GLV-AAAA1111BBBB');
+      expect(controller.summary!.membership.tier, tierBefore);
     });
+
+    test(
+      'level mengikuti server setelah tukar bila lifetime_points dikirim',
+      () async {
+        final server = _Server()
+          ..onRedeem = () async => _json({
+            ..._redeemed(800),
+            'lifetime_points': 1000,
+            'membership': {
+              'tier': 'Silver',
+              'next_tier': 'Gold',
+              'next_threshold': 3000,
+              'points_to_next': 2000,
+              'progress': 0,
+              'is_max_level': false,
+            },
+          });
+        final controller = RewardController(server.service);
+        await controller.load();
+
+        await controller.redeem(_offer(controller));
+
+        expect(controller.summary!.balance, 800);
+        expect(controller.summary!.lifetimePoints, 1000);
+        expect(controller.summary!.membership.tier, 'Silver');
+        expect(controller.summary!.membership.pointsToNext, 2000);
+      },
+    );
 
     test('rollback ke keadaan sebelum menukar bila gagal', () async {
       final server = _Server()

@@ -1,11 +1,13 @@
 part of 'courier_page.dart';
 
+// Menggambar peta skematis dashboard tanpa memuat tile peta daring.
 class _RoutePreviewPainter extends CustomPainter {
   const _RoutePreviewPainter({required this.stops});
 
   final List<CourierStop> stops;
 
   @override
+  // Gambar jalan, area hijau, jalur, dan marker secara proporsional pada kanvas.
   void paint(Canvas canvas, Size size) {
     canvas.drawColor(const Color(0xFFF0F2E9), BlendMode.srcOver);
 
@@ -136,6 +138,7 @@ class _RoutePreviewPainter extends CustomPainter {
     }
   }
 
+  // Posisi titik memakai koordinat peta jika tersedia, lalu diskalakan ke kanvas.
   List<Offset> _markerPoints(Size size) {
     if (stops.isEmpty) return const [];
     final geocoded = stops.where(
@@ -192,10 +195,12 @@ class _RoutePreviewPainter extends CustomPainter {
   }
 
   @override
+  // Gambar ulang hanya saat daftar stop berubah.
   bool shouldRepaint(covariant _RoutePreviewPainter oldDelegate) =>
       !identical(oldDelegate.stops, stops);
 }
 
+// Kartu angka ringkas yang dipakai ulang pada dashboard.
 class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.value,

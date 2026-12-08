@@ -15,13 +15,17 @@ import '../../auth/presentation/courier_pending_page.dart';
 import '../../admin/presentation/admin_dashboard_page.dart';
 import '../../consumer/presentation/consumer_shop_pages.dart';
 import '../../consumer/presentation/consumer_profile_page.dart';
+import '../../courier/data/courier_service.dart';
 import '../../courier/presentation/courier_page.dart';
+import '../../courier/presentation/courier_secondary_pages.dart';
 import '../../mitra/presentation/mitra_pickup_history_page.dart';
 import '../../mitra/presentation/mitra_pickup_page.dart';
 import '../../mitra/presentation/mitra_shop_page.dart';
 import '../../profile/presentation/profile_pages.dart';
 import '../../waste_reward/presentation/waste_reward_page.dart';
 import '../../../dashboard_mitra_page.dart';
+import '../../auth/data/auth_models.dart' show UserProfile;
+import '../../auth/presentation/auth_pages.dart' show WelcomePage;
 
 /// Tab bar mana yang dipakai tiap role (komponen "Mobile / Tab Bar ..." di
 /// Figma). Mengembalikan null jika role tidak dikenal (fail-closed).
@@ -70,7 +74,8 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   Widget _selectedPage() {
     if (_tabRole == GLTabRole.kurir &&
-        widget.authService?.currentUser?.courierProfile?.isApproved == false) {
+        widget.authService != null &&
+        widget.authService?.currentUser?.courierProfile?.isApproved != true) {
       final user = widget.authService?.currentUser;
       return CourierPendingPage(
         authService: widget.authService,
@@ -138,6 +143,12 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return ConsumerCartPage(authService: widget.authService);
       case (GLTabRole.konsumen, 'Pesanan'):
         return ConsumerOrdersPage(authService: widget.authService);
+      case (GLTabRole.konsumen, 'Beranda'):
+        return ConsumerDashboardPage(
+          authService: widget.authService,
+          onOpenCatalog: () => _selectTabLabel('Katalog'),
+          onOpenOrders: () => _selectTabLabel('Pesanan'),
+        );
       case (GLTabRole.konsumen, 'Profil'):
         return ConsumerProfilePage(
           authService: widget.authService,
@@ -161,6 +172,17 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return CourierDashboardPage(
           authService: widget.authService,
           mode: CourierPageMode.recap,
+        );
+      case (GLTabRole.kurir, 'Riwayat'):
+        final authService = widget.authService;
+        if (authService == null) {
+          return const Center(child: Text('Sesi kurir tidak tersedia.'));
+        }
+        return CourierHistoryPage(
+          service: CourierService(
+            authService.apiClient,
+            authService.currentUser?.courierProfile,
+          ),
         );
       case (GLTabRole.kurir, 'Profil'):
         return CourierDashboardPage(
@@ -211,13 +233,29 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = widget.authService;
+    if (auth == null) {
+      return _buildShell(context, null);
+    }
+    return ValueListenableBuilder<UserProfile?>(
+      valueListenable: auth.currentUserNotifier,
+      builder: (context, currentUser, _) {
+        if (currentUser == null) {
+          return WelcomePage(authService: auth, skipSessionCheck: true);
+        }
+        return _buildShell(context, currentUser);
+      },
+    );
+  }
+
+  Widget _buildShell(BuildContext context, UserProfile? listenedUser) {
     // Fail-closed untuk role yang tidak dikenal: tidak boleh masuk ke Consumer shell
     if (widget.role == UserRole.unknown || _tabRole == null) {
       return UnknownRolePage(authService: widget.authService);
     }
 
     // Navigation guard: Cegah user membuka shell role lain yang bukan haknya
-    final currentUser = widget.authService?.currentUser;
+    final currentUser = widget.authService == null ? null : listenedUser;
     if (currentUser != null &&
         currentUser.role != UserRole.unknown &&
         currentUser.role != widget.role) {
@@ -235,18 +273,40 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       return _selectedPage();
     }
     if (_tabRole == GLTabRole.kurir &&
-        widget.authService?.currentUser?.courierProfile?.isApproved == false) {
+        widget.authService != null &&
+        widget.authService?.currentUser?.courierProfile?.isApproved != true) {
       return _selectedPage();
     }
 
-    return Scaffold(
-      backgroundColor: GreenLoopColors.background,
-      body: SafeArea(bottom: false, child: _selectedPage()),
-      bottomNavigationBar: GLTabBar(
-        role: _tabRole!,
-        currentIndex: _selectedIndex,
-        onTap: _selectTab,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useSideNavigation =
+            constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
+        return Scaffold(
+          backgroundColor: GreenLoopColors.background,
+          body: useSideNavigation
+              ? Row(
+                  children: [
+                    GLRoleNavigationRail(
+                      role: _tabRole!,
+                      currentIndex: _selectedIndex,
+                      onTap: _selectTab,
+                    ),
+                    Expanded(
+                      child: SafeArea(bottom: false, child: _selectedPage()),
+                    ),
+                  ],
+                )
+              : SafeArea(bottom: false, child: _selectedPage()),
+          bottomNavigationBar: useSideNavigation
+              ? null
+              : GLTabBar(
+                  role: _tabRole!,
+                  currentIndex: _selectedIndex,
+                  onTap: _selectTab,
+                ),
+        );
+      },
     );
   }
 }
@@ -261,56 +321,64 @@ class AuthenticatedHomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(title: const GreenLoopLogo(width: 165)),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            'Beranda',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Ruang ${role.label} di GreenLoop',
-            style: const TextStyle(color: GreenLoopColors.muted, fontSize: 12),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: GreenLoopColors.deepForest,
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.insights_outlined,
-                  color: GreenLoopColors.leaf,
-                  size: 28,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'Beranda',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Ruang ${role.label} di GreenLoop',
+                style: const TextStyle(
+                  color: GreenLoopColors.muted,
+                  fontSize: 12,
                 ),
-                SizedBox(height: 10),
-                Text(
-                  'Live Impact',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: GreenLoopColors.deepForest,
+                  borderRadius: BorderRadius.circular(17),
                 ),
-                SizedBox(height: 6),
-                Text(
-                  'Data dashboard akan ditampilkan setelah API terintegrasi.',
-                  style: TextStyle(
-                    color: Color(0xFFD8E6DA),
-                    fontSize: 12,
-                    height: 1.45,
-                  ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.insights_outlined,
+                      color: GreenLoopColors.leaf,
+                      size: 28,
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Live Impact',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Data dashboard akan ditampilkan setelah API terintegrasi.',
+                      style: TextStyle(
+                        color: Color(0xFFD8E6DA),
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

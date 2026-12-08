@@ -8,6 +8,7 @@ import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../home/presentation/demo_login.dart';
 import '../../home/presentation/role_navigation_page.dart';
+import '../../impact/data/live_impact_service.dart';
 import '../data/auth_models.dart';
 import '../services/auth_service.dart';
 import 'courier_pending_page.dart';
@@ -99,12 +100,44 @@ class _WelcomePageState extends State<WelcomePage> {
   bool _sessionUnavailable = false;
   bool _sessionCleanupFailed = false;
   bool _sessionCheckInProgress = false;
+  LiveImpactData? _impactData;
+  bool _impactLoading = true;
+  String? _impactError;
 
   @override
   void initState() {
     super.initState();
+    _loadImpact();
     if (!widget.skipSessionCheck) {
       _restoreSession();
+    }
+  }
+
+  Future<void> _loadImpact() async {
+    setState(() {
+      _impactLoading = true;
+      _impactError = null;
+    });
+    try {
+      final data = await LiveImpactService(apiClient: _effectiveAuth.apiClient)
+          .fetch();
+      if (!mounted) return;
+      setState(() {
+        _impactData = data;
+        _impactLoading = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _impactError = error.message;
+        _impactLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _impactError = 'Statistik dampak belum dapat dimuat.';
+        _impactLoading = false;
+      });
     }
   }
 
@@ -262,10 +295,31 @@ class _WelcomePageState extends State<WelcomePage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    for (final (value, label) in const [
-                      ('12.480 kg', 'limbah diselamatkan'),
-                      ('38', 'mitra aktif'),
-                      ('9,3 ton', 'CO2e dicegah'),
+                    for (final (value, label) in [
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${formatImpactNumber(_impactData!.totalWasteKg)} kg'
+                            : '—',
+                        'limbah diselamatkan',
+                      ),
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${_impactData!.partnerCount}'
+                            : '—',
+                        'mitra aktif',
+                      ),
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${formatImpactNumber(_impactData!.carbonReductionKg)} kg'
+                            : '—',
+                        'CO2e dicegah',
+                      ),
                     ])
                       Flexible(
                         child: FittedBox(
@@ -276,6 +330,33 @@ class _WelcomePageState extends State<WelcomePage> {
                       ),
                   ],
                 ),
+                if (_impactError != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _impactError!,
+                          style: _text(
+                            11,
+                            FontWeight.w400,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _loadImpact,
+                        style: TextButton.styleFrom(
+                          foregroundColor: GreenLoopColors.lime,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Muat ulang dampak'),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
 
                 GreenLoopButton(
@@ -618,8 +699,7 @@ class _LoginPageState extends State<LoginPage> {
         if (!mounted) return;
         setState(() {
           _bootstrapRetryPending = true;
-          _errorMessage =
-              'Login berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; login tidak akan dikirim ulang.';
+          _errorMessage = 'Login berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; login tidak akan dikirim ulang.';
         });
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -649,10 +729,8 @@ class _LoginPageState extends State<LoginPage> {
   void _openAuthenticatedHome(UserProfile profile) {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => RoleNavigationPage(
-          role: profile.role,
-          authService: _effectiveAuth,
-        ),
+        builder: (_) =>
+            RoleNavigationPage(role: profile.role, authService: _effectiveAuth),
       ),
       (route) => false,
     );
@@ -667,8 +745,7 @@ class _LoginPageState extends State<LoginPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage =
-            'Autentikasi sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+        _errorMessage = 'Autentikasi sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
       });
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -1121,8 +1198,7 @@ class _RegisterPageState extends State<RegisterPage> {
         if (!mounted) return;
         setState(() {
           _bootstrapRetryPending = true;
-          _errorMessage =
-              'Pendaftaran berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; pendaftaran tidak akan dikirim ulang.';
+          _errorMessage = 'Pendaftaran berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; pendaftaran tidak akan dikirim ulang.';
         });
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -1159,10 +1235,7 @@ class _RegisterPageState extends State<RegisterPage> {
             plateNumber: _c('plate_number').text.trim().toUpperCase(),
             vehicleType: _vehicleType,
           )
-        : RoleNavigationPage(
-            role: profile.role,
-            authService: _effectiveAuth,
-          );
+        : RoleNavigationPage(role: profile.role, authService: _effectiveAuth);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => destination),
       (route) => false,
@@ -1178,8 +1251,7 @@ class _RegisterPageState extends State<RegisterPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage =
-            'Pendaftaran sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+        _errorMessage = 'Pendaftaran sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
       });
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -1263,13 +1335,23 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _row(Widget left, Widget right) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(child: left),
-      const SizedBox(width: 10),
-      Expanded(child: right),
-    ],
+  Widget _row(Widget left, Widget right) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [left, const SizedBox(height: 12), right],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: left),
+          const SizedBox(width: 12),
+          Expanded(child: right),
+        ],
+      );
+    },
   );
 
   Widget _section({
@@ -1450,13 +1532,11 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final children = <Widget>[
       const GLFieldLabel('Daftar sebagai'),
-      Row(
-        children: [
-          for (final role in PublicRegistrationRole.values) ...[
-            if (role != PublicRegistrationRole.values.first)
-              const SizedBox(width: 8),
-            Expanded(
-              child: GLOptionTile(
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final options = [
+            for (final role in PublicRegistrationRole.values)
+              GLOptionTile(
                 key: Key('register-role-${role.backendValue}'),
                 label: role.label,
                 subtitle: role.description,
@@ -1465,9 +1545,27 @@ class _RegisterPageState extends State<RegisterPage> {
                 selected: _role == role,
                 onTap: () => setState(() => _role = role),
               ),
-            ),
-          ],
-        ],
+          ];
+          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < options.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  options[i],
+                ],
+              ],
+            );
+          }
+          return Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: options[i]),
+              ],
+            ],
+          );
+        },
       ),
       if (_errorMessage != null) ...[
         _ErrorBanner(message: _errorMessage!),
@@ -1503,11 +1601,17 @@ class _RegisterPageState extends State<RegisterPage> {
                 showBack: true,
               ),
               Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  itemCount: children.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => children[i],
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
+                    child: ListView.separated(
+                      key: const Key('register-form-list'),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      itemCount: children.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => children[i],
+                    ),
+                  ),
                 ),
               ),
             ],
