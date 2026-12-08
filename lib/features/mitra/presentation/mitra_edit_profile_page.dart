@@ -39,11 +39,13 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
   late final AuthService _auth;
   String? _businessType;
   bool _saving = false;
+  bool _locationLocked = false;
   bool _locationEditable = true;
   bool _locationWithinBoundary = false;
   bool _locationAddressResolved = false;
   double? _latitude;
   double? _longitude;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -52,12 +54,12 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
     final profile = _auth.currentUser?.mitraProfile;
     _latitude = profile?.latitude;
     _longitude = profile?.longitude;
+    _locationLocked = profile?.locationLocked == true;
     _locationWithinBoundary = _latitude != null && _longitude != null;
     _locationAddressResolved = _latitude != null &&
         _longitude != null &&
         profile?.addressDetail?.trim().isNotEmpty == true;
-    _locationEditable = !(profile?.locationLocked == true &&
-        _latitude != null && _longitude != null);
+    _locationEditable = !_locationLocked;
     _businessName.text = profile?.businessName ?? '';
     _businessType = _normalizeBusinessType(profile?.businessType);
     _picName.text = profile?.picName ?? '';
@@ -100,12 +102,18 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_latitude == null || _longitude == null ||
-        !_locationWithinBoundary || !_locationAddressResolved) {
+    if (!_locationLocked &&
+        (_latitude == null ||
+            _longitude == null ||
+            !_locationWithinBoundary ||
+            !_locationAddressResolved)) {
       _showMessage('Pilih titik peta dan tunggu alamatnya terisi otomatis sebelum menyimpan.');
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
     try {
       final payload = <String, dynamic>{
         'business_name': _businessName.text.trim(),
@@ -113,15 +121,17 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
         'pic_name': _picName.text.trim(),
         'phone_number': _phoneNumber.text.trim(),
         'operational_hours': _operationalHours.text.trim(),
-        'provinsi': _province.text.trim(),
-        'kota': _city.text.trim(),
-        'kecamatan': _district.text.trim(),
-        'kelurahan': _village.text.trim(),
-        'address_detail': _address.text.trim(),
         'courier_notes': _courierNotes.text.trim(),
-        'latitude': _latitude,
-        'longitude': _longitude,
-        'location_locked': true,
+        if (!_locationLocked) ...{
+          'provinsi': _province.text.trim(),
+          'kota': _city.text.trim(),
+          'kecamatan': _district.text.trim(),
+          'kelurahan': _village.text.trim(),
+          'address_detail': _address.text.trim(),
+          'latitude': _latitude,
+          'longitude': _longitude,
+          'location_locked': true,
+        },
       };
       await _auth.updateProfile(payload);
       if (!mounted) return;
@@ -164,6 +174,7 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
   }
 
   void _showMessage(String message) {
+    setState(() => _errorMessage = message);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -186,6 +197,25 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           children: [
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFCE9E8),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFF3B8B6)),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: Color(0xFFB3261E),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
             _IdentityCard(
               name: _businessName.text.isEmpty ? 'Nama usaha' : _businessName.text,
               email: account?.email ?? '',
@@ -226,15 +256,21 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
               children: [
                 Row(children: [
                   const Expanded(child: Text('Titik Penjemputan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                  if (!_locationEditable)
-                    TextButton.icon(
-                      onPressed: () => setState(() => _locationEditable = true),
-                      icon: const Icon(Icons.edit_location_alt_outlined, size: 17),
-                      label: const Text('Ubah titik'),
+                  if (_locationLocked)
+                    const Chip(
+                      avatar: Icon(Icons.lock_outline, size: 15),
+                      label: Text('Lokasi terkunci'),
                     )
                   else
                     const Chip(avatar: Icon(Icons.lock_open, size: 15), label: Text('Atur titik')),
                 ]),
+                if (_locationLocked) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Lokasi dan alamat penjemputan sudah dikunci permanen dan tidak dapat diubah.',
+                    style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 MitraLocationPicker(
                   initialPoint: _latitude != null && _longitude != null

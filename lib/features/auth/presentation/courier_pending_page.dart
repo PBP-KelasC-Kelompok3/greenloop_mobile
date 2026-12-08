@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../home/presentation/role_navigation_page.dart';
 import '../services/auth_service.dart';
 import 'auth_pages.dart';
 
 /// M15 · Kurir Menunggu Verifikasi.
 ///
-/// Tampil setelah kurir mendaftar. Data pendaftaran diisi dari form
-/// register; kalau kosong memakai data contoh dari Figma.
-class CourierPendingPage extends StatelessWidget {
+/// Tampil setelah kurir mendaftar atau saat login sebelum disetujui admin.
+/// Mengambil status persetujuan terbaru langsung dari backend (`GET /api/auth/profile/`).
+class CourierPendingPage extends StatefulWidget {
   const CourierPendingPage({
     this.authService,
     this.name,
@@ -30,11 +32,73 @@ class CourierPendingPage extends StatelessWidget {
   final String? vehicleType;
   final String registeredAt;
 
+  @override
+  State<CourierPendingPage> createState() => _CourierPendingPageState();
+}
+
+class _CourierPendingPageState extends State<CourierPendingPage> {
+  bool _checking = false;
+  bool _loggingOut = false;
+  String? _statusMessage;
+
+  AuthService get _auth => widget.authService ?? defaultAuthService;
+
   String _or(String? value, String fallback) =>
-      value == null || value.isEmpty ? fallback : value;
+      value == null || value.trim().isEmpty ? fallback : value.trim();
+
+  Future<void> _checkApproval() async {
+    if (_checking || _loggingOut) return;
+    setState(() {
+      _checking = true;
+      _statusMessage = null;
+    });
+    try {
+      final profile = await _auth.fetchProfile();
+      if (!mounted) return;
+      if (profile.courierProfile?.isApproved == true) {
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+          MaterialPageRoute<void>(
+            builder: (_) => RoleNavigationPage(
+              role: profile.role,
+              authService: _auth,
+            ),
+          ),
+          (_) => false,
+        );
+        return;
+      }
+      setState(() {
+        _statusMessage = 'Akun kurir masih menunggu persetujuan admin.';
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Akun kurir masih menunggu persetujuan admin.'),
+          ),
+        );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _statusMessage = error.message);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      const msg = 'Gagal memeriksa status persetujuan. Periksa koneksi lalu coba lagi.';
+      setState(() => _statusMessage = msg);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text(msg)));
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
 
   Future<void> _logout(BuildContext context) async {
-    final auth = authService ?? defaultAuthService;
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
+    final auth = _auth;
     late final String message;
     try {
       message = logoutResultMessage(await auth.logout());
@@ -54,12 +118,25 @@ class CourierPendingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = _auth.currentUser;
     final rows = [
-      ('Nama', _or(name, DummyData.courier.name)),
-      ('Email', _or(email, 'budi.kurir@greenloop.id')),
-      ('No. Plat', _or(plateNumber, DummyData.courier.plateNumber)),
-      ('Jenis Kendaraan', _or(vehicleType, DummyData.courier.vehicleType)),
-      ('Didaftarkan', registeredAt),
+      ('Nama', _or(widget.name ?? user?.user.displayName, DummyData.courier.name)),
+      ('Email', _or(widget.email ?? user?.user.email, 'budi.kurir@greenloop.id')),
+      (
+        'No. Plat',
+        _or(
+          widget.plateNumber ?? user?.courierProfile?.plateNumber,
+          DummyData.courier.plateNumber,
+        ),
+      ),
+      (
+        'Jenis Kendaraan',
+        _or(
+          widget.vehicleType ?? user?.courierProfile?.vehicleType,
+          DummyData.courier.vehicleType,
+        ),
+      ),
+      ('Didaftarkan', widget.registeredAt),
     ];
 
     return Scaffold(
@@ -190,11 +267,30 @@ class CourierPendingPage extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+                    if (_statusMessage != null) ...[
+                      Text(
+                        _statusMessage!,
+                        textAlign: TextAlign.center,
+                        style: GreenLoopTypography.style(
+                          12,
+                          FontWeight.w500,
+                          color: GreenLoopColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    GreenLoopButton(
+                      label: _checking
+                          ? 'Memeriksa Status...'
+                          : 'Cek Status Persetujuan',
+                      onPressed: _checking ? null : _checkApproval,
+                    ),
+                    const SizedBox(height: 10),
                     GreenLoopButton(
                       label: 'Keluar',
                       secondary: true,
-                      onPressed: () => _logout(context),
+                      onPressed: _loggingOut ? null : () => _logout(context),
                     ),
                   ],
                 ),

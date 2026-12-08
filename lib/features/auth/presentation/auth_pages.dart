@@ -8,6 +8,7 @@ import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../home/presentation/demo_login.dart';
 import '../../home/presentation/role_navigation_page.dart';
+import '../../impact/data/live_impact_service.dart';
 import '../data/auth_models.dart';
 import '../services/auth_service.dart';
 import 'courier_pending_page.dart';
@@ -99,12 +100,45 @@ class _WelcomePageState extends State<WelcomePage> {
   bool _sessionUnavailable = false;
   bool _sessionCleanupFailed = false;
   bool _sessionCheckInProgress = false;
+  LiveImpactData? _impactData;
+  bool _impactLoading = true;
+  String? _impactError;
 
   @override
   void initState() {
     super.initState();
+    _loadImpact();
     if (!widget.skipSessionCheck) {
       _restoreSession();
+    }
+  }
+
+  Future<void> _loadImpact() async {
+    setState(() {
+      _impactLoading = true;
+      _impactError = null;
+    });
+    try {
+      final data = await LiveImpactService(
+        apiClient: _effectiveAuth.apiClient,
+      ).fetch();
+      if (!mounted) return;
+      setState(() {
+        _impactData = data;
+        _impactLoading = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _impactError = error.message;
+        _impactLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _impactError = 'Statistik dampak belum dapat dimuat.';
+        _impactLoading = false;
+      });
     }
   }
 
@@ -262,10 +296,31 @@ class _WelcomePageState extends State<WelcomePage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    for (final (value, label) in const [
-                      ('12.480 kg', 'limbah diselamatkan'),
-                      ('38', 'mitra aktif'),
-                      ('9,3 ton', 'CO2e dicegah'),
+                    for (final (value, label) in [
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${formatImpactNumber(_impactData!.totalWasteKg)} kg'
+                            : '—',
+                        'limbah diselamatkan',
+                      ),
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${_impactData!.partnerCount}'
+                            : '—',
+                        'mitra aktif',
+                      ),
+                      (
+                        _impactLoading
+                            ? '...'
+                            : _impactData != null
+                            ? '${formatImpactNumber(_impactData!.carbonReductionKg)} kg'
+                            : '—',
+                        'CO2e dicegah',
+                      ),
                     ])
                       Flexible(
                         child: FittedBox(
@@ -276,6 +331,33 @@ class _WelcomePageState extends State<WelcomePage> {
                       ),
                   ],
                 ),
+                if (_impactError != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _impactError!,
+                          style: _text(
+                            11,
+                            FontWeight.w400,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _loadImpact,
+                        style: TextButton.styleFrom(
+                          foregroundColor: GreenLoopColors.lime,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Muat ulang dampak'),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
 
                 GreenLoopButton(

@@ -191,6 +191,19 @@ void main() {
       expect(find.text('Aktif'), findsOneWidget);
       expect(find.text('Terpakai'), findsOneWidget);
 
+      // Riwayat berada setelah katalog dan voucher pada ListView.
+      await tester.scrollUntilVisible(
+        find.textContaining('Setoran PK-0931'),
+        240,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+
       expect(find.text('Setoran PK-0931 · 35,2 kg'), findsOneWidget);
       expect(find.text('+176'), findsOneWidget);
       expect(find.text('26 Sep'), findsOneWidget);

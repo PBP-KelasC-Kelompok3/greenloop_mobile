@@ -1,13 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_courier_verification_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_orders_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_products_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_profile_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_vouchers_page.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_widgets.dart';
 import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
+import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 Future<void> _pump(WidgetTester tester, Widget home) {
   tester.view.physicalSize = const Size(390, 844);
@@ -99,7 +106,124 @@ void main() {
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {
-    await _pump(tester, const AdminProfilePage());
+    Map<String, dynamic> voucher({
+      required int id,
+      required String code,
+      required String title,
+      required String kind,
+      required int pointsCost,
+      required bool isActive,
+      required int sortOrder,
+    }) => {
+      'id': id,
+      'code': code,
+      'title': title,
+      'kind': kind,
+      'value_label': 'Rp50.000',
+      'points_cost': pointsCost,
+      'description': 'Voucher untuk pengujian API.',
+      'valid_days': 30,
+      'is_active': isActive,
+      'sort_order': sortOrder,
+    };
+
+    final vouchers = <Map<String, dynamic>>[
+      voucher(
+        id: 1,
+        code: 'diskon-50k',
+        title: 'Voucher Diskon',
+        kind: 'discount',
+        pointsCost: 850,
+        isActive: true,
+        sortOrder: 1,
+      ),
+      voucher(
+        id: 2,
+        code: 'gratis-ongkir',
+        title: 'Voucher Gratis Ongkir',
+        kind: 'shipping',
+        pointsCost: 500,
+        isActive: true,
+        sortOrder: 2,
+      ),
+      voucher(
+        id: 3,
+        code: 'grosir-hemat',
+        title: 'Voucher Grosir',
+        kind: 'wholesale',
+        pointsCost: 700,
+        isActive: true,
+        sortOrder: 3,
+      ),
+      voucher(
+        id: 4,
+        code: 'diskon-mitra',
+        title: 'Voucher Mitra',
+        kind: 'discount',
+        pointsCost: 600,
+        isActive: true,
+        sortOrder: 4,
+      ),
+      voucher(
+        id: 5,
+        code: 'diskon-arsip',
+        title: 'Voucher Diarsipkan',
+        kind: 'discount',
+        pointsCost: 400,
+        isActive: false,
+        sortOrder: 5,
+      ),
+    ];
+    Map<String, dynamic>? createdPayload;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/auth/csrf/' &&
+          request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'csrf_token': 'test-csrf-token'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path != '/api/rewards/admin/vouchers/') {
+        return http.Response('{}', 404);
+      }
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode({'results': vouchers}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'POST') {
+        createdPayload =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        final createdVoucher = <String, dynamic>{
+          'id': 6,
+          'code': createdPayload!['code'],
+          'title': createdPayload!['title'],
+          'kind': createdPayload!['kind'],
+          'value_label': createdPayload!['value_label'],
+          'points_cost': createdPayload!['points_cost'],
+          'description': createdPayload!['description'],
+          'valid_days': createdPayload!['valid_days'],
+          'is_active': createdPayload!['is_active'],
+          'sort_order': createdPayload!['sort_order'],
+        };
+        vouchers.add(createdVoucher);
+        return http.Response(
+          jsonEncode(createdVoucher),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('{}', 405);
+    });
+    final authService = AuthService(apiClient: ApiClient(client: client));
+
+    await _pump(
+      tester,
+      AdminProfilePage(authService: authService),
+    );
 
     expect(find.text('Admin GreenLoop'), findsOneWidget);
     expect(find.text('Kota Depok'), findsOneWidget);
@@ -107,20 +231,34 @@ void main() {
     await tester.tap(find.text('Voucher Reward'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminVouchersPage), findsOneWidget);
+    expect(find.text('Voucher Diskon'), findsOneWidget);
     expect(find.text('4 aktif · 1 diarsipkan'), findsOneWidget);
 
     await tester.tap(find.text('Tambah Voucher'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsOneWidget);
 
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'Diskon Rp50.000');
-    await tester.enterText(fields.at(3), '900');
+    Future<void> enterField(String label, String value) async {
+      final field = find.descendant(
+        of: find.widgetWithText(AdminFormField, label),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, value);
+    }
+
+    await enterField('Judul Voucher', 'Diskon Rp50.000');
+    await enterField('Nilai (label)', 'Rp50.000');
+    await enterField('Biaya Poin', '900');
     await tester.tap(find.text('Simpan Voucher'));
     await tester.pumpAndSettle();
+    expect(find.byType(AdminVoucherFormPage), findsNothing);
+    expect(createdPayload, isNotNull);
+    expect(createdPayload, containsPair('code', 'diskon-50k'));
+    expect(createdPayload, containsPair('value_label', 'Rp50.000'));
+    expect(createdPayload, containsPair('points_cost', 900));
 
     expect(find.text('5 aktif · 1 diarsipkan'), findsOneWidget);
     expect(find.text('Diskon Rp50.000'), findsOneWidget);
-    expect(find.text('Diskon · 900 poin · 30 hari'), findsOneWidget);
+    expect(find.text('Diskon · Khusus Mitra · 900 poin · 30 hari'), findsOneWidget);
   });
 }

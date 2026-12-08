@@ -7,6 +7,7 @@ import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_pages.dart'
     show WelcomePage, logoutResultMessage;
+import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../courier/presentation/courier_page.dart';
 import '../../mitra/data/mitra_shop_service.dart';
@@ -158,6 +159,8 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 4),
+              DeleteAccountAction(authService: auth),
             ],
           ),
         );
@@ -553,6 +556,7 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
+  final _username = TextEditingController();
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
   final _email = TextEditingController();
@@ -560,6 +564,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final AuthService _auth;
   String _vehicleType = 'pickup_bak';
   bool _saving = false;
+  String? _errorMessage;
 
   bool get _isCourier => widget.role == UserRole.courier;
 
@@ -568,6 +573,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     _auth = widget.authService ?? defaultAuthService;
     final account = _auth.currentUser?.user;
+    _username.text = account?.username ?? '';
     _firstName.text = account?.firstName ?? '';
     _lastName.text = account?.lastName ?? '';
     _email.text = account?.email ?? '';
@@ -581,6 +587,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   void dispose() {
+    _username.dispose();
     _firstName.dispose();
     _lastName.dispose();
     _email.dispose();
@@ -590,8 +597,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
     final payload = <String, dynamic>{
+      if (_username.text.trim().isNotEmpty) 'username': _username.text.trim(),
       'first_name': _firstName.text.trim(),
       'last_name': _lastName.text.trim(),
       'email': _email.text.trim(),
@@ -617,6 +628,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   void _showError(String message) {
+    setState(() => _errorMessage = message);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -631,6 +643,36 @@ class _EditProfilePageState extends State<EditProfilePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          if (_errorMessage != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFCE9E8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFF3B8B6)),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: Color(0xFFB3261E),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+          _ProfileField(
+            label: 'Username',
+            controller: _username,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Username wajib diisi.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
           _ProfileField(label: 'Nama depan', controller: _firstName),
           const SizedBox(height: 12),
           _ProfileField(label: 'Nama belakang', controller: _lastName),
