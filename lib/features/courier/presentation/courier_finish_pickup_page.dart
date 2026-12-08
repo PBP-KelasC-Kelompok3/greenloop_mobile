@@ -26,9 +26,11 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
     super.dispose();
   }
 
+  // Pakai koma sebagai pemisah desimal sesuai format yang umum di Indonesia.
   String _formatWeight(double value) =>
       value.toStringAsFixed(1).replaceAll('.', ',');
 
+  // Terima angka desimal dengan koma atau titik, dalam batas berat pickup.
   void _onWeightChanged(String value) {
     final normalized = value.trim().replaceAll(',', '.');
     final parsed = double.tryParse(normalized);
@@ -43,6 +45,7 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
     });
   }
 
+  // Tombol +/- memperbarui berat sekaligus posisi kursor input.
   void _adjust(double amount) {
     final adjusted = (_weight + amount).clamp(.1, 5000).toDouble();
     setState(() {

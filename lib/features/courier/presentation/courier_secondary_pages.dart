@@ -12,6 +12,7 @@ import '../../auth/services/auth_service.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/courier_service.dart';
 
+// Halaman pendukung kurir dipisah agar tiap alur lebih mudah dirawat.
 part 'courier_finish_pickup_page.dart';
 part 'courier_recap_page.dart';
 part 'courier_history_page.dart';

@@ -15,6 +15,7 @@ class CourierService {
   final CourierProfileData? _courierProfile;
   bool? _dutyOverride;
 
+  // Ambil tugas dan petunjuk rute; koordinat opsional untuk hitung ulang.
   Future<CourierPlan> fetchPlan({
     double? latitude,
     double? longitude,
@@ -36,6 +37,7 @@ class CourierService {
     );
   }
 
+  // Endpoint rekap menerima pencarian, halaman, dan periode tanggal.
   Future<Map<String, dynamic>> fetchRecap({
     String period = 'month',
     String query = '',
@@ -56,6 +58,7 @@ class CourierService {
     return _decodeMap(await _api.get(uri.toString()));
   }
 
+  // Muat KPI dan grafik dashboard untuk jumlah hari yang diminta.
   Future<Map<String, dynamic>> fetchDashboard({String range = '365'}) async {
     final uri = Uri(
       path: '/api/courier/dashboard/',
@@ -64,6 +67,7 @@ class CourierService {
     return _decodeMap(await _api.get(uri.toString()));
   }
 
+  // Ambil riwayat pickup dengan filter status dan tanggal opsional.
   Future<Map<String, dynamic>> fetchHistory({
     String filter = 'all',
     String date = '',
@@ -75,17 +79,21 @@ class CourierService {
     return _decodeMap(await _api.get(uri.toString()));
   }
 
+  // Profil diambil terpisah dari data rute agar halaman profil tetap ringan.
   Future<Map<String, dynamic>> fetchCourierProfile() async =>
       _decodeMap(await _api.get('/api/courier/profile/'));
 
+  // Kirim hanya payload profil yang sudah disiapkan halaman edit.
   Future<Map<String, dynamic>> updateCourierProfile(
     Map<String, dynamic> data,
   ) async => _decodeMap(await _api.patch('/api/courier/profile/', body: data));
 
+  // Server memvalidasi kata sandi lama dan aturan kata sandi baru.
   Future<void> changePassword(Map<String, dynamic> data) async {
     _decodeMap(await _api.post('/api/courier/profile/password/', body: data));
   }
 
+  // Unggah foto sebagai multipart karena isinya berupa berkas biner.
   Future<Map<String, dynamic>> uploadProfilePhoto({
     required List<int> bytes,
     required String filename,
@@ -99,6 +107,7 @@ class CourierService {
     ),
   );
 
+  // Endpoint data harus mengembalikan objek JSON dengan penanda ok.
   Map<String, dynamic> _decodeMap(http.Response response) {
     final body = _decode(response);
     if (body['ok'] != true) {
@@ -110,6 +119,7 @@ class CourierService {
     return body;
   }
 
+  // Simpan status bertugas, lalu ambil kembali rute terbaru.
   Future<CourierPlan> setDuty(bool onDuty) async {
     final response = await _api.postForm(
       '/api/courier/duty/',
@@ -120,6 +130,7 @@ class CourierService {
     return fetchPlan();
   }
 
+  // Mulai pickup berdasarkan ID tugas, lalu petakan respons menjadi plan.
   Future<CourierPlan> startPickup(int id) async {
     final response = await _api.postForm(
       '/api/courier/route/$id/start/',
@@ -128,6 +139,7 @@ class CourierService {
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
+  // Kirim berat aktual dan koordinat sebagai bukti penyelesaian pickup.
   Future<CourierPlan> finishPickup({
     required int id,
     required String weightKg,
@@ -145,6 +157,7 @@ class CourierService {
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
+  // Pastikan respons server berisi plan valid sebelum dipetakan ke model.
   CourierPlan _planFromResponse(http.Response response, {bool? dutyOverride}) {
     final body = _decode(response);
     final payload = body['plan'];
@@ -191,6 +204,7 @@ class CourierService {
   }
 }
 
+/// Data status kurir, rute, navigasi, dan daftar pickup dari API.
 class CourierPlan {
   const CourierPlan({
     required this.stops,
@@ -228,6 +242,7 @@ class CourierPlan {
   final bool routeDashed;
   final String? locationNote;
 
+  // Server dapat mengirim field camelCase; fallback profil menjaga status akun.
   factory CourierPlan.fromJson(
     Map<String, dynamic> json, {
     CourierProfileData? courierProfile,
@@ -248,7 +263,10 @@ class CourierPlan {
           courierProfile?.isOnDuty ??
           false,
       isApproved:
-          courier['isApproved'] as bool? ?? courierProfile?.isApproved ?? false,
+          courierProfile?.isApproved ??
+          courier['isApproved'] as bool? ??
+          courier['is_approved'] as bool? ??
+          false,
       plateNumber: _asString(courier['plateNumber']).isNotEmpty
           ? _asString(courier['plateNumber'])
           : courierProfile?.plateNumber ?? '',
@@ -308,6 +326,7 @@ class CourierWeather {
   final String icon;
   final bool isRaining;
 
+  // Isi nilai cuaca default agar kartu tetap aman saat data parsial.
   factory CourierWeather.fromJson(Map<String, dynamic> json) => CourierWeather(
     temperature: _asInt(json['temperature']),
     description: _asString(json['text'], fallback: 'Cuaca tidak diketahui'),
@@ -316,6 +335,7 @@ class CourierWeather {
   );
 }
 
+/// Satu tugas penjemputan beserta status dan data beratnya.
 class CourierStop {
   const CourierStop({
     required this.id,
@@ -348,6 +368,7 @@ class CourierStop {
   bool get isDone => status == 'done';
   bool get isActive => status == 'active';
 
+  // Konversi satu baris tugas API ke model yang dipakai tampilan kurir.
   factory CourierStop.fromJson(Map<String, dynamic> json) => CourierStop(
     id: _asInt(json['id']),
     code: _asString(json['code']),

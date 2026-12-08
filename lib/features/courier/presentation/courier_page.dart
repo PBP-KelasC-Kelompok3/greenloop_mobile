@@ -30,6 +30,7 @@ const Color _page = GreenLoopColors.mint;
 const Color _line = Color(0xFFC0CCBB);
 const Color _routeGreen = GreenLoopColors.forest2;
 
+// Mengatur halaman kurir yang ditampilkan di dalam navigasi utama.
 enum CourierPageMode { dashboard, route, recap, profile }
 
 class CourierDashboardPage extends StatefulWidget {
@@ -66,6 +67,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   final MapController _routeMapController = MapController();
   final Map<int, TextEditingController> _weightInputs = {};
 
+  // State pusat untuk data rute, lokasi aktif, dan aksi pickup.
   @override
   void initState() {
     super.initState();
@@ -90,6 +92,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Hentikan stream lokasi dan lepas controller saat halaman ditutup.
   @override
   void dispose() {
     _positionSubscription?.cancel();
@@ -99,6 +102,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     super.dispose();
   }
 
+  // Perbarui rute setelah kurir berpindah cukup jauh atau cukup lama.
   Future<void> _onRoutePosition(Position position) async {
     if (_service == null || !mounted) return;
     final previous = _lastRoutePosition;
@@ -139,6 +143,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Ambil statistik terpisah agar gangguan rekap tidak memutus data rute.
   Future<void> _loadDashboard() async {
     if (_service == null) return;
     try {
@@ -149,6 +154,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Muat plan awal dan bedakan error API dari gangguan koneksi umum.
   Future<void> _load() async {
     if (_service == null) {
       setState(() {
@@ -183,6 +189,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Minta izin lokasi, ambil posisi terbaru, lalu hitung ulang rute.
   Future<void> _refreshFromLocation() async {
     if (_refreshingLocation) return;
     if (_service == null) {
@@ -262,6 +269,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Beri jalan pintas ke pengaturan jika izin lokasi ditolak permanen.
   void _showLocationSettingsPrompt() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -278,6 +286,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       );
   }
 
+  // Web membuka instruksi izin browser; perangkat membuka pengaturan aplikasi.
   Future<void> _openLocationSettings() async {
     if (kIsWeb) {
       _message(
@@ -301,6 +310,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Simpan perubahan status bertugas ke server.
   Future<void> _changeDuty(bool value) async {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
@@ -327,6 +337,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Tandai perjalanan menuju mitra sebagai dimulai.
   Future<void> _startPickup(CourierStop stop) async {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
@@ -349,6 +360,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Validasi berat dan lokasi sebelum mengirim penyelesaian pickup.
   Future<void> _finishPickup(CourierStop stop, {String? weightInput}) async {
     final weight =
         weightInput ??
@@ -420,6 +432,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Hindari setState setelah widget dilepas dari tree.
   void _update(VoidCallback callback) {
     if (mounted) setState(callback);
   }
@@ -430,6 +443,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // Pilih halaman turunan sesuai mode sebelum menyusun shell dashboard.
   @override
   Widget build(BuildContext context) {
     if (_service != null && widget.mode == CourierPageMode.recap) {
@@ -462,7 +476,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: RefreshIndicator(
               color: _green,
               onRefresh: _load,
@@ -480,7 +494,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       ),
                     )
                   else if (_plan != null) ...[
-                    if (!_plan!.isApproved) _approvalNotice(),
                     if (widget.mode == CourierPageMode.route) _dutyCard(_plan!),
                     if (widget.mode == CourierPageMode.dashboard) ...[
                       if (_plan!.weather case final weather?) ...[
