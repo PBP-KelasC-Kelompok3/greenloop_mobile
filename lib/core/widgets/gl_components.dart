@@ -5,6 +5,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../shared/theme/greenloop_theme.dart';
 
+/// Shared width thresholds for adaptive GreenLoop layouts.
+abstract final class GLResponsiveBreakpoints {
+  static const double tablet = 600;
+  static const double desktop = 1024;
+}
+
 /// Komponen dasar GreenLoop Mobile, diambil dari file Figma
 /// "GreenLoop Mobile" (frame M01–M37, 390×844).
 ///
@@ -21,22 +27,22 @@ enum GLTone { green, lime, amber, red, blue, neutral }
 
 extension GLToneColors on GLTone {
   Color get background => switch (this) {
-        GLTone.green => GreenLoopColors.green100,
-        GLTone.lime => GreenLoopColors.lime,
-        GLTone.amber => GreenLoopColors.amber100,
-        GLTone.red => GreenLoopColors.red100,
-        GLTone.blue => GreenLoopColors.blue100,
-        GLTone.neutral => GreenLoopColors.background,
-      };
+    GLTone.green => GreenLoopColors.green100,
+    GLTone.lime => GreenLoopColors.lime,
+    GLTone.amber => GreenLoopColors.amber100,
+    GLTone.red => GreenLoopColors.red100,
+    GLTone.blue => GreenLoopColors.blue100,
+    GLTone.neutral => GreenLoopColors.background,
+  };
 
   Color get foreground => switch (this) {
-        GLTone.green => GreenLoopColors.green700,
-        GLTone.lime => GreenLoopColors.green900,
-        GLTone.amber => GreenLoopColors.amber,
-        GLTone.red => GreenLoopColors.red,
-        GLTone.blue => GreenLoopColors.blue,
-        GLTone.neutral => GreenLoopColors.textMuted,
-      };
+    GLTone.green => GreenLoopColors.green700,
+    GLTone.lime => GreenLoopColors.green900,
+    GLTone.amber => GreenLoopColors.amber,
+    GLTone.red => GreenLoopColors.red,
+    GLTone.blue => GreenLoopColors.blue,
+    GLTone.neutral => GreenLoopColors.textMuted,
+  };
 }
 
 TextStyle _poppins(
@@ -45,7 +51,12 @@ TextStyle _poppins(
   Color color = GreenLoopColors.textInk,
   double? height,
 }) {
-  return GreenLoopTypography.style(size, weight, color: color, height: height ?? 1.5);
+  return GreenLoopTypography.style(
+    size,
+    weight,
+    color: color,
+    height: height ?? 1.5,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -90,14 +101,21 @@ class GLScreenHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: _poppins(20, FontWeight.w700,
-                      color: GreenLoopColors.green900, height: 1.3),
+                  style: _poppins(
+                    20,
+                    FontWeight.w700,
+                    color: GreenLoopColors.green900,
+                    height: 1.3,
+                  ),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: _poppins(11, FontWeight.w400,
-                        color: GreenLoopColors.textMuted),
+                    style: _poppins(
+                      11,
+                      FontWeight.w400,
+                      color: GreenLoopColors.textMuted,
+                    ),
                   ),
               ],
             ),
@@ -188,7 +206,11 @@ class GLSectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: _poppins(16, FontWeight.w700, color: GreenLoopColors.green900),
+            style: _poppins(
+              16,
+              FontWeight.w700,
+              color: GreenLoopColors.green900,
+            ),
           ),
         ),
         ?trailing,
@@ -197,7 +219,11 @@ class GLSectionHeader extends StatelessWidget {
             onTap: onAction,
             child: Text(
               actionLabel!,
-              style: _poppins(12, FontWeight.w600, color: GreenLoopColors.green700),
+              style: _poppins(
+                12,
+                FontWeight.w600,
+                color: GreenLoopColors.green700,
+              ),
             ),
           ),
       ],
@@ -218,9 +244,7 @@ class GLFieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Expanded(
-            child: Text(text, style: _poppins(13, FontWeight.w600)),
-          ),
+          Expanded(child: Text(text, style: _poppins(13, FontWeight.w600))),
           ?trailing,
         ],
       ),
@@ -243,7 +267,16 @@ class GLBottomActionBar extends StatelessWidget {
         border: Border(top: BorderSide(color: GreenLoopColors.cardBorder)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      child: SafeArea(top: false, child: child),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -304,15 +337,22 @@ class GLStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: fontSize > 10 ? 10 : 8, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: fontSize > 10 ? 10 : 8,
+        vertical: 4,
+      ),
       decoration: BoxDecoration(
         color: tone.background,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
         label,
-        style: _poppins(fontSize, FontWeight.w600,
-            color: tone.foreground, height: 1.2),
+        style: _poppins(
+          fontSize,
+          FontWeight.w600,
+          color: tone.foreground,
+          height: 1.2,
+        ),
       ),
     );
   }
@@ -377,7 +417,12 @@ class GLAvatar extends StatelessWidget {
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: Text(
         initials,
-        style: _poppins(size * 0.34, FontWeight.w700, color: Colors.white, height: 1),
+        style: _poppins(
+          size * 0.34,
+          FontWeight.w700,
+          color: Colors.white,
+          height: 1,
+        ),
       ),
     );
   }
@@ -410,7 +455,11 @@ class GLStatCard extends StatelessWidget {
           Text(value, style: _poppins(16, FontWeight.w700, height: 1.3)),
           Text(
             label,
-            style: _poppins(10, FontWeight.w400, color: GreenLoopColors.textMuted),
+            style: _poppins(
+              10,
+              FontWeight.w400,
+              color: GreenLoopColors.textMuted,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -501,10 +550,17 @@ class GLInfoRow extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: _poppins(10, FontWeight.w400,
-                        color: GreenLoopColors.textMuted, height: 1.3),
+                    style: _poppins(
+                      10,
+                      FontWeight.w400,
+                      color: GreenLoopColors.textMuted,
+                      height: 1.3,
+                    ),
                   ),
-                  Text(value, style: _poppins(13, FontWeight.w600, height: 1.4)),
+                  Text(
+                    value,
+                    style: _poppins(13, FontWeight.w600, height: 1.4),
+                  ),
                 ],
               ),
             ),
@@ -530,7 +586,11 @@ class GLInfoGroup extends StatelessWidget {
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0)
-              const Divider(height: 1, thickness: 1, color: GreenLoopColors.cardBorder),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: GreenLoopColors.cardBorder,
+              ),
             children[i],
           ],
         ],
@@ -605,8 +665,7 @@ class GLStatusStepper extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < steps.length; i++)
-          Expanded(child: _step(i)),
+        for (var i = 0; i < steps.length; i++) Expanded(child: _step(i)),
       ],
     );
   }
@@ -617,17 +676,27 @@ class GLStatusStepper extends StatelessWidget {
 
     Widget dot;
     if (done) {
-      dot = _circle(GreenLoopColors.green700,
-          const Icon(LucideIcons.check, size: 12, color: Colors.white));
+      dot = _circle(
+        GreenLoopColors.green700,
+        const Icon(LucideIcons.check, size: 12, color: Colors.white),
+      );
     } else if (current) {
-      dot = _circle(currentTone.foreground,
-          Icon(currentIcon, size: 12, color: Colors.white));
+      dot = _circle(
+        currentTone.foreground,
+        Icon(currentIcon, size: 12, color: Colors.white),
+      );
     } else {
       dot = _circle(
         GreenLoopColors.green100,
-        Text('${i + 1}',
-            style: _poppins(10, FontWeight.w700,
-                color: GreenLoopColors.textMuted, height: 1)),
+        Text(
+          '${i + 1}',
+          style: _poppins(
+            10,
+            FontWeight.w700,
+            color: GreenLoopColors.textMuted,
+            height: 1,
+          ),
+        ),
       );
     }
 
@@ -641,7 +710,9 @@ class GLStatusStepper extends StatelessWidget {
           style: _poppins(
             9,
             FontWeight.w500,
-            color: done || current ? GreenLoopColors.textInk : GreenLoopColors.textMuted,
+            color: done || current
+                ? GreenLoopColors.textInk
+                : GreenLoopColors.textMuted,
             height: 1.3,
           ),
         ),
@@ -715,7 +786,12 @@ class GLSoftButton extends StatelessWidget {
                   child: Text(
                     label,
                     overflow: TextOverflow.ellipsis,
-                    style: _poppins(13, FontWeight.w600, color: fg, height: 1.2),
+                    style: _poppins(
+                      13,
+                      FontWeight.w600,
+                      color: fg,
+                      height: 1.2,
+                    ),
                   ),
                 ),
               ],
@@ -770,23 +846,31 @@ class GLFilterChips extends StatelessWidget {
       color: selected ? GreenLoopColors.green700 : Colors.white,
       shape: StadiumBorder(
         side: BorderSide(
-          color: selected ? GreenLoopColors.green700 : GreenLoopColors.cardBorder,
+          color: selected
+              ? GreenLoopColors.green700
+              : GreenLoopColors.cardBorder,
         ),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () => onSelected(i),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: dense ? 12 : 14, vertical: 7),
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? 12 : 14,
+            vertical: 7,
+          ),
           child: Text(
             labels[i],
-            style: _poppins(12, selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected
-                    ? Colors.white
-                    : dense
-                        ? GreenLoopColors.textMuted
-                        : GreenLoopColors.textInk,
-                height: 1.3),
+            style: _poppins(
+              12,
+              selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected
+                  ? Colors.white
+                  : dense
+                  ? GreenLoopColors.textMuted
+                  : GreenLoopColors.textInk,
+              height: 1.3,
+            ),
           ),
         ),
       ),
@@ -892,7 +976,9 @@ class GLOptionTile extends StatelessWidget {
     final fg = selected ? GreenLoopColors.green700 : GreenLoopColors.textInk;
     final labelStyle = _poppins(
       12,
-      vertical ? FontWeight.w700 : (selected ? FontWeight.w600 : FontWeight.w500),
+      vertical
+          ? FontWeight.w700
+          : (selected ? FontWeight.w600 : FontWeight.w500),
       color: fg,
       height: 1.3,
     );
@@ -912,15 +998,21 @@ class GLOptionTile extends StatelessWidget {
             Text(
               subtitle!,
               textAlign: TextAlign.center,
-              style: _poppins(10, FontWeight.w400,
-                  color: GreenLoopColors.textMuted, height: 1.3),
+              style: _poppins(
+                10,
+                FontWeight.w400,
+                color: GreenLoopColors.textMuted,
+                height: 1.3,
+              ),
             ),
         ],
       );
     } else {
       final text = Text(label, style: labelStyle);
       content = Row(
-        mainAxisAlignment: centered ? MainAxisAlignment.center : MainAxisAlignment.start,
+        mainAxisAlignment: centered
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
         children: [
           if (icon != null) ...[
             Icon(icon, size: 16, color: fg),
@@ -937,7 +1029,9 @@ class GLOptionTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: BorderSide(
-          color: selected ? GreenLoopColors.green700 : GreenLoopColors.cardBorder,
+          color: selected
+              ? GreenLoopColors.green700
+              : GreenLoopColors.cardBorder,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -1000,14 +1094,19 @@ class GLValueField extends StatelessWidget {
                   style: _poppins(
                     13,
                     FontWeight.w500,
-                    color: placeholder ? GreenLoopColors.textMuted : GreenLoopColors.textInk,
+                    color: placeholder
+                        ? GreenLoopColors.textMuted
+                        : GreenLoopColors.textInk,
                     height: 1.3,
                   ),
                 ),
               ),
               if (showDropdown)
-                const Icon(LucideIcons.chevronDown,
-                    size: 18, color: GreenLoopColors.textInk),
+                const Icon(
+                  LucideIcons.chevronDown,
+                  size: 18,
+                  color: GreenLoopColors.textInk,
+                ),
             ],
           ),
         ),
@@ -1062,12 +1161,19 @@ class GLUploadBox extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: _poppins(13, FontWeight.w600, height: 1.3)),
+                      Text(
+                        title,
+                        style: _poppins(13, FontWeight.w600, height: 1.3),
+                      ),
                       if (subtitle != null)
                         Text(
                           subtitle!,
-                          style: _poppins(10, FontWeight.w400,
-                              color: GreenLoopColors.textMuted, height: 1.3),
+                          style: _poppins(
+                            10,
+                            FontWeight.w400,
+                            color: GreenLoopColors.textMuted,
+                            height: 1.3,
+                          ),
                         ),
                     ],
                   ),
@@ -1102,8 +1208,10 @@ class GLDashedBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      foregroundPainter:
-          _DashedBorderPainter(color: borderColor, radius: radius),
+      foregroundPainter: _DashedBorderPainter(
+        color: borderColor,
+        radius: radius,
+      ),
       child: Container(
         width: double.infinity,
         padding: padding,
@@ -1182,7 +1290,9 @@ class GLMapPlaceholder extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(painter: _MapPainter(pins: pins, showRoute: showRoute)),
+              child: CustomPaint(
+                painter: _MapPainter(pins: pins, showRoute: showRoute),
+              ),
             ),
             for (var i = 0; i < pins.length; i++)
               Positioned.fill(
@@ -1193,7 +1303,9 @@ class GLMapPlaceholder extends StatelessWidget {
                     child: Icon(
                       Icons.location_on,
                       size: 32,
-                      color: i == 0 ? GreenLoopColors.green700 : GreenLoopColors.amber,
+                      color: i == 0
+                          ? GreenLoopColors.green700
+                          : GreenLoopColors.amber,
                     ),
                   ),
                 ),
@@ -1203,7 +1315,11 @@ class GLMapPlaceholder extends StatelessWidget {
               bottom: 4,
               child: Text(
                 '© OpenStreetMap',
-                style: _poppins(8, FontWeight.w400, color: GreenLoopColors.textMuted),
+                style: _poppins(
+                  8,
+                  FontWeight.w400,
+                  color: GreenLoopColors.textMuted,
+                ),
               ),
             ),
           ],
@@ -1221,26 +1337,44 @@ class _MapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFEFF1EA));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFEFF1EA),
+    );
 
     final park = Paint()..color = const Color(0xFFCDE8B5);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.06, size.height * 0.12, size.width * 0.22, size.height * 0.22),
+        Rect.fromLTWH(
+          size.width * 0.06,
+          size.height * 0.12,
+          size.width * 0.22,
+          size.height * 0.22,
+        ),
         const Radius.circular(4),
       ),
       park,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.66, size.height * 0.08, size.width * 0.26, size.height * 0.24),
+        Rect.fromLTWH(
+          size.width * 0.66,
+          size.height * 0.08,
+          size.width * 0.26,
+          size.height * 0.24,
+        ),
         const Radius.circular(4),
       ),
       park,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.62, size.height * 0.66, size.width * 0.3, size.height * 0.22),
+        Rect.fromLTWH(
+          size.width * 0.62,
+          size.height * 0.66,
+          size.width * 0.3,
+          size.height * 0.22,
+        ),
         const Radius.circular(4),
       ),
       park,
@@ -1249,8 +1383,16 @@ class _MapPainter extends CustomPainter {
     final road = Paint()
       ..color = const Color(0xFFF7D9A8)
       ..strokeWidth = 10;
-    canvas.drawLine(Offset(size.width * 0.4, 0), Offset(size.width * 0.4, size.height), road);
-    canvas.drawLine(Offset(size.width * 0.58, 0), Offset(size.width * 0.58, size.height), road);
+    canvas.drawLine(
+      Offset(size.width * 0.4, 0),
+      Offset(size.width * 0.4, size.height),
+      road,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.58, 0),
+      Offset(size.width * 0.58, size.height),
+      road,
+    );
 
     final river = Paint()
       ..color = const Color(0xFFA9D4E6)
@@ -1258,8 +1400,14 @@ class _MapPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final riverPath = Path()
       ..moveTo(0, size.height * 0.62)
-      ..cubicTo(size.width * 0.3, size.height * 0.5, size.width * 0.6, size.height * 0.62,
-          size.width, size.height * 0.48);
+      ..cubicTo(
+        size.width * 0.3,
+        size.height * 0.5,
+        size.width * 0.6,
+        size.height * 0.62,
+        size.width,
+        size.height * 0.48,
+      );
     canvas.drawPath(riverPath, river);
 
     if (showRoute && pins.length > 1) {
@@ -1269,7 +1417,9 @@ class _MapPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;
-      final points = pins.map((p) => Offset(p.dx * size.width, p.dy * size.height)).toList();
+      final points = pins
+          .map((p) => Offset(p.dx * size.width, p.dy * size.height))
+          .toList();
       final path = Path()..moveTo(points.first.dx, points.first.dy);
       for (final p in points.skip(1)) {
         path.lineTo(p.dx, p.dy);
@@ -1357,16 +1507,59 @@ class GLTabBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var i = 0; i < items.length; i++)
-                _GLTabButton(
-                  item: items[i],
-                  selected: i == currentIndex,
-                  onTap: () => onTap(i),
+                Expanded(
+                  child: _GLTabButton(
+                    item: items[i],
+                    selected: i == currentIndex,
+                    onTap: () => onTap(i),
+                  ),
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Desktop navigation for the authenticated role shell.
+class GLRoleNavigationRail extends StatelessWidget {
+  const GLRoleNavigationRail({
+    required this.role,
+    required this.currentIndex,
+    required this.onTap,
+    super.key,
+  });
+
+  final GLTabRole role;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = glTabsByRole[role]!;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: GreenLoopColors.cardBorder)),
+      ),
+      child: SafeArea(
+        child: NavigationRail(
+          backgroundColor: Colors.white,
+          minWidth: 88,
+          selectedIndex: currentIndex,
+          labelType: NavigationRailLabelType.all,
+          onDestinationSelected: onTap,
+          destinations: [
+            for (final item in items)
+              NavigationRailDestination(
+                icon: Icon(item.icon),
+                selectedIcon: Icon(item.icon),
+                label: Text(item.label),
+              ),
+          ],
         ),
       ),
     );
@@ -1386,7 +1579,9 @@ class _GLTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? GreenLoopColors.green700 : GreenLoopColors.textMuted;
+    final color = selected
+        ? GreenLoopColors.green700
+        : GreenLoopColors.textMuted;
     return Semantics(
       button: true,
       selected: selected,
@@ -1394,31 +1589,32 @@ class _GLTabButton extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         radius: 36,
-        child: SizedBox(
-          width: 66,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
-                  color: selected ? GreenLoopColors.green100 : Colors.transparent,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Icon(item.icon, size: 22, color: color),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected ? GreenLoopColors.green100 : Colors.transparent,
+                borderRadius: BorderRadius.circular(99),
               ),
-              const SizedBox(height: 4),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.visible,
-                softWrap: false,
-                style: _poppins(11, selected ? FontWeight.w600 : FontWeight.w500,
-                    color: color, height: 1.2),
+              child: Icon(item.icon, size: 22, color: color),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              style: _poppins(
+                11,
+                selected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+                height: 1.2,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

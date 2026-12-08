@@ -254,9 +254,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
     }
 
     // Navigation guard: Cegah user membuka shell role lain yang bukan haknya
-    final currentUser = widget.authService == null
-        ? null
-        : listenedUser;
+    final currentUser = widget.authService == null ? null : listenedUser;
     if (currentUser != null &&
         currentUser.role != UserRole.unknown &&
         currentUser.role != widget.role) {
@@ -278,14 +276,35 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       return _selectedPage();
     }
 
-    return Scaffold(
-      backgroundColor: GreenLoopColors.background,
-      body: SafeArea(bottom: false, child: _selectedPage()),
-      bottomNavigationBar: GLTabBar(
-        role: _tabRole!,
-        currentIndex: _selectedIndex,
-        onTap: _selectTab,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useSideNavigation =
+            constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
+        return Scaffold(
+          backgroundColor: GreenLoopColors.background,
+          body: useSideNavigation
+              ? Row(
+                  children: [
+                    GLRoleNavigationRail(
+                      role: _tabRole!,
+                      currentIndex: _selectedIndex,
+                      onTap: _selectTab,
+                    ),
+                    Expanded(
+                      child: SafeArea(bottom: false, child: _selectedPage()),
+                    ),
+                  ],
+                )
+              : SafeArea(bottom: false, child: _selectedPage()),
+          bottomNavigationBar: useSideNavigation
+              ? null
+              : GLTabBar(
+                  role: _tabRole!,
+                  currentIndex: _selectedIndex,
+                  onTap: _selectTab,
+                ),
+        );
+      },
     );
   }
 }
@@ -300,56 +319,64 @@ class AuthenticatedHomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(title: const GreenLoopLogo(width: 165)),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            'Beranda',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Ruang ${role.label} di GreenLoop',
-            style: const TextStyle(color: GreenLoopColors.muted, fontSize: 12),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: GreenLoopColors.deepForest,
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.insights_outlined,
-                  color: GreenLoopColors.leaf,
-                  size: 28,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'Beranda',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Ruang ${role.label} di GreenLoop',
+                style: const TextStyle(
+                  color: GreenLoopColors.muted,
+                  fontSize: 12,
                 ),
-                SizedBox(height: 10),
-                Text(
-                  'Live Impact',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: GreenLoopColors.deepForest,
+                  borderRadius: BorderRadius.circular(17),
                 ),
-                SizedBox(height: 6),
-                Text(
-                  'Data dashboard akan ditampilkan setelah API terintegrasi.',
-                  style: TextStyle(
-                    color: Color(0xFFD8E6DA),
-                    fontSize: 12,
-                    height: 1.45,
-                  ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.insights_outlined,
+                      color: GreenLoopColors.leaf,
+                      size: 28,
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Live Impact',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Data dashboard akan ditampilkan setelah API terintegrasi.',
+                      style: TextStyle(
+                        color: Color(0xFFD8E6DA),
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

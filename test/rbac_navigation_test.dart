@@ -105,6 +105,27 @@ void main() {
       expect(find.text('Pikap'), findsNothing);
     });
 
+    testWidgets('Desktop menggunakan navigation rail tanpa mengubah role', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GreenLoopTheme.light,
+          home: const RoleNavigationPage(role: UserRole.consumer),
+        ),
+      );
+
+      expect(find.byType(GLRoleNavigationRail), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.text('Katalog'), findsOneWidget);
+      expect(find.text('Keranjang'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Role Mitra mendapatkan navigasi Mitra', (tester) async {
       // Suppress pre-existing RenderFlex overflow in dashboard_mitra_page.dart
       // that is caused by another team's layout bug (not RBAC-related).

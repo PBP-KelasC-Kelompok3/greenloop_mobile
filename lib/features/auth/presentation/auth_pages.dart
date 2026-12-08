@@ -119,9 +119,8 @@ class _WelcomePageState extends State<WelcomePage> {
       _impactError = null;
     });
     try {
-      final data = await LiveImpactService(
-        apiClient: _effectiveAuth.apiClient,
-      ).fetch();
+      final data = await LiveImpactService(apiClient: _effectiveAuth.apiClient)
+          .fetch();
       if (!mounted) return;
       setState(() {
         _impactData = data;
@@ -700,8 +699,7 @@ class _LoginPageState extends State<LoginPage> {
         if (!mounted) return;
         setState(() {
           _bootstrapRetryPending = true;
-          _errorMessage =
-              'Login berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; login tidak akan dikirim ulang.';
+          _errorMessage = 'Login berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; login tidak akan dikirim ulang.';
         });
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -731,10 +729,8 @@ class _LoginPageState extends State<LoginPage> {
   void _openAuthenticatedHome(UserProfile profile) {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => RoleNavigationPage(
-          role: profile.role,
-          authService: _effectiveAuth,
-        ),
+        builder: (_) =>
+            RoleNavigationPage(role: profile.role, authService: _effectiveAuth),
       ),
       (route) => false,
     );
@@ -749,8 +745,7 @@ class _LoginPageState extends State<LoginPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage =
-            'Autentikasi sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+        _errorMessage = 'Autentikasi sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
       });
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -1203,8 +1198,7 @@ class _RegisterPageState extends State<RegisterPage> {
         if (!mounted) return;
         setState(() {
           _bootstrapRetryPending = true;
-          _errorMessage =
-              'Pendaftaran berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; pendaftaran tidak akan dikirim ulang.';
+          _errorMessage = 'Pendaftaran berhasil, tetapi persiapan sesi belum selesai. Coba ulangi persiapan sesi; pendaftaran tidak akan dikirim ulang.';
         });
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -1241,10 +1235,7 @@ class _RegisterPageState extends State<RegisterPage> {
             plateNumber: _c('plate_number').text.trim().toUpperCase(),
             vehicleType: _vehicleType,
           )
-        : RoleNavigationPage(
-            role: profile.role,
-            authService: _effectiveAuth,
-          );
+        : RoleNavigationPage(role: profile.role, authService: _effectiveAuth);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => destination),
       (route) => false,
@@ -1260,8 +1251,7 @@ class _RegisterPageState extends State<RegisterPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage =
-            'Pendaftaran sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
+        _errorMessage = 'Pendaftaran sudah berhasil, tetapi persiapan sesi masih gagal. Periksa koneksi lalu coba lagi.';
       });
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -1345,13 +1335,23 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _row(Widget left, Widget right) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(child: left),
-      const SizedBox(width: 10),
-      Expanded(child: right),
-    ],
+  Widget _row(Widget left, Widget right) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [left, const SizedBox(height: 12), right],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: left),
+          const SizedBox(width: 12),
+          Expanded(child: right),
+        ],
+      );
+    },
   );
 
   Widget _section({
@@ -1532,13 +1532,11 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final children = <Widget>[
       const GLFieldLabel('Daftar sebagai'),
-      Row(
-        children: [
-          for (final role in PublicRegistrationRole.values) ...[
-            if (role != PublicRegistrationRole.values.first)
-              const SizedBox(width: 8),
-            Expanded(
-              child: GLOptionTile(
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final options = [
+            for (final role in PublicRegistrationRole.values)
+              GLOptionTile(
                 key: Key('register-role-${role.backendValue}'),
                 label: role.label,
                 subtitle: role.description,
@@ -1547,9 +1545,27 @@ class _RegisterPageState extends State<RegisterPage> {
                 selected: _role == role,
                 onTap: () => setState(() => _role = role),
               ),
-            ),
-          ],
-        ],
+          ];
+          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < options.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  options[i],
+                ],
+              ],
+            );
+          }
+          return Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: options[i]),
+              ],
+            ],
+          );
+        },
       ),
       if (_errorMessage != null) ...[
         _ErrorBanner(message: _errorMessage!),
@@ -1585,11 +1601,17 @@ class _RegisterPageState extends State<RegisterPage> {
                 showBack: true,
               ),
               Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  itemCount: children.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => children[i],
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
+                    child: ListView.separated(
+                      key: const Key('register-form-list'),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      itemCount: children.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => children[i],
+                    ),
+                  ),
                 ),
               ),
             ],

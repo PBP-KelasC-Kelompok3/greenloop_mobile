@@ -58,10 +58,8 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
       if (profile.courierProfile?.isApproved == true) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
           MaterialPageRoute<void>(
-            builder: (_) => RoleNavigationPage(
-              role: profile.role,
-              authService: _auth,
-            ),
+            builder: (_) =>
+                RoleNavigationPage(role: profile.role, authService: _auth),
           ),
           (_) => false,
         );
@@ -85,7 +83,8 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
         ..showSnackBar(SnackBar(content: Text(error.message)));
     } catch (_) {
       if (!mounted) return;
-      const msg = 'Gagal memeriksa status persetujuan. Periksa koneksi lalu coba lagi.';
+      const msg =
+          'Gagal memeriksa status persetujuan. Periksa koneksi lalu coba lagi.';
       setState(() => _statusMessage = msg);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -120,8 +119,14 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
     final rows = [
-      ('Nama', _or(widget.name ?? user?.user.displayName, DummyData.courier.name)),
-      ('Email', _or(widget.email ?? user?.user.email, 'budi.kurir@greenloop.id')),
+      (
+        'Nama',
+        _or(widget.name ?? user?.user.displayName, DummyData.courier.name),
+      ),
+      (
+        'Email',
+        _or(widget.email ?? user?.user.email, 'budi.kurir@greenloop.id'),
+      ),
       (
         'No. Plat',
         _or(
@@ -142,157 +147,201 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
     return Scaffold(
       backgroundColor: GreenLoopColors.background,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 60, 20, 16),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 76),
-              child: IntrinsicHeight(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 112,
-                      height: 112,
-                      decoration: const BoxDecoration(
-                        color: GreenLoopColors.green100,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        LucideIcons.hourglass,
-                        size: 52,
-                        color: GreenLoopColors.green700,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Akun Kurir Sedang Diverifikasi',
-                      textAlign: TextAlign.center,
-                      style: GreenLoopTypography.style(20, FontWeight.w700,
-                          color: GreenLoopColors.green900, height: 1.3),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Admin GreenLoop sedang memeriksa data kendaraanmu. Kamu '
-                      'bisa mulai menerima tugas penjemputan setelah akun disetujui.',
-                      textAlign: TextAlign.center,
-                      style: GreenLoopTypography.style(13, FontWeight.w400,
-                          color: GreenLoopColors.textMuted),
-                    ),
-                    const SizedBox(height: 20),
-                    GLCard(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 60, 20, 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 76,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 112,
+                          height: 112,
+                          decoration: const BoxDecoration(
+                            color: GreenLoopColors.green100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            LucideIcons.hourglass,
+                            size: 52,
+                            color: GreenLoopColors.green700,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Akun Kurir Sedang Diverifikasi',
+                          textAlign: TextAlign.center,
+                          style: GreenLoopTypography.style(
+                            20,
+                            FontWeight.w700,
+                            color: GreenLoopColors.green900,
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Admin GreenLoop sedang memeriksa data kendaraanmu. Kamu '
+                          'bisa mulai menerima tugas penjemputan setelah akun disetujui.',
+                          textAlign: TextAlign.center,
+                          style: GreenLoopTypography.style(
+                            13,
+                            FontWeight.w400,
+                            color: GreenLoopColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        GLCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: Text(
-                                  'Data Pendaftaran',
-                                  style: GreenLoopTypography.style(14, FontWeight.w600,
-                                      height: 1.3),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: GreenLoopColors.amber,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(LucideIcons.clock,
-                                        size: 12, color: Colors.white),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Menunggu Verifikasi',
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Data Pendaftaran',
                                       style: GreenLoopTypography.style(
-                                          11, FontWeight.w600,
-                                          color: Colors.white, height: 1.3),
+                                        14,
+                                        FontWeight.w600,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: GreenLoopColors.amber,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.clock,
+                                          size: 12,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Menunggu Verifikasi',
+                                          style: GreenLoopTypography.style(
+                                            11,
+                                            FontWeight.w600,
+                                            color: Colors.white,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              const Divider(
+                                height: 1,
+                                color: GreenLoopColors.cardBorder,
+                              ),
+                              for (final (label, value) in rows) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: GreenLoopTypography.style(
+                                        12,
+                                        FontWeight.w400,
+                                        color: GreenLoopColors.textMuted,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        value,
+                                        textAlign: TextAlign.right,
+                                        style: GreenLoopTypography.style(
+                                          12,
+                                          FontWeight.w600,
+                                          height: 1.3,
+                                        ),
+                                      ),
                                     ),
                                   ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: GreenLoopColors.green100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                LucideIcons.info,
+                                size: 18,
+                                color: GreenLoopColors.green700,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Kami akan kirim notifikasi begitu admin menyetujui '
+                                  'akunmu. Biasanya 1×24 jam.',
+                                  style: GreenLoopTypography.style(
+                                    12,
+                                    FontWeight.w400,
+                                    color: GreenLoopColors.green700,
+                                    height: 1.45,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          const Divider(height: 1, color: GreenLoopColors.cardBorder),
-                          for (final (label, value) in rows) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Text(
-                                  label,
-                                  style: GreenLoopTypography.style(12, FontWeight.w400,
-                                      color: GreenLoopColors.textMuted, height: 1.3),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    value,
-                                    textAlign: TextAlign.right,
-                                    style: GreenLoopTypography.style(
-                                        12, FontWeight.w600, height: 1.3),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: GreenLoopColors.green100,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(LucideIcons.info,
-                              size: 18, color: GreenLoopColors.green700),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Kami akan kirim notifikasi begitu admin menyetujui '
-                              'akunmu. Biasanya 1×24 jam.',
-                              style: GreenLoopTypography.style(12, FontWeight.w400,
-                                  color: GreenLoopColors.green700, height: 1.45),
+                        ),
+                        const Spacer(),
+                        const SizedBox(height: 16),
+                        if (_statusMessage != null) ...[
+                          Text(
+                            _statusMessage!,
+                            textAlign: TextAlign.center,
+                            style: GreenLoopTypography.style(
+                              12,
+                              FontWeight.w500,
+                              color: GreenLoopColors.textMuted,
                             ),
                           ),
+                          const SizedBox(height: 10),
                         ],
-                      ),
-                    ),
-                    const Spacer(),
-                    const SizedBox(height: 16),
-                    if (_statusMessage != null) ...[
-                      Text(
-                        _statusMessage!,
-                        textAlign: TextAlign.center,
-                        style: GreenLoopTypography.style(
-                          12,
-                          FontWeight.w500,
-                          color: GreenLoopColors.textMuted,
+                        GreenLoopButton(
+                          label: _checking
+                              ? 'Memeriksa Status...'
+                              : 'Cek Status Persetujuan',
+                          onPressed: _checking ? null : _checkApproval,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    GreenLoopButton(
-                      label: _checking
-                          ? 'Memeriksa Status...'
-                          : 'Cek Status Persetujuan',
-                      onPressed: _checking ? null : _checkApproval,
+                        const SizedBox(height: 10),
+                        GreenLoopButton(
+                          label: 'Keluar',
+                          secondary: true,
+                          onPressed: _loggingOut
+                              ? null
+                              : () => _logout(context),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
-                    GreenLoopButton(
-                      label: 'Keluar',
-                      secondary: true,
-                      onPressed: _loggingOut ? null : () => _logout(context),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

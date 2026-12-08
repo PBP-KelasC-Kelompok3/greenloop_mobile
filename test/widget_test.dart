@@ -351,6 +351,7 @@ void main() {
               'courier_profile': {
                 'plate_number': 'B 1234 KZT',
                 'vehicle_type': 'Motor Box',
+                'is_approved': true,
               },
             },
             'csrf_token': 'new-csrf',
@@ -387,10 +388,12 @@ void main() {
   });
 
   testWidgets('registration fields follow selected role', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: RegisterPage()));
 
     expect(find.text('Admin'), findsNothing);
-
     await tester.tap(find.byKey(const Key('register-role-mitra')));
     await tester.pumpAndSettle();
 
@@ -415,6 +418,11 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 1400));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Kurir'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('register-role-courier')));
     await tester.pumpAndSettle();
 
@@ -880,6 +888,7 @@ void main() {
               'courier_profile': {
                 'plate_number': 'B 9999 KZT',
                 'vehicle_type': 'motor_box',
+                'is_approved': true,
               },
             }),
             200,
