@@ -8,8 +8,7 @@ import '../../auth/data/auth_models.dart';
 /// Data access for courier routes. The plan and pickup records are always read
 /// from Django; this service does not create demo route stops.
 class CourierService {
-  CourierService(this._api, this._courierProfile)
-    : _dutyOverride = _courierProfile?.isOnDuty;
+  CourierService(this._api, this._courierProfile);
 
   final ApiClient _api;
   final CourierProfileData? _courierProfile;

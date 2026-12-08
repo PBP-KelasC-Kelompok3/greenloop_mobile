@@ -87,10 +87,10 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
           );
           if (mounted) _message(message);
         } else {
-          final result = await _service.refreshOrderTracking(order.id);
+          final result = await _service.simulateOrderDelivery(order.id);
           if (mounted) {
             _message(
-              'Update ekspedisi: ${result['order_status_label'] ?? result['status'] ?? 'status belum tersedia'}.',
+              '${result['detail'] ?? 'Status pengiriman simulasi diperbarui.'}',
             );
           }
         }
@@ -129,9 +129,9 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Buat pengiriman melalui ekspedisi yang dipilih, lalu masukkan '
-              'nomor resi asli dari JNE/J&T. Status pengiriman berikutnya akan '
-              'mengikuti pembaruan ekspedisi.',
+              'Untuk simulasi proyek, masukkan nomor resi contoh. Setelah itu '
+              'Admin dapat menandai pesanan sebagai terkirim melalui tombol '
+              'simulasi. Status ini bukan scan resmi JNE/J&T.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -139,8 +139,8 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(
-                labelText: 'Resi JNE/J&T',
-                hintText: 'Masukkan nomor resi',
+                labelText: 'Nomor resi (simulasi)',
+                hintText: 'Contoh: SIM-GL-0001',
               ),
             ),
           ],
@@ -319,7 +319,7 @@ String? _nextAction(String? status) => switch (status) {
   'PROCESSING' => 'Mulai proses',
   'PACKED' => 'Tandai sudah dikemas',
   'COURIER_BOOKED' => 'Atur pengiriman & masukkan resi',
-  'SHIPPED' => 'Perbarui status dari ekspedisi',
+  'SHIPPED' => 'Simulasikan paket terkirim',
   'READY_FOR_PICKUP' => 'Tandai siap diambil',
   'PICKED_UP' => 'Tandai sudah diambil',
   _ => null,
@@ -496,8 +496,8 @@ class _OrderCard extends StatelessWidget {
                 label: Text(
                   canCheckCarrier
                       ? order.trackingNumber.isEmpty
-                            ? 'Masukkan resi ekspedisi'
-                            : 'Perbarui status dari ekspedisi'
+                            ? 'Masukkan resi simulasi'
+                            : 'Simulasikan paket terkirim'
                       : _nextAction(next) ?? 'Perbarui pesanan',
                 ),
               ),

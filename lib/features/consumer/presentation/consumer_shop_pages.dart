@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1091,10 +1092,79 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   DeliveryAddressSelection? _shippingPoint;
   List<ShopShippingOption> _options = const [];
   ShopShippingOption? _selected;
+  List<ConsumerCheckoutVoucher> _consumerVouchers = const [];
+  ConsumerCheckoutVoucher? _consumerVoucher;
+  ShopVoucherPreview? _consumerVoucherPreview;
+  bool _loadingConsumerVouchers = false, _applyingConsumerVoucher = false;
   String _fulfillmentMethod = 'courier';
   DateTime? _pickupDate;
   bool _searching = false, _quoting = false, _submitting = false;
   String? _error;
+
+  int get _totalDue {
+    final shipping = _fulfillmentMethod == 'courier'
+        ? (_selected?.cost ?? 0)
+        : 0;
+    final discount = _consumerVoucherPreview?.goodsDiscount ?? 0;
+    return (widget.cart.subtotal + shipping - discount)
+        .clamp(0, 1 << 31)
+        .toInt();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.mitraCheckout) _loadConsumerVouchers();
+  }
+
+  Future<void> _loadConsumerVouchers() async {
+    setState(() => _loadingConsumerVouchers = true);
+    try {
+      final vouchers = await widget.service.consumerCheckoutVouchers(
+        subtotal: widget.cart.subtotal,
+      );
+      if (mounted) setState(() => _consumerVouchers = vouchers);
+    } catch (_) {
+      // The checkout remains usable when no consumer campaign is configured.
+    } finally {
+      if (mounted) setState(() => _loadingConsumerVouchers = false);
+    }
+  }
+
+  Future<void> _applyConsumerVoucher(ConsumerCheckoutVoucher voucher) async {
+    if (!voucher.isEligible) return;
+    setState(() {
+      _applyingConsumerVoucher = true;
+      _consumerVoucher = voucher;
+      _consumerVoucherPreview = null;
+    });
+    try {
+      final preview = await widget.service.previewRewardVoucher(
+        code: voucher.code,
+        subtotal: widget.cart.subtotal,
+        shippingCost: _selected?.cost ?? 0,
+        wholesaleOrder: false,
+      );
+      if (mounted) setState(() => _consumerVoucherPreview = preview);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _consumerVoucher = null;
+          _consumerVoucherPreview = null;
+          _error = '$error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _applyingConsumerVoucher = false);
+    }
+  }
+
+  void _removeConsumerVoucher() {
+    setState(() {
+      _consumerVoucher = null;
+      _consumerVoucherPreview = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -1240,6 +1310,13 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       setState(() => _error = 'Lengkapi nama penerima dan nomor WhatsApp.');
       return;
     }
+    if (!RegExp(r'^08\d{8,11}$').hasMatch(_phone.text.trim())) {
+      setState(
+        () =>
+            _error = 'Nomor WhatsApp harus diawali 08 dan berisi 10–13 digit.',
+      );
+      return;
+    }
     if (_fulfillmentMethod == 'self_pickup' && _pickupDate == null) {
       setState(() => _error = 'Pilih tanggal pengambilan pesanan.');
       return;
@@ -1286,6 +1363,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             : null,
         shipping: _fulfillmentMethod == 'courier' ? _selected : null,
         pickupDate: _pickupDate,
+        voucherCode: widget.mitraCheckout ? '' : (_consumerVoucher?.code ?? ''),
       );
       if (!mounted) return;
       final confirmedByUser = await _showPaymentLink(
@@ -1372,6 +1450,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(13),
+                ],
                 decoration: const InputDecoration(labelText: 'No. WhatsApp'),
               ),
             ],
@@ -1587,6 +1669,101 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
           ),
         ],
         const SizedBox(height: 10),
+        if (!widget.mitraCheckout) ...[
+          _section(
+            'Promo untukmu',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Pilih voucher Konsumen. Potongan dan minimal belanja divalidasi server.',
+                  style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+                ),
+                const SizedBox(height: 8),
+                if (_loadingConsumerVouchers)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(10),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (_consumerVouchers.isEmpty)
+                  const Text(
+                    'Belum ada voucher Konsumen yang aktif.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: GreenLoopColors.muted,
+                    ),
+                  )
+                else
+                  for (final voucher in _consumerVouchers)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 7),
+                      decoration: BoxDecoration(
+                        color: voucher.isEligible
+                            ? const Color(0xFFF1F8F2)
+                            : GreenLoopColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _consumerVoucher?.id == voucher.id
+                              ? GreenLoopColors.forest2
+                              : GreenLoopColors.border,
+                        ),
+                      ),
+                      child: ListTile(
+                        dense: true,
+                        title: Text(
+                          '${voucher.title} · ${voucher.valueLabel}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          voucher.isEligible
+                              ? (voucher.description.isEmpty
+                                    ? 'Min. belanja ${_money(voucher.minimumSubtotal)}'
+                                    : '${voucher.description} · min. ${_money(voucher.minimumSubtotal)}')
+                              : 'Tambah belanja ${_money(voucher.minimumSubtotal - widget.cart.subtotal)} lagi · min. ${_money(voucher.minimumSubtotal)}',
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        trailing: _consumerVoucher?.id == voucher.id
+                            ? IconButton(
+                                tooltip: 'Hapus voucher',
+                                onPressed: _removeConsumerVoucher,
+                                icon: const Icon(Icons.close),
+                              )
+                            : TextButton(
+                                onPressed:
+                                    voucher.isEligible &&
+                                        !_applyingConsumerVoucher
+                                    ? () => _applyConsumerVoucher(voucher)
+                                    : null,
+                                child: Text(
+                                  _applyingConsumerVoucher &&
+                                          _consumerVoucher?.id == voucher.id
+                                      ? 'Memeriksa'
+                                      : 'Pakai',
+                                ),
+                              ),
+                      ),
+                    ),
+                if (_consumerVoucherPreview != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Voucher ${_consumerVoucherPreview!.title} diterapkan: -${_money(_consumerVoucherPreview!.goodsDiscount)}',
+                    style: const TextStyle(
+                      color: GreenLoopColors.forest2,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         _section(
           'Ringkasan pembayaran',
           Column(
@@ -1603,17 +1780,13 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                     ? 'Pilih kurir'
                     : _money(_selected!.cost),
               ),
-              const Divider(),
-              _priceRow(
-                'Total',
-                _money(
-                  widget.cart.subtotal +
-                      (_fulfillmentMethod == 'courier'
-                          ? (_selected?.cost ?? 0)
-                          : 0),
+              if ((_consumerVoucherPreview?.goodsDiscount ?? 0) > 0)
+                _priceRow(
+                  'Diskon voucher',
+                  '-${_money(_consumerVoucherPreview!.goodsDiscount)}',
                 ),
-                bold: true,
-              ),
+              const Divider(),
+              _priceRow('Total', _money(_totalDue), bold: true),
               const SizedBox(height: 6),
               const Text(
                 'Pembayaran diproses melalui halaman Midtrans Sandbox.',
@@ -1651,12 +1824,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                     style: TextStyle(fontSize: 9, color: GreenLoopColors.muted),
                   ),
                   Text(
-                    _money(
-                      widget.cart.subtotal +
-                          (_fulfillmentMethod == 'courier'
-                              ? (_selected?.cost ?? 0)
-                              : 0),
-                    ),
+                    _money(_totalDue),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -2195,6 +2363,7 @@ class _TrackingSheetState extends State<_TrackingSheet> {
 
   bool get _canTrack =>
       order.fulfillmentMethod != 'self_pickup' &&
+      !order.trackingSimulated &&
       order.trackingNumber.trim().isNotEmpty;
 
   @override
@@ -2521,7 +2690,12 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                 ),
             ],
           ),
-          if (!_canTrack)
+          if (order.trackingSimulated)
+            const Text(
+              'Pesanan ditandai terkirim melalui simulasi proyek; status ini bukan scan resmi ekspedisi.',
+              style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+            )
+          else if (!_canTrack)
             Text(
               order.status == 'COURIER_BOOKED'
                   ? 'Pengiriman sudah diatur. Menunggu nomor resi dari ekspedisi.'
@@ -3561,14 +3735,14 @@ String _month(int m) => const [
 ][m.clamp(1, 12).toInt()];
 (String, Color) _orderStatus(ShopOrder order, [String? statusOverride]) =>
     switch (statusOverride ?? order.status) {
-      'PENDING' => ('Menunggu Pembayaran', const Color(0xFFB87400)),
-      'PAID' ||
-      'PROCESSING' ||
-      'PACKED' ||
-      'COURIER_BOOKED' => ('Diproses', GreenLoopColors.forest2),
-      'SHIPPED' => ('Dalam Pengiriman', const Color(0xFF3280C5)),
-      'DELIVERED' => ('Terkirim', GreenLoopColors.forest2),
-      'PICKED_UP' => ('Sudah diambil', GreenLoopColors.forest2),
+      'PENDING' => ('Belum Bayar', const Color(0xFFB87400)),
+      'PAID' => ('Lunas', const Color(0xFF3976C5)),
+      'PROCESSING' => ('Diproses', const Color(0xFFCE7A16)),
+      'PACKED' => ('Dikemas', const Color(0xFF8055B8)),
+      'COURIER_BOOKED' => ('Menunggu Kurir', const Color(0xFF5570B8)),
+      'SHIPPED' => ('Dalam Pengiriman', const Color(0xFF168C9A)),
+      'DELIVERED' => ('Terkirim', const Color(0xFF27834A)),
+      'PICKED_UP' => ('Sudah diambil', const Color(0xFF25806F)),
       'CANCELLED' => ('Dibatalkan', Colors.red),
       _ => (order.status, GreenLoopColors.muted),
     };

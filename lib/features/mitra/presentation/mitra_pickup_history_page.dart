@@ -24,7 +24,13 @@ class MitraPickupHistoryPage extends StatefulWidget {
 }
 
 class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
-  static const _filters = ['Semua', 'Menunggu', 'Dijadwalkan', 'Selesai'];
+  static const _filters = [
+    'Semua',
+    'Menunggu',
+    'Dijadwalkan',
+    'Selesai',
+    'Dibatalkan',
+  ];
   late final MitraPickupService _pickupService;
   final _searchController = TextEditingController();
   List<MitraPickupItem> _items = const [];
@@ -77,6 +83,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
               'IN_PROGRESS',
             }.contains(item.status),
             'Selesai' => item.status == 'COMPLETED',
+            'Dibatalkan' => item.status == 'CANCELLED',
             _ => true,
           };
           final matchesQuery =
@@ -303,6 +310,9 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
                   onCancel: item.status == 'PENDING'
                       ? () => _cancelPickup(item)
                       : null,
+                  onReapply: item.status == 'CANCELLED'
+                      ? widget.onCreatePickup
+                      : null,
                 ),
                 const SizedBox(height: 9),
               ],
@@ -374,11 +384,13 @@ class _PickupHistoryCard extends StatelessWidget {
     required this.item,
     this.onReschedule,
     this.onCancel,
+    this.onReapply,
   });
 
   final MitraPickupItem item;
   final VoidCallback? onReschedule;
   final VoidCallback? onCancel;
+  final VoidCallback? onReapply;
 
   @override
   Widget build(BuildContext context) {
@@ -492,6 +504,48 @@ class _PickupHistoryCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _PickupProgress(item: item),
+          if (item.status == 'CANCELLED') ...[
+            const SizedBox(height: 9),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0EF),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Text(
+                item.cancellationReason.isEmpty
+                    ? 'Pickup ini dibatalkan. Silakan ajukan jadwal baru.'
+                    : item.cancellationReason,
+                style: const TextStyle(
+                  color: Color(0xFFB83F3A),
+                  fontSize: 10,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (onReapply != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onReapply,
+                  icon: const Icon(Icons.replay_rounded, size: 16),
+                  label: const Text('Ajukan ulang dengan jadwal baru'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: GreenLoopColors.circleGreen,
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    textStyle: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
           if (item.status == 'PENDING') ...[
             const SizedBox(height: 10),
             Row(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,12 @@ import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
 
 class MitraPickupPage extends StatefulWidget {
-  const MitraPickupPage({this.authService, this.onBack, this.onSubmitted, super.key});
+  const MitraPickupPage({
+    this.authService,
+    this.onBack,
+    this.onSubmitted,
+    super.key,
+  });
 
   final AuthService? authService;
   final VoidCallback? onBack;
@@ -37,7 +43,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   final _notesController = TextEditingController();
   final _imagePicker = ImagePicker();
   late final MitraPickupService _pickupService;
-  String? _wasteType;
+  final Set<String> _selectedWasteTypes = <String>{};
   DateTime? _date;
   String? _slot;
   String? _vehicle;
@@ -48,7 +54,9 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   @override
   void initState() {
     super.initState();
-    _pickupService = MitraPickupService(widget.authService ?? defaultAuthService);
+    _pickupService = MitraPickupService(
+      widget.authService ?? defaultAuthService,
+    );
   }
 
   double get _weight => double.tryParse(_weightController.text) ?? 0;
@@ -97,7 +105,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   void _onWeightChanged(String value) {
     final weight = double.tryParse(value) ?? 0;
     setState(() {
-      if (weight > 0 && weight <= 120) {
+      if (weight >= 5 && weight <= 120) {
         _vehicle = weight <= 20 ? 'Motor Box' : 'Pickup Bak';
       } else {
         _vehicle = null;
@@ -112,7 +120,9 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     );
     if (file == null) return;
     final name = file.name.toLowerCase();
-    if (!(name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png'))) {
+    if (!(name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.png'))) {
       _showMessage('Format foto harus JPG atau PNG.');
       return;
     }
@@ -130,10 +140,13 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+    if (_weight < 5) {
+      _showMessage('Estimasi berat penjemputan minimal 5 kg.');
+      return;
+    }
     if (_date == null ||
         _slot == null ||
-        _wasteType == null ||
-        _weight <= 0 ||
+        _selectedWasteTypes.isEmpty ||
         _weight > 120 ||
         _vehicle == null ||
         (_vehicle == 'Motor Box' && _weight > 20) ||
@@ -149,9 +162,15 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     setState(() => _submitting = true);
     try {
       final photoBytes = _photoBytes ?? await _photo!.readAsBytes();
+      final wasteTypeCodes = _selectedWasteTypes
+          .map(_wasteTypeCode)
+          .toList(growable: false);
       final pickup = await _pickupService.create(
         fields: {
-          'waste_type': _wasteTypeCode(_wasteType!),
+          // Keep the first selected type in the legacy field while the API
+          // stores the complete selection in waste_types.
+          'waste_type': wasteTypeCodes.first,
+          'waste_types': jsonEncode(wasteTypeCodes),
           'estimated_weight': _weight.toString(),
           'pickup_date': _formatDateForApi(_date!),
           'pickup_time_slot': '$_slot WIB',
@@ -195,15 +214,21 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
       title: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Ajukan Penjemputan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          Text('Smart Pick-Up Scheduler', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
+          Text(
+            'Ajukan Penjemputan',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'Smart Pick-Up Scheduler',
+            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          ),
         ],
       ),
     ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
       children: [
-        const _FieldLabel('Jenis limbah'),
+        const _FieldLabel('Jenis limbah · pilih satu atau lebih'),
         const SizedBox(height: 7),
         GridView.count(
           crossAxisCount: 2,
@@ -217,8 +242,12 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
               _ChoiceTile(
                 text: type,
                 icon: _wasteIcon(type),
-                selected: _wasteType == type,
-                onTap: () => setState(() => _wasteType = type),
+                selected: _selectedWasteTypes.contains(type),
+                onTap: () => setState(() {
+                  if (!_selectedWasteTypes.add(type)) {
+                    _selectedWasteTypes.remove(type);
+                  }
+                }),
               ),
           ],
         ),
@@ -239,17 +268,28 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
                 child: TextField(
                   controller: _weightController,
                   onChanged: _onWeightChanged,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
-                    hintText: 'Masukkan berat',
-                    hintStyle: TextStyle(fontSize: 12, color: GreenLoopColors.muted),
+                    hintText: 'Min. 5 kg',
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: GreenLoopColors.muted,
+                    ),
                     suffixText: 'kg',
-                    suffixStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    suffixStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -262,15 +302,33 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
                   _date == null ? 'Pilih tanggal' : _formatDate(_date!),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 4),
+        const Text(
+          'Minimal 5 kg · maksimal 120 kg per pengajuan.',
+          style: TextStyle(fontSize: 9, color: GreenLoopColors.muted),
+        ),
+        if (_weight > 0 && _weight < 5) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Minimal estimasi berat penjemputan 5 kg.',
+            style: TextStyle(color: Colors.red, fontSize: 10),
+          ),
+        ],
         if (_weight > 120) ...[
           const SizedBox(height: 4),
-          const Text('Maksimal berat satu pengajuan 120 kg.', style: TextStyle(color: Colors.red, fontSize: 10)),
+          const Text(
+            'Maksimal berat satu pengajuan 120 kg.',
+            style: TextStyle(color: Colors.red, fontSize: 10),
+          ),
         ],
         const SizedBox(height: 13),
         const _FieldLabel('Slot waktu'),
@@ -296,10 +354,14 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         Row(
           children: [
             const Expanded(child: _FieldLabel('Armada')),
-            if (_weight > 0 && _weight <= 120)
+            if (_weight >= 5 && _weight <= 120)
               Text(
                 'Rekomendasi: $_recommendedVehicle',
-                style: const TextStyle(fontSize: 10, color: GreenLoopColors.circleGreen, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: GreenLoopColors.circleGreen,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
           ],
         ),
@@ -308,19 +370,23 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           children: [
             _VehicleTile(
               title: 'Motor Box',
-              limit: _weight > 20 ? 'maks. 20 kg · tidak tersedia' : 'maks. 20 kg',
+              limit: _weight < 5
+                  ? 'min. 5 kg'
+                  : _weight > 20
+                  ? 'maks. 20 kg · tidak tersedia'
+                  : 'maks. 20 kg',
               icon: Icons.inventory_2_outlined,
               selected: _vehicle == 'Motor Box',
-              enabled: _weight <= 20,
+              enabled: _weight >= 5 && _weight <= 20,
               onTap: () => setState(() => _vehicle = 'Motor Box'),
             ),
             const SizedBox(width: 8),
             _VehicleTile(
               title: 'Pickup Bak',
-              limit: '20,1–120 kg',
+              limit: _weight < 5 ? 'min. 5 kg' : '20,1–120 kg',
               icon: Icons.local_shipping_outlined,
               selected: _vehicle == 'Pickup Bak',
-              enabled: true,
+              enabled: _weight >= 5 && _weight <= 120,
               onTap: () => setState(() => _vehicle = 'Pickup Bak'),
             ),
           ],
@@ -349,7 +415,10 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           imageBytes: _photoBytes,
           filename: _photo?.name,
           onTap: _choosePhoto,
-          onRemove: () => setState(() { _photo = null; _photoBytes = null; }),
+          onRemove: () => setState(() {
+            _photo = null;
+            _photoBytes = null;
+          }),
         ),
         const SizedBox(height: 12),
         const _FieldLabel('Catatan (opsional)'),
@@ -382,11 +451,23 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
             onPressed: _submitting ? null : _submit,
             icon: const Icon(Icons.send_outlined, size: 16),
             label: _submitting
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('Kirim untuk Verifikasi', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Kirim untuk Verifikasi',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
             style: FilledButton.styleFrom(
               backgroundColor: GreenLoopColors.circleGreen,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ),
@@ -413,7 +494,20 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
 
   static String _formatDate(DateTime date) {
     const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
     return '${days[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
   }
 }
@@ -422,11 +516,23 @@ class _FieldLabel extends StatelessWidget {
   const _FieldLabel(this.text);
   final String text;
   @override
-  Widget build(BuildContext context) => Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GreenLoopColors.ink));
+  Widget build(BuildContext context) => Text(
+    text,
+    style: const TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+      color: GreenLoopColors.ink,
+    ),
+  );
 }
 
 class _ChoiceTile extends StatelessWidget {
-  const _ChoiceTile({required this.text, required this.icon, required this.selected, required this.onTap});
+  const _ChoiceTile({
+    required this.text,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
   final String text;
   final IconData icon;
   final bool selected;
@@ -436,14 +542,34 @@ class _ChoiceTile extends StatelessWidget {
     color: selected ? const Color(0xFFE5F2E7) : Colors.white,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(10),
-      side: BorderSide(color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border, width: selected ? 1.4 : 1),
+      side: BorderSide(
+        color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border,
+        width: selected ? 1.4 : 1,
+      ),
     ),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9),
-        child: Row(children: [Icon(icon, size: 16, color: GreenLoopColors.muted), const SizedBox(width: 7), Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.15, fontWeight: FontWeight.w600)))]),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: GreenLoopColors.muted),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -457,35 +583,91 @@ class _ValueTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: GreenLoopColors.border)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: const BorderSide(color: GreenLoopColors.border),
+    ),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: SizedBox(height: 46, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Row(children: [Icon(icon, size: 17, color: GreenLoopColors.muted), const SizedBox(width: 7), Expanded(child: child)]))),
+      child: SizedBox(
+        height: 46,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: GreenLoopColors.muted),
+              const SizedBox(width: 7),
+              Expanded(child: child),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
 
 class _SlotTile extends StatelessWidget {
-  const _SlotTile({required this.text, required this.selected, required this.enabled, required this.onTap});
+  const _SlotTile({
+    required this.text,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
   final String text;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFFE5F2E7) : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border, width: selected ? 1.3 : 1)),
+    color: selected
+        ? const Color(0xFFE5F2E7)
+        : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: BorderSide(
+        color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border,
+        width: selected ? 1.3 : 1,
+      ),
+    ),
     child: InkWell(
       onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(10),
-      child: SizedBox(height: 42, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.access_time, size: 14, color: GreenLoopColors.muted), const SizedBox(width: 5), Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: enabled ? GreenLoopColors.ink : GreenLoopColors.muted, fontWeight: FontWeight.w600)))])),
+      child: SizedBox(
+        height: 42,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.access_time, size: 14, color: GreenLoopColors.muted),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: enabled ? GreenLoopColors.ink : GreenLoopColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
 
 class _VehicleTile extends StatelessWidget {
-  const _VehicleTile({required this.title, required this.limit, required this.icon, required this.selected, required this.enabled, required this.onTap});
+  const _VehicleTile({
+    required this.title,
+    required this.limit,
+    required this.icon,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
   final String title;
   final String limit;
   final IconData icon;
@@ -495,19 +677,76 @@ class _VehicleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Material(
-      color: selected ? const Color(0xFFE5F2E7) : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11), side: BorderSide(color: selected ? GreenLoopColors.circleGreen : GreenLoopColors.border, width: selected ? 1.4 : 1)),
+      color: selected
+          ? const Color(0xFFE5F2E7)
+          : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(11),
+        side: BorderSide(
+          color: selected
+              ? GreenLoopColors.circleGreen
+              : GreenLoopColors.border,
+          width: selected ? 1.4 : 1,
+        ),
+      ),
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(11),
-        child: SizedBox(height: 58, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: enabled ? GreenLoopColors.circleGreen : GreenLoopColors.muted), const SizedBox(width: 7), Flexible(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: enabled ? GreenLoopColors.ink : GreenLoopColors.muted)), Text(limit, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted))]))])),
+        child: SizedBox(
+          height: 58,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: enabled
+                    ? GreenLoopColors.circleGreen
+                    : GreenLoopColors.muted,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: enabled
+                            ? GreenLoopColors.ink
+                            : GreenLoopColors.muted,
+                      ),
+                    ),
+                    Text(
+                      limit,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: GreenLoopColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
 }
 
 class _PhotoPicker extends StatelessWidget {
-  const _PhotoPicker({required this.imageBytes, required this.filename, required this.onTap, required this.onRemove});
+  const _PhotoPicker({
+    required this.imageBytes,
+    required this.filename,
+    required this.onTap,
+    required this.onRemove,
+  });
   final Uint8List? imageBytes;
   final String? filename;
   final VoidCallback onTap;
@@ -524,20 +763,73 @@ class _PhotoPicker extends StatelessWidget {
         child: SizedBox(
           height: imageBytes == null ? 59 : 118,
           child: imageBytes == null
-              ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.camera_alt_outlined, size: 19, color: GreenLoopColors.circleGreen),
-                  SizedBox(width: 8),
-                  Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Upload foto limbah', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                    Text('Wajib · JPG/PNG · maks. 5 MB', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
-                  ]),
-                ])
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.camera_alt_outlined,
+                      size: 19,
+                      color: GreenLoopColors.circleGreen,
+                    ),
+                    SizedBox(width: 8),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Upload foto limbah',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'Wajib · JPG/PNG · maks. 5 MB',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: GreenLoopColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
               : Stack(
                   fit: StackFit.expand,
                   children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(imageBytes!, fit: BoxFit.cover)),
-                    Positioned(top: 3, right: 3, child: IconButton.filledTonal(onPressed: onRemove, icon: const Icon(Icons.close, size: 16), constraints: const BoxConstraints.tightFor(width: 29, height: 29), padding: EdgeInsets.zero)),
-                    if (filename != null) Positioned(left: 6, right: 36, bottom: 5, child: Container(color: Colors.white.withValues(alpha: .85), padding: const EdgeInsets.symmetric(horizontal: 5), child: Text(filename!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 8)))),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.memory(imageBytes!, fit: BoxFit.cover),
+                    ),
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: IconButton.filledTonal(
+                        onPressed: onRemove,
+                        icon: const Icon(Icons.close, size: 16),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 29,
+                          height: 29,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                    if (filename != null)
+                      Positioned(
+                        left: 6,
+                        right: 36,
+                        bottom: 5,
+                        child: Container(
+                          color: Colors.white.withValues(alpha: .85),
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          child: Text(
+                            filename!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 8),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
         ),
@@ -550,8 +842,12 @@ class _DashedBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const radius = Radius.circular(11);
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, radius));
-    final paint = Paint()..color = GreenLoopColors.green..style = PaintingStyle.stroke..strokeWidth = 1.4;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, radius));
+    final paint = Paint()
+      ..color = GreenLoopColors.green
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
     for (final metric in path.computeMetrics()) {
       var distance = 0.0;
       while (distance < metric.length) {
@@ -573,7 +869,14 @@ class _SmallBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    decoration: BoxDecoration(color: color.withValues(alpha: .1), border: Border.all(color: color.withValues(alpha: .25)), borderRadius: BorderRadius.circular(5)),
-    child: Text(text, style: TextStyle(fontSize: 8, color: color, fontWeight: FontWeight.w700)),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .1),
+      border: Border.all(color: color.withValues(alpha: .25)),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 8, color: color, fontWeight: FontWeight.w700),
+    ),
   );
 }

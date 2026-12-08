@@ -30,7 +30,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
 
   late DateTime _date;
   late String _slot;
-  late String _wasteType;
+  late Set<String> _selectedWasteTypes;
   late String _vehicle;
   late final TextEditingController _weightController;
   final ImagePicker _imagePicker = ImagePicker();
@@ -49,14 +49,20 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
   void initState() {
     super.initState();
     _date = widget.item.pickupDate;
-    _wasteType = _wasteTypes.containsKey(widget.item.wasteType)
-        ? widget.item.wasteType
-        : _wasteTypes.entries
-              .firstWhere(
-                (entry) => entry.value == widget.item.wasteTypeLabel,
-                orElse: () => _wasteTypes.entries.last,
-              )
-              .key;
+    _selectedWasteTypes = widget.item.wasteTypes
+        .where(_wasteTypes.containsKey)
+        .toSet();
+    if (_selectedWasteTypes.isEmpty) {
+      final legacyType = _wasteTypes.containsKey(widget.item.wasteType)
+          ? widget.item.wasteType
+          : _wasteTypes.entries
+                .firstWhere(
+                  (entry) => entry.value == widget.item.wasteTypeLabel,
+                  orElse: () => _wasteTypes.entries.last,
+                )
+                .key;
+      _selectedWasteTypes = {legacyType};
+    }
     _vehicle = widget.item.vehicle.trim().isEmpty
         ? 'Pickup Bak'
         : widget.item.vehicle;
@@ -147,8 +153,12 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       _message('Pilih slot minimal satu jam dari sekarang.');
       return;
     }
-    if (_weight <= 0 || _weight > 120) {
-      _message('Berat harus antara 0,1 sampai 120 kg.');
+    if (_weight < 5 || _weight > 120) {
+      _message('Estimasi berat harus antara 5 sampai 120 kg.');
+      return;
+    }
+    if (_selectedWasteTypes.isEmpty) {
+      _message('Pilih setidaknya satu jenis limbah.');
       return;
     }
     if (_vehicle == 'Motor Box' && _weight > 20) {
@@ -161,7 +171,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
         pickupId: widget.item.id,
         date: _date,
         timeSlot: _slot,
-        wasteType: _wasteType,
+        wasteTypes: _selectedWasteTypes.toList(growable: false),
         estimatedWeight: _weight.toString(),
         vehicle: _vehicle,
         notes: widget.item.notes,
@@ -211,9 +221,8 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
   }
 
   void _message(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -273,7 +282,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
           ),
         ),
         const SizedBox(height: 14),
-        const _EditFieldLabel('Jenis Sampah'),
+        const _EditFieldLabel('Jenis sampah · pilih satu atau lebih'),
         const SizedBox(height: 6),
         GridView.count(
           crossAxisCount: 2,
@@ -291,12 +300,19 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
             ])
               _StaticChoice(
                 label: type,
-                selected: type == _wasteTypes[_wasteType],
+                selected: _selectedWasteTypes.contains(
+                  _wasteTypes.entries
+                      .firstWhere((entry) => entry.value == type)
+                      .key,
+                ),
                 onTap: _canEdit
                     ? () => setState(() {
-                        _wasteType = _wasteTypes.entries
+                        final code = _wasteTypes.entries
                             .firstWhere((entry) => entry.value == type)
                             .key;
+                        if (!_selectedWasteTypes.add(code)) {
+                          _selectedWasteTypes.remove(code);
+                        }
                       })
                     : null,
               ),
@@ -320,19 +336,25 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
                 child: TextField(
                   controller: _weightController,
                   enabled: _canEdit,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   onChanged: (_) => setState(() {
                     if (_weight > 20 && _vehicle == 'Motor Box') {
                       _vehicle = 'Pickup Bak';
                     }
                   }),
                   decoration: const InputDecoration(
+                    hintText: 'Min. 5 kg',
                     suffixText: 'kg',
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -347,6 +369,14 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
           ],
         ),
         const SizedBox(height: 13),
+        if (_weight > 0 && _weight < 5)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Minimal estimasi berat penjemputan 5 kg.',
+              style: TextStyle(fontSize: 10, color: Colors.red),
+            ),
+          ),
         const _EditFieldLabel('Slot Waktu (WIB)'),
         const SizedBox(height: 6),
         GridView.count(
@@ -375,7 +405,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
               child: _VehicleChoice(
                 label: 'Motor Box',
                 selected: _vehicle == 'Motor Box',
-                enabled: _canEdit && _weight <= 20,
+                enabled: _canEdit && _weight >= 5 && _weight <= 20,
                 onTap: () => setState(() => _vehicle = 'Motor Box'),
               ),
             ),
@@ -384,7 +414,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
               child: _VehicleChoice(
                 label: 'Pickup Bak',
                 selected: _vehicle == 'Pickup Bak',
-                enabled: _canEdit,
+                enabled: _canEdit && _weight >= 5 && _weight <= 120,
                 onTap: () => setState(() => _vehicle = 'Pickup Bak'),
               ),
             ),
@@ -408,12 +438,19 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.image_outlined, size: 16, color: GreenLoopColors.forest2),
+                  const Icon(
+                    Icons.image_outlined,
+                    size: 16,
+                    color: GreenLoopColors.forest2,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _replacementPhoto?.name ?? 'Foto limbah yang dikirim',
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   Text(
@@ -448,7 +485,11 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
           color: GreenLoopColors.surface,
           border: const Border(top: BorderSide(color: GreenLoopColors.border)),
           boxShadow: const [
-            BoxShadow(color: Color(0x10000000), blurRadius: 8, offset: Offset(0, -3)),
+            BoxShadow(
+              color: Color(0x10000000),
+              blurRadius: 8,
+              offset: Offset(0, -3),
+            ),
           ],
         ),
         child: Row(
@@ -507,7 +548,11 @@ class _EditFieldLabel extends StatelessWidget {
 }
 
 class _StaticChoice extends StatelessWidget {
-  const _StaticChoice({required this.label, required this.selected, this.onTap});
+  const _StaticChoice({
+    required this.label,
+    required this.selected,
+    this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -544,7 +589,12 @@ class _StaticChoice extends StatelessWidget {
 }
 
 class _EditValueTile extends StatelessWidget {
-  const _EditValueTile({required this.icon, required this.label, this.onTap, this.child});
+  const _EditValueTile({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.child,
+  });
 
   final IconData icon;
   final String label;
@@ -570,12 +620,17 @@ class _EditValueTile extends StatelessWidget {
             Icon(icon, size: 15, color: GreenLoopColors.muted),
             const SizedBox(width: 7),
             Expanded(
-              child: child ?? Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-              ),
+              child:
+                  child ??
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
             ),
           ],
         ),
@@ -630,7 +685,12 @@ class _SlotChoice extends StatelessWidget {
 }
 
 class _VehicleChoice extends StatelessWidget {
-  const _VehicleChoice({required this.label, required this.selected, required this.enabled, required this.onTap});
+  const _VehicleChoice({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -639,7 +699,9 @@ class _VehicleChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFFE5F2E3) : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
+    color: selected
+        ? const Color(0xFFE5F2E3)
+        : (enabled ? Colors.white : const Color(0xFFF0F2F0)),
     borderRadius: BorderRadius.circular(10),
     child: InkWell(
       onTap: enabled ? onTap : null,
@@ -667,8 +729,7 @@ class _VehicleChoice extends StatelessWidget {
   );
 }
 
-String _normalizeSlot(String slot) =>
-    slot.replaceAll(' WIB', '').trim();
+String _normalizeSlot(String slot) => slot.replaceAll(' WIB', '').trim();
 
 String _dateLabel(DateTime date) =>
     '${date.day} ${_months[date.month - 1]} ${date.year}';

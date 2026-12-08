@@ -401,7 +401,10 @@ class _MitraCarrierTrackingState extends State<_MitraCarrierTracking> {
   }
 
   void _load() {
-    if (widget.order.trackingNumber.trim().isEmpty) return;
+    if (widget.order.trackingSimulated ||
+        widget.order.trackingNumber.trim().isEmpty) {
+      return;
+    }
     setState(() => _future = widget.service.trackOrder(widget.order.id));
   }
 
@@ -432,7 +435,12 @@ class _MitraCarrierTrackingState extends State<_MitraCarrierTracking> {
               ),
           ],
         ),
-        if (widget.order.trackingNumber.isEmpty)
+        if (widget.order.trackingSimulated)
+          const Text(
+            'Pesanan ditandai terkirim melalui simulasi proyek; bukan scan resmi ekspedisi.',
+            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          )
+        else if (widget.order.trackingNumber.isEmpty)
           const Text(
             'Pelacakan akan tampil setelah admin memasukkan nomor resi.',
             style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),

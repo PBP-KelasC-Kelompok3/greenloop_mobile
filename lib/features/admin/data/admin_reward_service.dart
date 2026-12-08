@@ -41,6 +41,7 @@ class AdminRewardVoucher {
     this.audience = VoucherAudience.mitra,
     required this.valueLabel,
     required this.pointsCost,
+    this.minimumSubtotal = 0,
     required this.description,
     required this.validDays,
     required this.sortOrder,
@@ -54,6 +55,7 @@ class AdminRewardVoucher {
   final VoucherAudience audience;
   final String valueLabel;
   final int pointsCost;
+  final int minimumSubtotal;
   final String description;
   final int validDays;
   final int sortOrder;
@@ -72,6 +74,7 @@ class AdminRewardVoucher {
         audience: VoucherAudience.fromApi(json['target']),
         valueLabel: '${json['value_label'] ?? ''}',
         pointsCost: _int(json['points_cost']),
+        minimumSubtotal: _int(json['minimum_subtotal']),
         description: '${json['description'] ?? ''}',
         validDays: _int(json['valid_days'], 30),
         sortOrder: _int(json['sort_order']),
@@ -89,6 +92,7 @@ class AdminRewardVoucher {
     'target': audience.apiValue,
     'value_label': valueLabel,
     'points_cost': pointsCost,
+    'minimum_subtotal': minimumSubtotal,
     'description': description,
     'valid_days': validDays,
     'sort_order': sortOrder,
@@ -110,9 +114,9 @@ class AdminRewardService {
     if (rows is! List) return const [];
     final vouchers = rows
         .whereType<Map>()
-        .map((row) => AdminRewardVoucher.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
+        .map(
+          (row) => AdminRewardVoucher.fromJson(Map<String, dynamic>.from(row)),
+        )
         .toList();
     vouchers.sort((a, b) {
       final order = a.sortOrder.compareTo(b.sortOrder);
@@ -140,19 +144,14 @@ class AdminRewardService {
       final body = response.body;
       if (body.isEmpty) return <String, dynamic>{};
       final decoded = jsonDecode(body);
-      return decoded is Map<String, dynamic>
-          ? decoded
-          : <String, dynamic>{};
+      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     }
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is Map) {
         final detail = decoded['detail'];
         if (detail is String && detail.isNotEmpty) {
-          throw ApiException(
-            statusCode: response.statusCode,
-            message: detail,
-          );
+          throw ApiException(statusCode: response.statusCode, message: detail);
         }
         final messages = <String>[];
         for (final entry in decoded.entries) {

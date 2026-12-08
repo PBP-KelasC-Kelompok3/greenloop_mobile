@@ -15,6 +15,7 @@ class MitraActivePickup {
     required this.status,
     required this.statusLabel,
     this.courierName,
+    this.cancellationReason = '',
   });
 
   final int id;
@@ -26,6 +27,7 @@ class MitraActivePickup {
   final String status;
   final String statusLabel;
   final String? courierName;
+  final String cancellationReason;
 
   String get code => 'PK-${id.toString().padLeft(4, '0')}';
 
@@ -40,6 +42,7 @@ class MitraActivePickup {
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
         courierName: json['courier_name'] as String?,
+        cancellationReason: json['cancellation_reason'] as String? ?? '',
       );
 
   factory MitraActivePickup.fromHistory(MitraPickupItem item) =>
@@ -53,6 +56,7 @@ class MitraActivePickup {
         status: item.status,
         statusLabel: item.statusLabel,
         courierName: item.courierName,
+        cancellationReason: item.cancellationReason,
       );
 }
 
