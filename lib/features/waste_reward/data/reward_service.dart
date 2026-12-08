@@ -79,8 +79,8 @@ class RewardMembership {
     }
     final start = rewardTierThresholds[tier]!;
     final threshold = rewardTierThresholds[next]!;
-    final progress =
-        ((lifetimePoints - start) / (threshold - start) * 100).round();
+    final progress = ((lifetimePoints - start) / (threshold - start) * 100)
+        .round();
     return RewardMembership(
       tier: tier,
       nextTier: next,
@@ -101,11 +101,12 @@ class RewardMembership {
         isMaxLevel: json['is_max_level'] as bool? ?? false,
       );
 
-  /// Pakai objek `membership` dari server bila ada, selain itu hitung lokal.
-  factory RewardMembership.from(Object? json, int balance) =>
+  /// Pakai objek `membership` dari server bila ada, selain itu hitung lokal
+  /// dari [lifetimePoints] (total poin yang pernah didapat).
+  factory RewardMembership.from(Object? json, int lifetimePoints) =>
       json is Map<String, dynamic>
       ? RewardMembership.fromJson(json)
-      : RewardMembership.fromBalance(balance);
+      : RewardMembership.fromBalance(lifetimePoints);
 }
 
 class RewardVoucherOffer {
@@ -167,9 +168,27 @@ class OwnedRewardVoucher {
     this.acquiredAt,
     this.expiresAt,
     this.usedAt,
+    this.pending = false,
   });
 
+  /// Voucher sementara yang tampil seketika saat tombol Tukar ditekan
+  /// (optimistic UI), sebelum server mengirim kode aslinya.
+  factory OwnedRewardVoucher.pending(RewardVoucherOffer offer) =>
+      OwnedRewardVoucher(
+        id: -offer.id,
+        code: '',
+        title: offer.title,
+        valueLabel: offer.valueLabel,
+        kind: offer.kind,
+        pointsSpent: offer.pointsCost,
+        available: false,
+        pending: true,
+      );
+
   final int id;
+
+  /// true selama penukaran masih diproses server.
+  final bool pending;
 
   /// Kode yang dimasukkan Mitra di kolom voucher saat checkout.
   final String code;
@@ -243,16 +262,45 @@ class RewardSummary {
     required this.vouchers,
     required this.ownedVouchers,
     required this.transactions,
+    this.transactionsCount,
+    this.transactionsNextPage,
   });
 
   final int balance;
+
   /// Total poin yang pernah didapat; tidak berkurang saat voucher ditukar.
   final int lifetimePoints;
   final int pointsPerKg;
   final RewardMembership membership;
   final List<RewardVoucherOffer> vouchers;
   final List<OwnedRewardVoucher> ownedVouchers;
+
+  /// Halaman pertama riwayat poin.
   final List<RewardTransaction> transactions;
+
+  /// Jumlah seluruh riwayat di server; null bila server belum mengirimnya.
+  final int? transactionsCount;
+
+  /// Nomor halaman riwayat berikutnya; null bila sudah habis.
+  final int? transactionsNextPage;
+
+  RewardSummary copyWith({
+    int? balance,
+    int? lifetimePoints,
+    RewardMembership? membership,
+    List<OwnedRewardVoucher>? ownedVouchers,
+    List<RewardTransaction>? transactions,
+  }) => RewardSummary(
+    balance: balance ?? this.balance,
+    lifetimePoints: lifetimePoints ?? this.lifetimePoints,
+    pointsPerKg: pointsPerKg,
+    membership: membership ?? this.membership,
+    vouchers: vouchers,
+    ownedVouchers: ownedVouchers ?? this.ownedVouchers,
+    transactions: transactions ?? this.transactions,
+    transactionsCount: transactionsCount,
+    transactionsNextPage: transactionsNextPage,
+  );
 
   factory RewardSummary.fromJson(Map<String, dynamic> json) {
     final balance = _int(json['balance']);
@@ -274,7 +322,9 @@ class RewardSummary {
       balance: balance,
       lifetimePoints: lifetimePoints,
       pointsPerKg: _int(json['points_per_kg'], 5),
-      membership: RewardMembership.fromBalance(lifetimePoints),
+      // Server sudah menghitung level dari total poin kumulatif; hitung lokal
+      // (dari total poin, bukan saldo) hanya bila server belum mengirimnya.
+      membership: RewardMembership.from(json['membership'], lifetimePoints),
       vouchers: _list(json['vouchers'])
           .map(RewardVoucherOffer.fromJson)
           .toList(),
@@ -282,19 +332,82 @@ class RewardSummary {
           .map(OwnedRewardVoucher.fromJson)
           .toList(),
       transactions: transactions,
+      transactionsCount: json['transactions_count'] is int
+          ? json['transactions_count'] as int
+          : null,
+      transactionsNextPage: json['transactions_next_page'] is int
+          ? json['transactions_next_page'] as int
+          : null,
     );
   }
+}
+
+/// Format kode voucher buatan server: "GLV-" + 8–12 huruf/angka.
+final voucherCodePattern = RegExp(r'^GLV-[A-Z0-9]{8,12}$');
+
+/// Hasil `/api/rewards/vouchers/check/`.
+class VoucherCheckResult {
+  const VoucherCheckResult({
+    required this.status,
+    required this.message,
+    required this.voucher,
+  });
+
+  /// `active`, `used`, atau `expired`.
+  final String status;
+  final String message;
+  final OwnedRewardVoucher voucher;
+
+  bool get isActive => status == 'active';
+
+  factory VoucherCheckResult.fromJson(Map<String, dynamic> json) =>
+      VoucherCheckResult(
+        status: json['status'] as String? ?? 'expired',
+        message: json['detail'] as String? ?? '',
+        voucher: OwnedRewardVoucher.fromJson(
+          json['voucher'] as Map<String, dynamic>? ?? const {},
+        ),
+      );
+}
+
+/// Satu halaman `/api/rewards/transactions/`.
+class RewardHistoryPage {
+  const RewardHistoryPage({
+    required this.count,
+    required this.page,
+    required this.results,
+    this.nextPage,
+  });
+
+  final int count;
+  final int page;
+  final int? nextPage;
+  final List<RewardTransaction> results;
+
+  factory RewardHistoryPage.fromJson(Map<String, dynamic> json) =>
+      RewardHistoryPage(
+        count: _int(json['count']),
+        page: _int(json['page'], 1),
+        nextPage: json['next_page'] is int ? json['next_page'] as int : null,
+        results: _list(json['results'])
+            .map(RewardTransaction.fromJson)
+            .toList(),
+      );
 }
 
 class RewardRedeemResult {
   const RewardRedeemResult({
     required this.balance,
+    this.lifetimePoints,
     required this.membership,
     required this.voucher,
     this.transaction,
   });
 
   final int balance;
+
+  /// Total poin kumulatif dari server; null bila server belum mengirimnya.
+  final int? lifetimePoints;
   final RewardMembership membership;
   final OwnedRewardVoucher voucher;
 
@@ -304,9 +417,16 @@ class RewardRedeemResult {
   factory RewardRedeemResult.fromJson(Map<String, dynamic> json) {
     final balance = _int(json['balance']);
     final transaction = json['transaction'];
+    final lifetime = json['lifetime_points'];
+    final lifetimePoints = lifetime is num ? lifetime.toInt() : null;
     return RewardRedeemResult(
       balance: balance,
-      membership: RewardMembership.from(json['membership'], balance),
+      lifetimePoints: lifetimePoints,
+      // Penukaran tidak mengurangi total poin, jadi level tidak turun.
+      membership: RewardMembership.from(
+        json['membership'],
+        lifetimePoints ?? balance,
+      ),
       voucher: OwnedRewardVoucher.fromJson(
         json['voucher'] as Map<String, dynamic>? ?? const {},
       ),
@@ -325,15 +445,42 @@ class RewardService {
 
   static const _base = '/api/rewards/';
 
+  /// Batas tunggu tiap request; lewat dari ini dianggap tidak ada koneksi.
+  static const timeout = Duration(seconds: 15);
+
+  /// Respons mentah dashboard reward (disimpan apa adanya untuk cache offline).
+  Future<Map<String, dynamic>> summaryJson() async =>
+      _decode(await _api.get(_base).timeout(timeout));
+
   /// Saldo, level, katalog voucher, voucher milik Mitra, dan riwayat poin.
   Future<RewardSummary> summary() async =>
-      RewardSummary.fromJson(_decode(await _api.get(_base)));
+      RewardSummary.fromJson(await summaryJson());
+
+  /// Riwayat poin per halaman (20 entri), opsional difilter `pickup` atau
+  /// `redemption`.
+  Future<RewardHistoryPage> transactions({int page = 1, String? kind}) async {
+    final query = Uri(queryParameters: {'page': '$page', 'kind': ?kind}).query;
+    return RewardHistoryPage.fromJson(
+      _decode(await _api.get('${_base}transactions/?$query').timeout(timeout)),
+    );
+  }
+
+  /// Cek status voucher milik Mitra tanpa memakainya. Kode tak dikenal (404)
+  /// atau format salah (400) dilempar sebagai [ApiException].
+  Future<VoucherCheckResult> checkVoucher(String code) async {
+    final query = Uri(queryParameters: {'code': code}).query;
+    return VoucherCheckResult.fromJson(
+      _decode(
+        await _api.get('${_base}vouchers/check/?$query').timeout(timeout),
+      ),
+    );
+  }
 
   /// Tukar poin menjadi voucher. Melempar [ApiException] dengan pesan server,
   /// mis. status 409 saat poin belum cukup.
   Future<RewardRedeemResult> redeem(int voucherId) async =>
       RewardRedeemResult.fromJson(
-        _decode(await _api.post('${_base}redeem/$voucherId/')),
+        _decode(await _api.post('${_base}redeem/$voucherId/').timeout(timeout)),
       );
 
   Map<String, dynamic> _decode(http.Response response) {
