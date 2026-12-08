@@ -74,6 +74,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   Widget _selectedPage() {
     if (_tabRole == GLTabRole.kurir &&
+        widget.authService != null &&
         widget.authService?.currentUser?.courierProfile?.isApproved != true) {
       final user = widget.authService?.currentUser;
       return CourierPendingPage(
@@ -272,6 +273,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       return _selectedPage();
     }
     if (_tabRole == GLTabRole.kurir &&
+        widget.authService != null &&
         widget.authService?.currentUser?.courierProfile?.isApproved != true) {
       return _selectedPage();
     }
