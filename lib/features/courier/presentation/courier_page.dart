@@ -72,15 +72,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     final api = widget.authService?.apiClient;
     final courierProfile = widget.authService?.currentUser?.courierProfile;
     _service = api == null ? null : CourierService(api, courierProfile);
-    if (courierProfile != null) {
-      _plan = CourierPlan(
-        stops: const [],
-        isOnDuty: courierProfile.isOnDuty ?? false,
-        isApproved: courierProfile.isApproved ?? false,
-        plateNumber: courierProfile.plateNumber ?? '',
-        vehicleType: courierProfile.vehicleType ?? '',
-      );
-    }
     if (widget.mode == CourierPageMode.dashboard ||
         widget.mode == CourierPageMode.route) {
       _load();
@@ -168,6 +159,13 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _plan = plan;
         _loading = false;
       });
+      // The role shell rebuilds this page when the courier returns to the
+      // Route tab, so the in-memory GPS position from the previous visit is
+      // gone. Read it again after the route data is ready to restore distance
+      // and proximity verification without requiring a manual map refresh.
+      if (widget.mode == CourierPageMode.route) {
+        unawaited(_refreshFromLocation());
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -388,12 +386,19 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
         );
       }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 25),
-        ),
-      );
+      final cachedPosition = _lastRoutePosition;
+      final cachedAt = _lastRouteFetchAt;
+      final position = cachedPosition != null &&
+              cachedAt != null &&
+              DateTime.now().difference(cachedAt) <=
+                  const Duration(seconds: 60)
+          ? cachedPosition
+          : await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.high,
+                timeLimit: Duration(seconds: 25),
+              ),
+            );
       final plan = await _service!.finishPickup(
         id: stop.id,
         weightKg: weight.replaceAll(',', '.'),

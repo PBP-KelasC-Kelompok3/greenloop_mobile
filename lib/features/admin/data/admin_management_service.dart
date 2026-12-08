@@ -219,8 +219,13 @@ class AdminManagementService {
     return decoded['detail'] as String? ?? 'Status pesanan diperbarui.';
   }
 
-  Future<Map<String, dynamic>> refreshOrderTracking(String orderId) async =>
-      _decodeMap(await _api.get('/katalog/api/orders/$orderId/tracking/'));
+  Future<Map<String, dynamic>> simulateOrderDelivery(String orderId) async =>
+      _decodeMap(
+        await _api.post(
+          '/katalog/api/admin/orders/$orderId/simulate-delivery/',
+          body: const {},
+        ),
+      );
 
   Map<String, dynamic> _decodeMap(dynamic response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {

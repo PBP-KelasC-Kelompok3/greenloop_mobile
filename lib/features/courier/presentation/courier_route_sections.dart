@@ -1016,11 +1016,20 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      icon: const Icon(Icons.check_rounded, size: 16),
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.check_rounded, size: 16),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          finishLabel,
+                          _saving ? 'Menyimpan...' : finishLabel,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,

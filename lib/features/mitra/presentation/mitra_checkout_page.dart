@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -46,6 +47,11 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   bool _submitting = false;
   String? _error;
   String? _voucherError;
+
+  int get _totalDue =>
+      _voucherPreview?.totalDue ??
+      widget.cart.subtotal +
+          (_method == 'courier' ? (_selectedOption?.cost ?? 0) : 0);
 
   @override
   void dispose() {
@@ -208,6 +214,13 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       );
       return;
     }
+    if (!RegExp(r'^08\d{8,11}$').hasMatch(_phone.text.trim())) {
+      setState(
+        () =>
+            _error = 'Nomor WhatsApp harus diawali 08 dan berisi 10–13 digit.',
+      );
+      return;
+    }
     if (_method == 'courier' &&
         (_destination == null ||
             _address.text.trim().isEmpty ||
@@ -222,9 +235,10 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       setState(() => _error = 'Pilih tanggal rencana pengambilan di pabrik.');
       return;
     }
-    if (_method == 'self_pickup' &&
-        _pickupDate!.weekday == DateTime.sunday) {
-      setState(() => _error = 'Pengambilan di pabrik tidak tersedia hari Minggu.');
+    if (_method == 'self_pickup' && _pickupDate!.weekday == DateTime.sunday) {
+      setState(
+        () => _error = 'Pengambilan di pabrik tidak tersedia hari Minggu.',
+      );
       return;
     }
     setState(() {
@@ -366,7 +380,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     backgroundColor: GreenLoopColors.surface,
     appBar: AppBar(title: const Text('Checkout')),
     body: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
         _section(
           'Ringkasan pesanan',
@@ -409,6 +423,10 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(13),
+                ],
                 decoration: const InputDecoration(labelText: 'Nomor WhatsApp'),
               ),
             ],
@@ -646,15 +664,16 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                   _voucherError = null;
                 }),
                 onSubmitted: (_) => _previewVoucher(),
-                decoration: const InputDecoration(
-                  labelText: 'Kode voucher Mitra (opsional)',
-                  prefixIcon: Icon(Icons.confirmation_number_outlined),
-                ).copyWith(
-                  suffixIcon: TextButton(
-                    onPressed: _checkingVoucher ? null : _previewVoucher,
-                    child: Text(_checkingVoucher ? 'Cek…' : 'Terapkan'),
-                  ),
-                ),
+                decoration:
+                    const InputDecoration(
+                      labelText: 'Kode voucher Mitra (opsional)',
+                      prefixIcon: Icon(Icons.confirmation_number_outlined),
+                    ).copyWith(
+                      suffixIcon: TextButton(
+                        onPressed: _checkingVoucher ? null : _previewVoucher,
+                        child: Text(_checkingVoucher ? 'Cek…' : 'Terapkan'),
+                      ),
+                    ),
               ),
               const SizedBox(height: 4),
               if (_voucherPreview != null) ...[
@@ -694,38 +713,62 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                   'Potongan ongkir',
                   '-${_rupiah(_voucherPreview!.shippingDiscount)}',
                 ),
-              _row(
-                'Total sementara',
-                _rupiah(
-                  _voucherPreview?.totalDue ??
-                      widget.cart.subtotal +
-                          (_method == 'courier'
-                              ? (_selectedOption?.cost ?? 0)
-                              : 0),
-                ),
-                bold: true,
-              ),
+              _row('Total sementara', _rupiah(_totalDue), bold: true),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 52,
-          child: ElevatedButton.icon(
-            onPressed: _submitting ? null : _submit,
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.lock_outline),
-            label: Text(
-              _submitting ? 'Membuat pesanan...' : 'Buat pesanan & bayar',
-            ),
-          ),
-        ),
       ],
+    ),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(15, 9, 15, 10),
+        decoration: const BoxDecoration(
+          color: GreenLoopColors.surface,
+          border: Border(top: BorderSide(color: GreenLoopColors.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Total bayar',
+                    style: TextStyle(fontSize: 9, color: GreenLoopColors.muted),
+                  ),
+                  Text(
+                    _rupiah(_totalDue),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: GreenLoopColors.forest2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton.icon(
+                onPressed: _submitting ? null : _submit,
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.lock_outline, size: 16),
+                label: Text(
+                  _submitting ? 'Memproses...' : 'Buat pesanan & bayar',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

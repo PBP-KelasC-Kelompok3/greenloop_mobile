@@ -213,6 +213,7 @@ class ShopOrder {
     required this.courierName,
     required this.courierService,
     required this.trackingNumber,
+    this.trackingSimulated = false,
     required this.pickupDate,
     required this.createdAt,
     required this.snapUrl,
@@ -234,6 +235,7 @@ class ShopOrder {
   final String courierName;
   final String courierService;
   final String trackingNumber;
+  final bool trackingSimulated;
   final String pickupDate;
   final String createdAt;
   final String snapUrl;
@@ -261,6 +263,7 @@ class ShopOrder {
     courierName: '${json['courier_name'] ?? ''}',
     courierService: '${json['courier_service'] ?? ''}',
     trackingNumber: '${json['tracking_number'] ?? ''}',
+    trackingSimulated: json['tracking_simulated'] == true,
     pickupDate: '${json['pickup_date'] ?? ''}',
     createdAt: '${json['created_at'] ?? ''}',
     snapUrl: '${json['snap_url'] ?? ''}',
@@ -320,6 +323,37 @@ class ShopVoucherPreview {
         subtotal: _integer(json['subtotal']),
         shippingCost: _integer(json['shipping_cost']),
         totalDue: _integer(json['total_due']),
+      );
+}
+
+class ConsumerCheckoutVoucher {
+  const ConsumerCheckoutVoucher({
+    required this.id,
+    required this.code,
+    required this.title,
+    required this.description,
+    required this.valueLabel,
+    required this.minimumSubtotal,
+    required this.isEligible,
+  });
+
+  final int id;
+  final String code;
+  final String title;
+  final String description;
+  final String valueLabel;
+  final int minimumSubtotal;
+  final bool isEligible;
+
+  factory ConsumerCheckoutVoucher.fromJson(Map<String, dynamic> json) =>
+      ConsumerCheckoutVoucher(
+        id: _integer(json['id']),
+        code: '${json['code'] ?? ''}',
+        title: '${json['title'] ?? ''}',
+        description: '${json['description'] ?? ''}',
+        valueLabel: '${json['value_label'] ?? ''}',
+        minimumSubtotal: _integer(json['minimum_subtotal']),
+        isEligible: json['is_eligible'] == true,
       );
 }
 
@@ -579,6 +613,23 @@ class MitraShopService {
       },
     );
     return ShopVoucherPreview.fromJson(_decode(response));
+  }
+
+  Future<List<ConsumerCheckoutVoucher>> consumerCheckoutVouchers({
+    required int subtotal,
+  }) async {
+    final path = Uri(
+      path: '/api/rewards/consumer-vouchers/',
+      queryParameters: {'subtotal': '$subtotal'},
+    ).toString();
+    final data = _decode(await _api.get(path));
+    return (data['results'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (row) =>
+              ConsumerCheckoutVoucher.fromJson(Map<String, dynamic>.from(row)),
+        )
+        .toList(growable: false);
   }
 
   Future<ShopReview> submitReview(

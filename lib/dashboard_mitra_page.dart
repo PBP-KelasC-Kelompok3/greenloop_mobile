@@ -156,6 +156,58 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               const SizedBox(height: 10),
             ],
             _PointsCard(summary: _summary, loading: _loading),
+            if (_displayPickup?.status == 'CANCELLED') ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEFED),
+                  border: Border.all(color: const Color(0xFFF0B5B0)),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.event_busy_rounded,
+                      color: Color(0xFFB83F3A),
+                      size: 19,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pickup ${_displayPickup!.code} dibatalkan',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _displayPickup!.cancellationReason.isEmpty
+                                ? 'Jadwal penjemputan terlewat. Silakan ajukan ulang.'
+                                : _displayPickup!.cancellationReason,
+                            style: const TextStyle(color: Color(0xFF8C4540), fontSize: 10, height: 1.4),
+                          ),
+                          TextButton.icon(
+                            onPressed: widget.onCreatePickup,
+                            icon: const Icon(Icons.replay_rounded, size: 15),
+                            label: const Text('Ajukan ulang'),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
