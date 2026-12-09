@@ -97,9 +97,9 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
           children: [
             Row(
               children: [
-                const Text('Kurir'),
-                const SizedBox(width: 6),
-                const AdminFloatingEmoji(emoji: '\u{1F69A}', size: 17),
+                Text('Kurir'),
+                SizedBox(width: 6),
+                AdminFloatingEmoji(emoji: '\u{1F69A}', size: 17),
               ],
             ),
             Text(

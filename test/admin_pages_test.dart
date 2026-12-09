@@ -61,6 +61,7 @@ Future<void> _pump(WidgetTester tester, Widget home) {
 }
 
 void main() {
+<<<<<<< HEAD
   testWidgets('tab Admin membuka halaman yang terhubung ke API', (tester) async {
     final authService = await _adminAuthService();
     await _pump(
@@ -110,6 +111,45 @@ void main() {
     expect(find.text('Pesanan #ORDER-1'), findsOneWidget);
     expect(find.textContaining('Sabun Cair'), findsOneWidget);
     expect(find.text('Mulai proses'), findsOneWidget);
+=======
+  testWidgets('tab Admin membuka Kurir, Produk, dan Pesanan', (tester) async {
+    await _pump(tester, const RoleNavigationPage(role: UserRole.admin));
+
+    await tester.tap(find.text('Kurir'));
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminCourierPage), findsOneWidget);
+
+    await tester.tap(find.text('Produk'));
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminCatalogPage), findsOneWidget);
+
+    await tester.tap(find.text('Pesanan'));
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminOrdersPage), findsOneWidget);
+  });
+
+  testWidgets('M34 memajukan status pesanan dan wajib isi resi',
+      (tester) async {
+    await _pump(tester, const AdminOrdersPage());
+
+    expect(find.text('Dibayar 1'), findsOneWidget);
+    await tester.tap(find.text('Lanjut ke Sedang Disiapkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lanjut ke Dalam Pengiriman'), findsNWidgets(2));
+
+    // Tanpa resi: tetap di Sedang Disiapkan.
+    await tester.tap(find.text('Lanjut ke Dalam Pengiriman').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Isi nomor resi sebelum mengirim.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'JNE0001');
+    await tester.tap(find.text('Lanjut ke Dalam Pengiriman').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Resi JNE0001'), findsOneWidget);
+>>>>>>> origin/main
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {

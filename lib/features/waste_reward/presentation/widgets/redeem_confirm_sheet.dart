@@ -138,10 +138,15 @@ class _RedeemConfirmSheetState extends State<RedeemConfirmSheet> {
                 'Masa berlaku',
                 '${voucher.validDays} hari setelah ditukar',
               ),
-              if (voucher.isWholesale) ...[
+              if (voucherUsageNote(
+                    kind: voucher.kind,
+                    minimumSubtotal: voucher.minimumSubtotal,
+                  )
+                  case final note?) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Voucher grosir hanya berlaku untuk pesanan grosir B2B.',
+                  note,
+                  key: const Key('voucher-usage-note'),
                   style: rewardText(
                     11,
                     FontWeight.w500,

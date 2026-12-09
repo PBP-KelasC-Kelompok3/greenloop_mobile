@@ -780,24 +780,6 @@ Color _orderFilterColor(String filter) => switch (filter) {
   _ => GreenLoopColors.forest2,
 };
 
-Widget _sectionHeading(String title, {String? action, VoidCallback? onTap}) =>
-    Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-        ),
-        if (action != null)
-          TextButton(
-            onPressed: onTap,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: Text(action, style: const TextStyle(fontSize: 10)),
-          ),
-      ],
-    );
-
 /// Consumer-facing commerce screens. Catalog/cart/order data are loaded from
 /// the same authenticated Django endpoints used by the Mitra shop.
 class ConsumerCatalogPage extends StatefulWidget {
@@ -2343,7 +2325,7 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
                           padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
                             label: Text(
-                              _orderFilterEmoji(f) + '  ' + f,
+                              '${_orderFilterEmoji(f)}  $f',
                               style: const TextStyle(fontSize: 10),
                             ),
                             selected: _filter == f,
