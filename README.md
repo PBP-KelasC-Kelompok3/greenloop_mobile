@@ -273,3 +273,28 @@ Salah satu contoh adalah saat pull request Waste & Reward bentrok dengan perubah
 AI dapat salah memahami aturan bisnis, kontrak API, atau batas tanggung jawab antaranggota. Karena itu, setiap perubahan saya periksa melalui `git diff`, `flutter analyze`, test widget Flutter, dan test Django untuk modul Waste & Reward. Hasil test juga saya bandingkan dengan kondisi `main` agar kegagalan yang sudah ada sebelumnya di modul lain tidak tertukar dengan dampak perubahan saya.
 
 AI hanya digunakan sebagai alat bantu selama pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak memakai model AI untuk menghitung poin, menentukan level, menerbitkan atau memvalidasi kode voucher, maupun memproses penukaran. Seluruh proses tersebut dijalankan oleh kode aplikasi dan backend. Tanggung jawab atas kode, pengujian, dan keputusan akhir tetap berada pada saya sebagai pengembang.
+
+## 17. AI Disclosure Muhammad Fayadh Azzahran
+
+### Peran AI selama pengembangan
+
+Dalam mengembangkan GreenLoop, saya menggunakan OpenAI Codex sebagai alat bantu untuk menelusuri bug. Bantuan ini terutama saya gunakan pada modul tambahan katalog.
+
+Saya memberikan konteks seperti alur yang diharapkan, file yang sedang dikerjakan, ukuran layar, contoh tampilan, atau pesan error. AI membantu menganalisis penyebab dan menawarkan langkah perbaikan. Saya lalu mencocokkan saran tersebut dengan struktur aplikasi, API backend, desain yang sudah disepakati, serta perilaku versi web dan mobile.
+
+### Modul yang mendapat bantuan AI
+
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan pengembang |
+|---|---|---|
+| **Penambahan Filter Wishlist** | Membantu menjaga modul ini tetap konsisten dengan model pra-edit. | Rancangan model dan alur dari fitur ini. |
+| **Sorting Lanjutan** | Memeriksa bagian yang berbeda implementasi dan dengan aman menggabungkan implementasi tersebut. | Implementasi sorting untuk modul yang baru. |
+
+### Contoh penggunaan AI
+
+Salah satu contoh penggunaan AI adalah ketika sorting lanjutan membutuhkan implementasi yang berbeda approachnya dari versi sebelumnya, dan conflict tidak bisa diresolve hanya dengan keep one/both sehingga AI digunakan untuk merge implementasi tersebut dan hasil akhirnya diperiksa secara manual.
+
+### Pemeriksaan dan batas penggunaan
+
+AI dapat keliru memahami perubahan yang diminta dan tidak dapat melakukan beberapa aksi command. Karena itu, saya meninjau diff dan menjalankan sendiri command yang berkaitan setelah perubahan. Selain itu, perubahan tetap saya tinjau secara manual.
+
+AI hanya digunakan sebagai alat bantu selama pengembangan, bukan sebagai fitur aplikasi. Tanggung jawab atas kode, pengujian, dan keputusan akhir tetap berada pada saya sebagai pengembang.
