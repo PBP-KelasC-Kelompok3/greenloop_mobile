@@ -217,3 +217,32 @@ Validasi dilakukan melalui pemeriksaan kode, Django system check, pengujian back
 Untuk Live Impact, pengujian dilakukan dengan menghubungkan aplikasi Flutter ke API PWS dan membandingkan hasil yang ditampilkan dengan data pada website. Hasil pengujian menunjukkan nilai 18 kg sampah terkumpul dan estimasi pengurangan emisi sebesar 9 kg CO₂e pada kedua platform.
 
 AI hanya digunakan sebagai alat bantu selama proses pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak menggunakan model AI untuk mengelola autentikasi, menentukan hak akses, memproses penonaktifan akun, ataupun menghitung dampak lingkungan. Seluruh proses tersebut tetap dijalankan oleh kode aplikasi dan backend. Tanggung jawab atas implementasi, pengujian, dan keputusan akhir tetap berada pada pengembang.
+
+## 15. AI Disclosure Rafata Zahi Cherie
+
+### Peran AI selama pengembangan
+
+Dalam mengembangkan GreenLoop, saya menggunakan OpenAI ChatGPT, OpenAI Codex, dan Claude sebagai alat bantu untuk berdiskusi, memahami kode, menelusuri bug, serta mempertimbangkan pilihan implementasi. Bantuan ini terutama saya gunakan pada modul Kurir, termasuk dashboard, rute pickup, proses penjemputan, riwayat, rekap, dan profil.
+
+Saya memberikan konteks seperti alur yang diharapkan, file yang sedang dikerjakan, ukuran layar, contoh tampilan, atau pesan error. AI membantu menganalisis penyebab dan menawarkan langkah perbaikan. Saya lalu mencocokkan saran tersebut dengan struktur aplikasi, API backend, desain yang sudah disepakati, serta perilaku versi web dan mobile.
+
+### Modul yang mendapat bantuan AI
+
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan pengembang |
+|---|---|---|
+| **Dashboard Kurir & tampilan adaptif** | Membantu meninjau tata letak dashboard, ukuran komponen pada berbagai lebar layar, kartu statistik, dan keselarasan tampilan web dengan mobile. | Susunan informasi dan keputusan visual mengikuti rancangan GreenLoop serta hasil pemeriksaan pada perangkat. |
+| **Rute dan navigasi pickup** | Membantu menelusuri tampilan peta, rasio dan ukuran map, informasi titik berikutnya, izin lokasi, serta perubahan tombol ketika semua pickup selesai. | Urutan tujuan, status pickup, koordinat, dan navigasi mengikuti data serta aturan backend. |
+| **Proses pickup, riwayat, dan rekap** | Membantu mengevaluasi alur mulai perjalanan dan selesai pickup, pencatatan berat, tampilan riwayat, foto mitra, serta ringkasan data. | Validasi berat, penyimpanan status dan foto, serta perhitungan poin tetap berasal dari aturan aplikasi dan backend. |
+| **Profil Kurir** | Membantu meninjau validasi isian profil dan kata sandi, serta tata letak halaman profil di perangkat berbeda. | Data yang wajib diisi, aturan validasi, dan perubahan akun tetap mengikuti kebutuhan fitur dan respons backend. |
+
+### Contoh penggunaan AI
+
+Salah satu contoh adalah saat test preview rute mencari teks “Berikutnya ·” secara persis, sedangkan tampilan menyertakan slot waktu. AI membantu menemukan ketidaksesuaian antara assertion dan teks yang terlihat; test diperbarui mengikuti teks aktual tanpa mengubah desain aplikasi.
+
+AI juga membantu menelusuri error layout dan analyzer, serta membandingkan alur dashboard Kurir web dan mobile. Saran yang diberikan saya gunakan sebagai bahan pemeriksaan, bukan langsung diterapkan tanpa melihat dampaknya pada tampilan dan fitur yang sudah ada.
+
+### Pemeriksaan dan batas penggunaan
+
+AI dapat keliru memahami batas layar, alur status, atau perubahan yang diminta, dan sarannya bisa menyentuh bagian di luar modul Kurir. Karena itu, saya meninjau diff dan menjalankan test yang berkaitan setelah perubahan. Pemeriksaan visual tetap diperlukan pada ukuran layar dan perangkat yang digunakan.
+
+AI hanya digunakan sebagai alat bantu selama pengembangan, bukan sebagai fitur aplikasi. Penentuan rute, izin lokasi, status pickup, pencatatan berat, dan perhitungan poin dijalankan oleh aplikasi dan backend berdasarkan data serta aturan GreenLoop. Tanggung jawab atas kode, pengujian, dan keputusan akhir tetap berada pada saya sebagai pengembang.
