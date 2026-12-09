@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
@@ -8,6 +9,7 @@ import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/data/product_categories.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
+import 'admin_widgets.dart';
 
 class AdminCatalogPage extends StatefulWidget {
   const AdminCatalogPage({this.authService, super.key});
@@ -147,7 +149,13 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Katalog Produk', style: TextStyle(fontSize: 16)),
+            Row(
+              children: [
+                const Text('Katalog Produk', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 6),
+                const AdminFloatingEmoji(emoji: '\u{1F9FC}', size: 17),
+              ],
+            ),
             Text(
               _countLabel,
               style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),

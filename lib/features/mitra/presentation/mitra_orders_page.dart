@@ -81,9 +81,18 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
       onRefresh: _load,
       child: _loading
           ? ListView(
+              padding: const EdgeInsets.all(18),
               children: const [
-                SizedBox(height: 230),
-                Center(child: CircularProgressIndicator()),
+                SizedBox(height: 170),
+                Center(
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 12),
+                      Text('Memuat riwayat pesanan...'),
+                    ],
+                  ),
+                ),
               ],
             )
           : _error != null
@@ -127,7 +136,7 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
   );
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends StatefulWidget {
   const _OrderCard({
     required this.order,
     required this.service,
@@ -140,7 +149,18 @@ class _OrderCard extends StatelessWidget {
   final VoidCallback onPay;
 
   @override
+  State<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends State<_OrderCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final order = widget.order;
+    final service = widget.service;
+    final onRefreshPayment = widget.onRefreshPayment;
+    final onPay = widget.onPay;
     final status = _status(order.status);
     final isPickup = order.fulfillmentMethod == 'self_pickup';
     final steps = isPickup
@@ -174,208 +194,249 @@ class _OrderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: GreenLoopColors.border),
-        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: status.$2.withValues(alpha: .2)),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          expandedAlignment: Alignment.centerLeft,
-          maintainState: true,
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Pesanan ${_shortId(order.id)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: status.$2.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  status.$1,
-                  style: TextStyle(
-                    color: status.$2,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 5, right: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _formatDate(order.createdAt),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: GreenLoopColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  itemSummary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: GreenLoopColors.textInk,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _rupiah(order.amount),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: GreenLoopColors.forest2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          children: [
-            const Divider(height: 16),
-            for (final item in order.items)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${item.name} × ${item.quantity}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    Text(
-                      _rupiah(item.unitPrice * item.quantity),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 8),
-            _detail(
-              Icons.inventory_2_outlined,
-              isPickup
-                  ? 'Ambil sendiri di pabrik'
-                  : '${order.courierName} ${order.courierService}'.trim(),
-            ),
-            if (isPickup && order.pickupDate.isNotEmpty)
-              _detail(
-                Icons.calendar_month_outlined,
-                'Rencana ambil: ${order.pickupDate}',
-              ),
-            if (order.destination.isNotEmpty)
-              _detail(Icons.location_on_outlined, order.destination),
-            if (order.trackingNumber.isNotEmpty)
-              _detail(
-                Icons.local_shipping_outlined,
-                'No. resi: ${order.trackingNumber}',
-              ),
-            const SizedBox(height: 7),
-            if (order.status == 'CANCELLED')
-              const _CancelledOrderProgress()
-            else
-              _OrderTimeline(
-                steps: steps,
-                currentIndex: current,
-                awaitingPayment: order.paymentStatus != 'PAID',
-              ),
-            if (!isPickup) ...[
-              const SizedBox(height: 9),
-              _MitraCarrierTracking(order: order, service: service),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Total dibayar',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Text(
-                  _rupiah(order.amount),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: GreenLoopColors.forest2,
-                  ),
-                ),
-              ],
-            ),
-            if (order.paymentStatus == 'PENDING') ...[
-              const SizedBox(height: 10),
-              Row(
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onRefreshPayment,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(42),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          height: 1.1,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Cek pembayaran'),
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: status.$2.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      order.paymentStatus == 'PENDING'
+                          ? Icons.hourglass_top_rounded
+                          : Icons.inventory_2_outlined,
+                      color: status.$2,
+                      size: 19,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: order.snapUrl.isEmpty ? null : onPay,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(42),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pesanan ${_shortId(order.id)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: GreenLoopColors.textInk,
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          height: 1.1,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 3),
+                        Text(
+                          _formatDate(order.createdAt),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: GreenLoopColors.muted,
+                          ),
                         ),
-                      ),
-                      child: const Text('Bayar sekarang'),
+                        const SizedBox(height: 3),
+                        Text(
+                          itemSummary.isEmpty
+                              ? 'Rincian produk belum tersedia'
+                              : itemSummary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: GreenLoopColors.textInk,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _rupiah(order.amount),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: GreenLoopColors.forest2,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: status.$2.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      status.$1,
+                      style: TextStyle(
+                        color: status.$2,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: GreenLoopColors.forest2,
                   ),
                 ],
               ),
-            ],
-            if (order.status == 'CANCELLED')
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Pembayaran gagal atau kedaluwarsa; stok pesanan sudah dilepas.',
-                  style: TextStyle(color: GreenLoopColors.muted, fontSize: 11),
-                ),
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Divider(height: 16),
+                  for (final item in order.items)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item.name} × ${item.quantity}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: GreenLoopColors.textInk,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _rupiah(item.unitPrice * item.quantity),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  _detail(
+                    Icons.inventory_2_outlined,
+                    isPickup
+                        ? 'Ambil sendiri di pabrik'
+                        : '${order.courierName} ${order.courierService}'.trim(),
+                  ),
+                  if (isPickup && order.pickupDate.isNotEmpty)
+                    _detail(
+                      Icons.calendar_month_outlined,
+                      'Rencana ambil: ${order.pickupDate}',
+                    ),
+                  if (order.destination.isNotEmpty)
+                    _detail(Icons.location_on_outlined, order.destination),
+                  if (order.trackingNumber.isNotEmpty)
+                    _detail(
+                      Icons.local_shipping_outlined,
+                      'No. resi: ${order.trackingNumber}',
+                    ),
+                  const SizedBox(height: 7),
+                  if (order.status == 'CANCELLED')
+                    const _CancelledOrderProgress()
+                  else
+                    _OrderTimeline(
+                      steps: steps,
+                      currentIndex: current,
+                      awaitingPayment: order.paymentStatus != 'PAID',
+                    ),
+                  if (!isPickup) ...[
+                    const SizedBox(height: 9),
+                    _MitraCarrierTracking(order: order, service: service),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Total dibayar',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        _rupiah(order.amount),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: GreenLoopColors.forest2,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (order.paymentStatus == 'PENDING') ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onRefreshPayment,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(42),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 11,
+                                height: 1.1,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const Text('Cek pembayaran'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: order.snapUrl.isEmpty ? null : onPay,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(42),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 11,
+                                height: 1.1,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const Text('Bayar sekarang'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (order.status == 'CANCELLED')
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Pembayaran gagal atau kedaluwarsa; stok pesanan sudah dilepas.',
+                        style: TextStyle(
+                          color: GreenLoopColors.muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -471,7 +532,10 @@ class _MitraCarrierTrackingState extends State<_MitraCarrierTracking> {
                         ),
                       ),
                     ),
-                    TextButton(onPressed: _load, child: const Text('Coba lagi')),
+                    TextButton(
+                      onPressed: _load,
+                      child: const Text('Coba lagi'),
+                    ),
                   ],
                 );
               }
@@ -557,9 +621,13 @@ class _OrderTimeline extends StatelessWidget {
         const SizedBox(height: 10),
         for (var index = 0; index < steps.length; index++)
           _TimelineRow(
+            step: steps[index],
             label: awaitingPayment && steps[index] == 'PAID'
                 ? 'Menunggu pembayaran'
                 : _stepLabel(steps[index]),
+            color: awaitingPayment && steps[index] == 'PAID'
+                ? _status('PENDING').$2
+                : _status(steps[index]).$2,
             complete: index < currentIndex,
             current: index == currentIndex,
             last: index == steps.length - 1,
@@ -571,66 +639,51 @@ class _OrderTimeline extends StatelessWidget {
 
 class _TimelineRow extends StatelessWidget {
   const _TimelineRow({
+    required this.step,
     required this.label,
+    required this.color,
     required this.complete,
     required this.current,
     required this.last,
   });
 
+  final String step;
   final String label;
+  final Color color;
   final bool complete;
   final bool current;
   final bool last;
 
   @override
   Widget build(BuildContext context) {
-    final color = complete || current
-        ? GreenLoopColors.forest2
-        : GreenLoopColors.border;
     final connectorColor = complete
-        ? GreenLoopColors.forest2
+        ? color.withValues(alpha: .65)
         : GreenLoopColors.border;
     return SizedBox(
-      height: last ? 29 : 34,
+      height: last ? 24 : 37,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 22,
-            height: last ? 18 : 34,
+            height: last ? 24 : 37,
             child: Stack(
               alignment: Alignment.topCenter,
               children: [
                 if (!last)
                   Positioned(
-                    top: 14,
+                    top: 23,
                     bottom: 0,
                     child: Container(width: 2, color: connectorColor),
                   ),
-                Container(
-                  width: 15,
-                  height: 15,
-                  decoration: BoxDecoration(
-                    color: complete || current
-                        ? GreenLoopColors.forest2
-                        : Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: color, width: 1.5),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: _MitraStatusIcon(
+                    icon: _journeyIcon(step),
+                    color: color,
+                    active: current,
+                    completed: complete,
                   ),
-                  child: complete
-                      ? const Icon(Icons.check, size: 10, color: Colors.white)
-                      : current
-                      ? Center(
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        )
-                      : null,
                 ),
               ],
             ),
@@ -645,7 +698,9 @@ class _TimelineRow extends StatelessWidget {
                   fontSize: 11,
                   height: 1.2,
                   color: complete || current
-                      ? GreenLoopColors.textInk
+                      ? current
+                            ? color
+                            : GreenLoopColors.textInk
                       : GreenLoopColors.muted,
                   fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -653,11 +708,11 @@ class _TimelineRow extends StatelessWidget {
             ),
           ),
           if (current)
-            const Text(
+            Text(
               'Sekarang',
               style: TextStyle(
                 fontSize: 9,
-                color: GreenLoopColors.forest2,
+                color: color,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -665,6 +720,61 @@ class _TimelineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+IconData _journeyIcon(String step) => switch (step) {
+  'ORDERED' => Icons.fact_check_outlined,
+  'PAID' => Icons.payments_outlined,
+  'PROCESSING' => Icons.inventory_2_outlined,
+  'PACKED' => Icons.all_inbox_outlined,
+  'READY_FOR_PICKUP' => Icons.storefront_outlined,
+  'COURIER_BOOKED' || 'SHIPPED' => Icons.local_shipping_outlined,
+  'PICKED_UP' => Icons.handshake_outlined,
+  'DELIVERED' => Icons.task_alt_rounded,
+  _ => Icons.circle_outlined,
+};
+
+class _MitraStatusIcon extends StatelessWidget {
+  const _MitraStatusIcon({
+    required this.icon,
+    required this.color,
+    required this.active,
+    required this.completed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final bool active;
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 22,
+    height: 22,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: completed
+          ? color
+          : active
+          ? color.withValues(alpha: .12)
+          : GreenLoopColors.green50,
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: active || completed
+            ? color.withValues(alpha: .65)
+            : GreenLoopColors.border,
+      ),
+    ),
+    child: Icon(
+      completed && !active ? Icons.check_rounded : icon,
+      size: 13,
+      color: completed && !active
+          ? Colors.white
+          : active
+          ? color
+          : GreenLoopColors.muted,
+    ),
+  );
 }
 
 class _CancelledOrderProgress extends StatelessWidget {
@@ -761,16 +871,17 @@ String _stepLabel(String value) => switch (value) {
 };
 
 (String, Color) _status(String value) => switch (value) {
-  'PENDING' => ('Menunggu bayar', const Color(0xFFB87400)),
-  'PAID' => ('Dibayar', GreenLoopColors.forest2),
-  'PROCESSING' => ('Diproses', GreenLoopColors.forest2),
-  'PACKED' => ('Dikemas', GreenLoopColors.forest2),
-  'READY_FOR_PICKUP' => ('Siap diambil', GreenLoopColors.forest2),
-  'COURIER_BOOKED' => ('Siap diserahkan', GreenLoopColors.forest2),
-  'SHIPPED' => ('Dalam pengiriman', GreenLoopColors.forest2),
-  'DELIVERED' => ('Terkirim', GreenLoopColors.forest2),
-  'PICKED_UP' => ('Sudah diambil', GreenLoopColors.forest2),
-  'CANCELLED' => ('Dibatalkan', Colors.redAccent),
+  'ORDERED' => ('Pesanan dibuat', const Color(0xFF52677D)),
+  'PENDING' => ('Menunggu bayar', const Color(0xFF9A6200)),
+  'PAID' => ('Dibayar', const Color(0xFF15756F)),
+  'PROCESSING' => ('Diproses', const Color(0xFF4B62A8)),
+  'PACKED' => ('Dikemas', const Color(0xFF7650A1)),
+  'READY_FOR_PICKUP' => ('Siap diambil', const Color(0xFF9A5727)),
+  'COURIER_BOOKED' => ('Siap diserahkan', const Color(0xFF286C9D)),
+  'SHIPPED' => ('Dalam pengiriman', const Color(0xFF167B9A)),
+  'DELIVERED' => ('Terkirim', const Color(0xFF347A4A)),
+  'PICKED_UP' => ('Sudah diambil', const Color(0xFF16805B)),
+  'CANCELLED' => ('Dibatalkan', const Color(0xFFB3261E)),
   _ => (value, GreenLoopColors.muted),
 };
 String _shortId(String value) => value.length > 12

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
@@ -7,6 +8,7 @@ import '../data/admin_management_service.dart';
 import '../data/admin_pickup_service.dart';
 import 'admin_profile_page.dart';
 import 'admin_vouchers_page.dart';
+import 'admin_widgets.dart';
 
 /// Dashboard Admin utama yang terhubung dengan data operasional.
 class AdminOverviewPage extends StatefulWidget {
@@ -166,47 +168,52 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           children: [
             _welcomeCard(name: greetingName, onVerify: widget.onWaste),
             const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 9,
-              crossAxisSpacing: 9,
-              childAspectRatio: 1.38,
-              children: [
-                _DashboardMetric(
-                  count: _pendingPickups,
-                  loading: _loading,
-                  label: 'Menunggu Verifikasi',
-                  icon: Icons.photo_camera_outlined,
-                  color: const Color(0xFFE9A73B),
-                  onTap: widget.onWaste,
-                ),
-                _DashboardMetric(
-                  count: _waitingCouriers,
-                  loading: _loading,
-                  label: 'Menunggu Kurir',
-                  icon: Icons.local_shipping_outlined,
-                  color: GreenLoopColors.blue,
-                  onTap: widget.onWaste,
-                ),
-                _DashboardMetric(
-                  count: _newCouriers,
-                  loading: _loading,
-                  label: 'Kurir Baru',
-                  icon: Icons.person_outline_rounded,
-                  color: GreenLoopColors.forest2,
-                  onTap: widget.onCouriers,
-                ),
-                _DashboardMetric(
-                  count: _paidOrders,
-                  loading: _loading,
-                  label: 'Pesanan Dibayar',
-                  icon: Icons.format_list_bulleted_rounded,
-                  color: GreenLoopColors.forest2,
-                  onTap: widget.onOrders,
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 760 ? 4 : 2;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 9,
+                  crossAxisSpacing: 9,
+                  childAspectRatio: columns == 4 ? 1.65 : 1.38,
+                  children: [
+                    _DashboardMetric(
+                      count: _pendingPickups,
+                      loading: _loading,
+                      label: 'Menunggu Verifikasi',
+                      icon: Icons.photo_camera_outlined,
+                      color: const Color(0xFFE9A73B),
+                      onTap: widget.onWaste,
+                    ),
+                    _DashboardMetric(
+                      count: _waitingCouriers,
+                      loading: _loading,
+                      label: 'Menunggu Kurir',
+                      icon: Icons.local_shipping_outlined,
+                      color: GreenLoopColors.blue,
+                      onTap: widget.onWaste,
+                    ),
+                    _DashboardMetric(
+                      count: _newCouriers,
+                      loading: _loading,
+                      label: 'Kurir Baru',
+                      icon: Icons.person_outline_rounded,
+                      color: GreenLoopColors.forest2,
+                      onTap: widget.onCouriers,
+                    ),
+                    _DashboardMetric(
+                      count: _paidOrders,
+                      loading: _loading,
+                      label: 'Pesanan Dibayar',
+                      icon: Icons.format_list_bulleted_rounded,
+                      color: GreenLoopColors.forest2,
+                      onTap: widget.onOrders,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             const Padding(
@@ -289,15 +296,23 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Halo, $name 👋',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Halo, $name',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const AdminFloatingEmoji(emoji: '\u{1F44B}', size: 19),
+                ],
               ),
               const SizedBox(height: 7),
               Text(
@@ -382,10 +397,20 @@ class _DashboardMetric extends StatelessWidget {
               width: 29,
               height: 29,
               decoration: BoxDecoration(
-                color: GreenLoopColors.green100,
-                borderRadius: BorderRadius.circular(7),
+                color: color.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(icon, color: color, size: 17),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(icon, color: color.withValues(alpha: .42), size: 17),
+                  AdminFloatingEmoji(
+                    emoji: adminEmojiForStatus(label),
+                    size: 14,
+                    amplitude: 2,
+                  ),
+                ],
+              ),
             ),
             const Spacer(),
             Text(

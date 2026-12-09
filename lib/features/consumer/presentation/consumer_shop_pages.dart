@@ -6,7 +6,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/theme/greenloop_theme.dart';
-import '../../../shared/widgets/mobile_viewport_frame.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
@@ -85,9 +84,19 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(
-        title: const Text('Beranda'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [Text('Beranda')],
+        ),
         actions: [
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton.filledTonal(
+            onPressed: _load,
+            style: IconButton.styleFrom(
+              foregroundColor: GreenLoopColors.forest2,
+              backgroundColor: const Color(0xFFE6F3E8),
+            ),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ],
       ),
       body: RefreshIndicator(
@@ -95,91 +104,197 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
           children: [
-            Text(
-              greeting,
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Belanja lebih bijak, hidupkan kembali sumber daya.',
-              style: TextStyle(color: GreenLoopColors.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: GreenLoopColors.deepForest,
-                borderRadius: BorderRadius.circular(20),
-                gradient: const LinearGradient(
-                  colors: [GreenLoopColors.deepForest, GreenLoopColors.forest2],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) => Opacity(
+                opacity: value,
+                child: Transform.translate(
+                  offset: Offset(0, 10 * (1 - value)),
+                  child: child,
                 ),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Pilihan ramah lingkungan',
-                          style: TextStyle(
-                            color: GreenLoopColors.leaf,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Kebutuhan bersih, dampak lebih baik.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
+                        Text(
+                          greeting,
+                          style: const TextStyle(
+                            fontSize: 21,
                             fontWeight: FontWeight.w700,
+                            color: GreenLoopColors.textInk,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        TextButton.icon(
-                          onPressed: widget.onOpenCatalog,
-                          style: TextButton.styleFrom(
-                            foregroundColor: GreenLoopColors.deepForest,
-                            backgroundColor: GreenLoopColors.leaf,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          icon: const Icon(
-                            Icons.shopping_bag_outlined,
-                            size: 15,
-                          ),
-                          label: const Text(
-                            'Jelajahi katalog',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Belanja lebih bijak, hidupkan kembali sumber daya.',
+                          style: TextStyle(
+                            color: GreenLoopColors.muted,
+                            fontSize: 12,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  const CircleAvatar(
-                    radius: 29,
-                    backgroundColor: Color(0x3327A765),
-                    child: Icon(
-                      Icons.eco_outlined,
-                      color: GreenLoopColors.leaf,
-                      size: 31,
-                    ),
+                  const SizedBox(width: 8),
+                  const _ConsumerWaveEmoji(),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF123A20),
+                    Color(0xFF145B42),
+                    Color(0xFF14745D),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x24123A20),
+                    blurRadius: 20,
+                    offset: Offset(0, 9),
                   ),
                 ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -48,
+                      top: -66,
+                      child: Container(
+                        width: 170,
+                        height: 170,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .055),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 24,
+                      bottom: -66,
+                      child: Container(
+                        width: 130,
+                        height: 130,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFB6E07A).withValues(alpha: .08),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'PILIHAN RAMAH LINGKUNGAN  ?',
+                                  style: TextStyle(
+                                    color: GreenLoopColors.leaf,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: .45,
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                const Text(
+                                  'Kebutuhan bersih, dampak lebih baik.',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    height: 1.28,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 11),
+                                TextButton.icon(
+                                  onPressed: widget.onOpenCatalog,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: GreenLoopColors.deepForest,
+                                    backgroundColor: GreenLoopColors.leaf,
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 9,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.shopping_bag_outlined,
+                                    size: 15,
+                                  ),
+                                  label: const Text(
+                                    'Jelajahi katalog',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF55C590)
+                                  .withValues(alpha: .19),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .1),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.eco_outlined,
+                              color: GreenLoopColors.leaf,
+                              size: 37,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 14),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(25),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 10),
+                      Text(
+                        'Memuat pesanan...',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: GreenLoopColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               )
             else if (_error != null)
               _DashboardNotice(
@@ -198,17 +313,22 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                     icon: Icons.local_shipping_outlined,
                     value: '${openOrders.length}',
                     label: 'Pesanan berjalan',
+                    tint: const Color(0xFFEAF3FC),
+                    iconTint: const Color(0xFF4587C6),
                   ),
                   const SizedBox(width: 9),
                   _ConsumerStat(
                     icon: Icons.rate_review_outlined,
                     value: '${readyToReview.length}',
                     label: 'Menunggu ulasan',
+                    tint: const Color(0xFFFFF2E7),
+                    iconTint: const Color(0xFFE39A3B),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
-              _sectionHeading(
+              _consumerSectionHeading(
+                '\u{1F4E6}',
                 'Pesanan terbaru',
                 action: 'Semua pesanan',
                 onTap: widget.onOpenOrders,
@@ -231,7 +351,8 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                     onTap: widget.onOpenOrders,
                   ),
               const SizedBox(height: 18),
-              _sectionHeading(
+              _consumerSectionHeading(
+                '\u{1F4AC}',
                 'Cerita dari konsumen',
                 action: 'Ulasan terbaru',
                 onTap: _load,
@@ -264,26 +385,83 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
   }
 }
 
+class _ConsumerWaveEmoji extends StatefulWidget {
+  const _ConsumerWaveEmoji();
+
+  @override
+  State<_ConsumerWaveEmoji> createState() => _ConsumerWaveEmojiState();
+}
+
+class _ConsumerWaveEmojiState extends State<_ConsumerWaveEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: .05), weight: 25),
+      TweenSequenceItem(tween: Tween(begin: .05, end: -.025), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: -.025, end: .033), weight: 25),
+      TweenSequenceItem(tween: Tween(begin: .033, end: 0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
+    child: const Text('\u{1F44B}', style: TextStyle(fontSize: 23)),
+  );
+}
+
 class _ConsumerStat extends StatelessWidget {
   const _ConsumerStat({
     required this.icon,
     required this.value,
     required this.label,
+    required this.tint,
+    required this.iconTint,
   });
   final IconData icon;
   final String value;
   final String label;
+  final Color tint;
+  final Color iconTint;
   @override
   Widget build(BuildContext context) => Expanded(
     child: Container(
       padding: const EdgeInsets.all(13),
-      decoration: _cardDecoration(),
+      decoration: BoxDecoration(
+        color: tint,
+        border: Border.all(color: iconTint.withValues(alpha: .17)),
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A193225),
+            blurRadius: 12,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: GreenLoopColors.mint,
-            child: Icon(icon, color: GreenLoopColors.forest2, size: 19),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .8),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: iconTint, size: 19),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -327,16 +505,31 @@ class _ConsumerDashboardOrder extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
-        decoration: _cardDecoration(),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: status.$2.withValues(alpha: .2)),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A193225),
+              blurRadius: 11,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
         child: Row(
           children: [
-            const CircleAvatar(
-              radius: 20,
-              backgroundColor: GreenLoopColors.mint,
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                color: status.$2.withValues(alpha: .11),
+                borderRadius: BorderRadius.circular(15),
+              ),
               child: Icon(
                 Icons.inventory_2_outlined,
-                color: GreenLoopColors.forest2,
-                size: 19,
+                color: status.$2,
+                size: 20,
               ),
             ),
             const SizedBox(width: 10),
@@ -349,6 +542,7 @@ class _ConsumerDashboardOrder extends StatelessWidget {
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 11,
+                      color: GreenLoopColors.textInk,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -388,15 +582,26 @@ class _PublicReviewCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 9),
     padding: const EdgeInsets.all(13),
-    decoration: _cardDecoration(),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFFEFB),
+      border: Border.all(color: const Color(0xFFF0E8D6)),
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A7A5B26),
+          blurRadius: 11,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             CircleAvatar(
-              radius: 17,
-              backgroundColor: GreenLoopColors.mint,
+              radius: 18,
+              backgroundColor: GreenLoopColors.amber100,
               child: Text(
                 review.reviewer.isEmpty
                     ? 'G'
@@ -440,15 +645,23 @@ class _PublicReviewCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 7),
-        Row(
-          children: List.generate(
-            5,
-            (index) => Icon(
-              index < review.rating
-                  ? Icons.star_rounded
-                  : Icons.star_outline_rounded,
-              color: const Color(0xFFE5A72B),
-              size: 16,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: GreenLoopColors.amber100,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(
+              5,
+              (index) => Icon(
+                index < review.rating
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                color: const Color(0xFFE5A72B),
+                size: 16,
+              ),
             ),
           ),
         ),
@@ -517,6 +730,55 @@ class _DashboardNotice extends StatelessWidget {
     ),
   );
 }
+
+Widget _consumerSectionHeading(
+  String emoji,
+  String title, {
+  String? action,
+  VoidCallback? onTap,
+}) => Row(
+  children: [
+    Container(
+      width: 31,
+      height: 31,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4E8),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(emoji, style: const TextStyle(fontSize: 16)),
+    ),
+    const SizedBox(width: 8),
+    Expanded(
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+    ),
+    if (action != null)
+      TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+        child: Text(action, style: const TextStyle(fontSize: 10)),
+      ),
+  ],
+);
+
+String _orderFilterEmoji(String filter) => switch (filter) {
+  'Belum Bayar' => '\u{1F4B3}',
+  'Diproses' => '\u{1F9F9}',
+  'Dikirim' => '\u{1F69A}',
+  'Terkirim' => '\u{1F4E6}',
+  _ => '\u{1F6CD}',
+};
+
+Color _orderFilterColor(String filter) => switch (filter) {
+  'Belum Bayar' => const Color(0xFFD18A20),
+  'Diproses' => const Color(0xFF6E63B6),
+  'Dikirim' => const Color(0xFF25899A),
+  'Terkirim' => const Color(0xFF27834A),
+  _ => GreenLoopColors.forest2,
+};
 
 Widget _sectionHeading(String title, {String? action, VoidCallback? onTap}) =>
     Row(
@@ -663,11 +925,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
-                builder: (_) => MobileViewportFrame(
-                  child: ConsumerCartPage(
-                    authService: widget.authService,
-                    mitraCheckout: widget.mitraCheckout,
-                  ),
+                builder: (_) => ConsumerCartPage(
+                  authService: widget.authService,
+                  mitraCheckout: widget.mitraCheckout,
                 ),
               ),
             ).then((_) => _load()),
@@ -806,34 +1066,48 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                               ),
                             ],
                           )
-                        : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(14, 1, 14, 14),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 9,
-                                  mainAxisSpacing: 9,
-                                  childAspectRatio: .83,
+                        : LayoutBuilder(
+                            builder: (context, gridConstraints) {
+                              final columns = gridConstraints.maxWidth >= 1000
+                                  ? 4
+                                  : gridConstraints.maxWidth >= 680
+                                  ? 3
+                                  : 2;
+                              return GridView.builder(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  1,
+                                  14,
+                                  14,
                                 ),
-                            itemCount: visibleProducts.length,
-                            itemBuilder: (context, index) {
-                              final product = visibleProducts[index];
-                              return _ProductCard(
-                                product: product,
-                                onOpen: () => showModalBottomSheet<void>(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (_) => _ProductDetail(
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      childAspectRatio: columns >= 3 ? .9 : .83,
+                                    ),
+                                itemCount: visibleProducts.length,
+                                itemBuilder: (context, index) {
+                                  final product = visibleProducts[index];
+                                  return _ProductCard(
                                     product: product,
-                                    service: _service,
-                                    onAdd: (quantity) async {
-                                      Navigator.pop(context);
-                                      await _add(product, quantity: quantity);
-                                    },
-                                  ),
-                                ),
-                                onAdd: () => _add(product),
+                                    onOpen: () => showModalBottomSheet<void>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.transparent,
+                                      builder: (_) => _ProductDetail(
+                                        product: product,
+                                        service: _service,
+                                        onAdd: (quantity) async {
+                                          Navigator.pop(context);
+                                          await _add(product, quantity: quantity);
+                                        },
+                                      ),
+                                    ),
+                                    onAdd: () => _add(product),
+                                  );
+                                },
                               );
                             },
                           ),
@@ -1044,12 +1318,10 @@ class _ConsumerCartPageState extends State<ConsumerCartPage> {
                           Navigator.push<bool>(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => MobileViewportFrame(
-                                child: ConsumerCheckoutPage(
-                                  service: _service,
-                                  cart: _cart!,
-                                  mitraCheckout: widget.mitraCheckout,
-                                ),
+                              builder: (_) => ConsumerCheckoutPage(
+                                service: _service,
+                                cart: _cart!,
+                                mitraCheckout: widget.mitraCheckout,
                               ),
                             ),
                           ).then((success) {
@@ -1644,7 +1916,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                                 option.eta.isEmpty
                                     ? option.description
                                     : '${option.eta} hari · ${option.description}',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: GreenLoopColors.textInk,
+                                ),
                               ),
                               secondary: Text(
                                 _money(option.cost),
@@ -1947,22 +2222,46 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(widget.pageTitle, style: const TextStyle(fontSize: 16)),
-            const Text(
-              'Status pembayaran diperbarui otomatis',
-              style: TextStyle(
-                fontSize: 9,
-                color: GreenLoopColors.muted,
-                fontWeight: FontWeight.w400,
+            Container(
+              width: 35,
+              height: 35,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0DF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text('\u{1F4E6}', style: TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.pageTitle, style: const TextStyle(fontSize: 15)),
+                  const Text(
+                    'Status pembayaran diperbarui otomatis',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: GreenLoopColors.muted,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
         actions: [
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton.filledTonal(
+            onPressed: _load,
+            style: IconButton.styleFrom(
+              foregroundColor: GreenLoopColors.forest2,
+              backgroundColor: const Color(0xFFE6F3E8),
+            ),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ],
       ),
       body: Column(
@@ -1978,25 +2277,25 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
                           padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
                             label: Text(
-                              f,
+                              _orderFilterEmoji(f) + '  ' + f,
                               style: const TextStyle(fontSize: 10),
                             ),
                             selected: _filter == f,
                             onSelected: (_) => setState(() => _filter = f),
                             visualDensity: VisualDensity.compact,
                             showCheckmark: false,
-                            selectedColor: GreenLoopColors.forest2,
-                            backgroundColor: Colors.white,
+                            selectedColor: _orderFilterColor(f),
+                            backgroundColor: _orderFilterColor(f)
+                                .withValues(alpha: .08),
                             labelStyle: TextStyle(
                               color: _filter == f
                                   ? Colors.white
-                                  : GreenLoopColors.ink,
+                                  : _orderFilterColor(f),
                               fontWeight: FontWeight.w600,
                             ),
                             side: BorderSide(
-                              color: _filter == f
-                                  ? GreenLoopColors.forest2
-                                  : GreenLoopColors.border,
+                              color: _orderFilterColor(f)
+                                  .withValues(alpha: _filter == f ? .9 : .22),
                             ),
                             shape: const StadiumBorder(),
                           ),
@@ -2013,7 +2312,19 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
 
   Widget _buildOrdersContent(List<ShopOrder> shown) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 10),
+            Text(
+              'Memuat pesanan...',
+              style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+            ),
+          ],
+        ),
+      );
     }
     if (_error != null) {
       return _empty('Pesanan gagal dimuat', _error!, retry: _load);
@@ -2028,15 +2339,14 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
-        children: shown
-            .map(
-              (order) => _ConsumerOrderCard(
-                order: order,
-                service: _service,
-                onChanged: _load,
-              ),
-            )
-            .toList(),
+        children: [
+          for (final order in shown)
+            _ConsumerOrderCard(
+              order: order,
+              service: _service,
+              onChanged: _load,
+            ),
+        ],
       ),
     );
   }
@@ -2058,12 +2368,24 @@ class _ConsumerOrderCard extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        constraints: const BoxConstraints(maxWidth: 840),
         builder: (_) => _TrackingSheet(order: order, service: service),
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(13),
-        decoration: _cardDecoration(),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: state.$2.withValues(alpha: .2)),
+          borderRadius: BorderRadius.circular(19),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A193225),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2074,7 +2396,10 @@ class _ConsumerOrderCard extends StatelessWidget {
                     '#GL-${order.id.toUpperCase()}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: GreenLoopColors.textInk,
+                    ),
                   ),
                 ),
                 _statusPill(state.$1, state.$2),
@@ -2093,7 +2418,10 @@ class _ConsumerOrderCard extends StatelessWidget {
               '${order.items.length} produk · ${order.items.take(2).map((i) => i.name).join(', ')}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11),
+              style: const TextStyle(
+                fontSize: 11,
+                color: GreenLoopColors.textInk,
+              ),
             ),
             const Divider(height: 17),
             if (order.reviewRating != null) ...[
@@ -2136,6 +2464,7 @@ class _ConsumerOrderCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
+                      color: GreenLoopColors.forest2,
                     ),
                   ),
                 ),
@@ -2177,6 +2506,7 @@ class _ConsumerOrderCard extends StatelessWidget {
                     onPressed: () => showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
+                      constraints: const BoxConstraints(maxWidth: 840),
                       builder: (_) =>
                           _TrackingSheet(order: order, service: service),
                     ),
@@ -2597,6 +2927,7 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                         const SizedBox(height: 9),
                         for (var i = 0; i < steps.length; i++)
                           _TimelineStep(
+                            icon: _trackingStepIcon(steps[i].$1),
                             title: _stepText(steps[i].$1),
                             complete: progress >= 0 && i < progress,
                             current: i == progress,
@@ -2814,13 +3145,27 @@ class _TrackingSheetState extends State<_TrackingSheet> {
   }
 }
 
+IconData _trackingStepIcon(String status) => switch (status) {
+  'CREATED' || 'ORDERED' => Icons.fact_check_outlined,
+  'PENDING' || 'PAID' => Icons.payments_outlined,
+  'PROCESSING' => Icons.inventory_2_outlined,
+  'PACKED' => Icons.all_inbox_outlined,
+  'READY_FOR_PICKUP' => Icons.storefront_outlined,
+  'COURIER_BOOKED' || 'SHIPPED' => Icons.local_shipping_outlined,
+  'PICKED_UP' => Icons.handshake_outlined,
+  'DELIVERED' => Icons.task_alt_rounded,
+  _ => Icons.circle_outlined,
+};
+
 class _TimelineStep extends StatelessWidget {
   const _TimelineStep({
+    required this.icon,
     required this.title,
     required this.complete,
     required this.current,
     required this.last,
   });
+  final IconData icon;
   final String title;
   final bool complete;
   final bool current;
@@ -2828,7 +3173,7 @@ class _TimelineStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 34,
+    height: 38,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2837,25 +3182,36 @@ class _TimelineStep extends StatelessWidget {
           child: Column(
             children: [
               Container(
-                width: 15,
-                height: 15,
+                width: 23,
+                height: 23,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: complete || current
+                  color: current
+                      ? const Color(0xFFE1F3E8)
+                      : complete
                       ? GreenLoopColors.forest2
-                      : Colors.white,
+                      : const Color(0xFFEAF4EB),
+                  shape: BoxShape.circle,
                   border: Border.all(
                     color: complete || current
-                        ? GreenLoopColors.forest2
+                        ? GreenLoopColors.forest2.withValues(alpha: .45)
                         : GreenLoopColors.border,
-                    width: 1.5,
                   ),
+                  boxShadow: current
+                      ? const [
+                          BoxShadow(color: Color(0x183C8C52), blurRadius: 8),
+                        ]
+                      : null,
                 ),
-                child: complete
-                    ? const Icon(Icons.check, size: 10, color: Colors.white)
-                    : current
-                    ? const Icon(Icons.circle, size: 6, color: Colors.white)
-                    : null,
+                child: Icon(
+                  complete && !current ? Icons.check_rounded : icon,
+                  size: 14,
+                  color: complete && !current
+                      ? Colors.white
+                      : current
+                      ? GreenLoopColors.forest2
+                      : GreenLoopColors.muted.withValues(alpha: .65),
+                ),
               ),
               if (!last)
                 Expanded(

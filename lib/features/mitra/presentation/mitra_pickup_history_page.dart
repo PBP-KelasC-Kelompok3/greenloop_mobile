@@ -624,7 +624,7 @@ class _PickupProgress extends StatelessWidget {
       Icons.verified_outlined,
       Icons.local_shipping_outlined,
       Icons.recycling,
-      Icons.check,
+      Icons.task_alt_rounded,
     ];
     final completedSteps = _completedSteps;
     return SizedBox(
@@ -637,7 +637,7 @@ class _PickupProgress extends StatelessWidget {
               Positioned(
                 left: lineInset,
                 right: lineInset,
-                top: 9.5,
+                top: 11.5,
                 child: Row(
                   children: [
                     for (var index = 0; index < labels.length - 1; index++)
@@ -660,8 +660,8 @@ class _PickupProgress extends StatelessWidget {
                       child: Column(
                         children: [
                           Container(
-                            width: 21,
-                            height: 21,
+                            width: 25,
+                            height: 25,
                             decoration: BoxDecoration(
                               color: _isStopped && index == 0
                                   ? GreenLoopColors.red100
@@ -670,7 +670,7 @@ class _PickupProgress extends StatelessWidget {
                                   : index == completedSteps && !_isStopped
                                   ? const Color(0xFFDCEFE0)
                                   : const Color(0xFFF0F3EF),
-                              shape: BoxShape.circle,
+                              borderRadius: BorderRadius.circular(9),
                               border: index == completedSteps && !_isStopped
                                   ? Border.all(
                                       color: GreenLoopColors.circleGreen,
@@ -678,20 +678,13 @@ class _PickupProgress extends StatelessWidget {
                                     )
                                   : null,
                             ),
-                            child: Icon(
-                              _isStopped && index == 0
-                                  ? Icons.close
-                                  : index < completedSteps
-                                  ? Icons.check
+                            child: _PickupStatusIcon(
+                              icon: _isStopped && index == 0
+                                  ? Icons.close_rounded
                                   : icons[index],
-                              size: 12,
-                              color: _isStopped && index == 0
-                                  ? GreenLoopColors.red
-                                  : index < completedSteps
-                                  ? Colors.white
-                                  : index == completedSteps
-                                  ? GreenLoopColors.circleGreen
-                                  : GreenLoopColors.muted,
+                              active: index == completedSteps && !_isStopped,
+                              stopped: _isStopped && index == 0,
+                              completed: index < completedSteps,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -723,6 +716,33 @@ class _PickupProgress extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PickupStatusIcon extends StatelessWidget {
+  const _PickupStatusIcon({
+    required this.icon,
+    required this.active,
+    required this.stopped,
+    required this.completed,
+  });
+
+  final IconData icon;
+  final bool active;
+  final bool stopped;
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    icon,
+    size: 13,
+    color: stopped
+        ? GreenLoopColors.red
+        : completed
+        ? Colors.white
+        : active
+        ? GreenLoopColors.circleGreen
+        : GreenLoopColors.muted,
+  );
 }
 
 class _StatusBadge extends StatelessWidget {

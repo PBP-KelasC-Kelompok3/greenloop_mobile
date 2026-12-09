@@ -77,6 +77,8 @@ TextStyle _text(
   double height = 1.5,
 }) => GreenLoopTypography.style(size, weight, color: color, height: height);
 
+const _authWideLayoutBreakpoint = 720.0;
+
 // =====================================================
 // WELCOME / ONBOARDING - M01
 // =====================================================
@@ -409,59 +411,61 @@ class _OnboardingHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 250,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Posisi di Figma dihitung untuk lebar 342.
-          final scale = constraints.maxWidth / 342;
-          double x(double v) => v * scale;
-
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                left: x(48),
-                top: 2,
-                child: Container(
-                  width: 246,
-                  height: 246,
-                  decoration: const BoxDecoration(
-                    color: GreenLoopColors.green700,
-                    shape: BoxShape.circle,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = (constraints.maxWidth / 342).clamp(.72, 1.0);
+        return SizedBox(
+          width: constraints.maxWidth,
+          height: 250 * scale,
+          child: FittedBox(
+            fit: BoxFit.fill,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 342,
+              height: 250,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: 48,
+                    top: 2,
+                    child: Container(
+                      width: 246,
+                      height: 246,
+                      decoration: const BoxDecoration(
+                        color: GreenLoopColors.green700,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
-                ),
+                  const Positioned(left: 81, top: 35, child: _SoapPackage()),
+                  const Positioned(
+                    left: 200,
+                    top: 14,
+                    child: _FloatingInfoCard(
+                      icon: LucideIcons.gift,
+                      tone: GLTone.amber,
+                      title: '+176 poin',
+                      subtitle: '35,2 kg disetor',
+                      titleBold: true,
+                    ),
+                  ),
+                  const Positioned(
+                    left: 0,
+                    top: 176,
+                    child: _FloatingInfoCard(
+                      icon: LucideIcons.truck,
+                      tone: GLTone.green,
+                      title: 'Pikap terjadwal',
+                      subtitle: '08:00 - 10:00 WIB',
+                    ),
+                  ),
+                ],
               ),
-              Positioned(
-                left: x(48) + 33,
-                top: 35,
-                child: const _SoapPackage(),
-              ),
-              Positioned(
-                left: x(200),
-                top: 14,
-                child: const _FloatingInfoCard(
-                  icon: LucideIcons.gift,
-                  tone: GLTone.amber,
-                  title: '+176 poin',
-                  subtitle: '35,2 kg disetor',
-                  titleBold: true,
-                ),
-              ),
-              const Positioned(
-                left: 0,
-                top: 176,
-                child: _FloatingInfoCard(
-                  icon: LucideIcons.truck,
-                  tone: GLTone.green,
-                  title: 'Pikap terjadwal',
-                  subtitle: '08:00 - 10:00 WIB',
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1337,7 +1341,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Widget _row(Widget left, Widget right) => LayoutBuilder(
     builder: (context, constraints) {
-      if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+      if (constraints.maxWidth < _authWideLayoutBreakpoint) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [left, const SizedBox(height: 12), right],
@@ -1546,7 +1550,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 onTap: () => setState(() => _role = role),
               ),
           ];
-          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+          if (constraints.maxWidth < _authWideLayoutBreakpoint) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1603,7 +1607,7 @@ class _RegisterPageState extends State<RegisterPage> {
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 800),
+                    constraints: const BoxConstraints(maxWidth: 760),
                     child: ListView.separated(
                       key: const Key('register-form-list'),
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

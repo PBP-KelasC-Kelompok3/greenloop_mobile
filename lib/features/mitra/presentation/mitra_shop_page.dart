@@ -196,7 +196,7 @@ class _MitraShopPageState extends State<MitraShopPage> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: .66,
+                childAspectRatio: .76,
               ),
               itemBuilder: (context, index) {
                 final product = visibleProducts[index];
@@ -238,7 +238,7 @@ class _ProductCard extends StatelessWidget {
         if (product.imageUrl != null)
           Image.network(
             product.imageUrl!,
-            height: 112,
+            height: 76,
             width: double.infinity,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const _ProductImagePlaceholder(),
@@ -246,7 +246,7 @@ class _ProductCard extends StatelessWidget {
         else
           const _ProductImagePlaceholder(),
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -263,6 +263,8 @@ class _ProductCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   product.category,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 10,
                     color: GreenLoopColors.muted,
@@ -270,7 +272,7 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 7),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(
@@ -297,13 +299,13 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 6),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: product.stock < 1 || adding ? null : onAdd,
                   style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 34),
+                    minimumSize: const Size(0, 30),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -334,7 +336,7 @@ class _ProductImagePlaceholder extends StatelessWidget {
   const _ProductImagePlaceholder();
   @override
   Widget build(BuildContext context) => Container(
-    height: 112,
+    height: 76,
     width: double.infinity,
     color: GreenLoopColors.mint,
     child: const Icon(

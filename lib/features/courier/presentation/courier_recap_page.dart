@@ -527,7 +527,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        '${_courierSecondaryEmoji(status)} $label',
         style: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
