@@ -199,209 +199,711 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: GreenLoopColors.green900,
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _OnboardingHero(),
-                const SizedBox(height: 14),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final isDesktop = width >= GLResponsiveBreakpoints.desktop;
+      final isTablet = width >= GLResponsiveBreakpoints.tablet && !isDesktop;
+      final content = _welcomeHeroContent(
+        isDesktop: isDesktop,
+        isMobile: !isTablet && !isDesktop,
+      );
 
-                if (_sessionUnavailable || _sessionCleanupFailed) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+      if (isDesktop) {
+        return Scaffold(
+          backgroundColor: GreenLoopColors.surface,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1360),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 40),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _sessionCleanupFailed
-                              ? 'Sesi lama mungkin masih tersimpan di perangkat dan dapat muncul kembali saat aplikasi dibuka. Coba periksa lagi atau masuk kembali.'
-                              : 'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
-                          style: _text(
-                            12,
-                            FontWeight.w500,
-                            color: Colors.white,
+                        _WelcomeNavigation(
+                          onHome: () => _scrollTo(_homeSectionKey),
+                          onImpact: () => _scrollTo(_impactSectionKey),
+                          onHowItWorks: () => _scrollTo(_howItWorksKey),
+                          onCatalog: _openCatalog,
+                          onLogin: _openLogin,
+                          onRegister: _openRegister,
+                        ),
+                        Container(
+                          key: _homeSectionKey,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 64,
+                            vertical: 52,
+                          ),
+                          decoration: BoxDecoration(
+                            color: GreenLoopColors.green900,
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(flex: 11, child: content),
+                              const SizedBox(width: 36),
+                              const Expanded(flex: 9, child: _OnboardingHero()),
+                            ],
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => _restoreSession(),
-                          child: const Text('Coba lagi'),
-                        ),
+                        const SizedBox(height: 28),
+                        _WelcomeRoleCards(key: _howItWorksKey),
+                        const SizedBox(height: 48),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
 
-                // Badge pilot project
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: GreenLoopColors.lime,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        LucideIcons.mapPin,
-                        size: 12,
-                        color: GreenLoopColors.green900,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Pilot Project · Kota Depok',
-                        style: _text(
-                          11,
-                          FontWeight.w600,
-                          color: GreenLoopColors.green900,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
+      return Scaffold(
+        backgroundColor: GreenLoopColors.green900,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: isTablet ? 900 : 430),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  isTablet ? 32 : 24,
+                  isTablet ? 28 : 12,
+                  isTablet ? 32 : 24,
+                  24,
                 ),
-                const SizedBox(height: 14),
-
-                Text(
-                  'Ubah Limbah Organik Jadi Sabun yang Bermakna',
-                  style: _text(
-                    28,
-                    FontWeight.w700,
-                    color: Colors.white,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Kafe & hotel jadwalkan penjemputan limbah, kumpulkan Waste '
-                  'Points, lalu tukar jadi voucher belanja sabun eco-enzyme.',
-                  style: _text(14, FontWeight.w400, color: Colors.white),
-                ),
-                const SizedBox(height: 14),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final (value, label) in [
-                      (
-                        _impactLoading
-                            ? '...'
-                            : _impactData != null
-                            ? '${formatImpactNumber(_impactData!.totalWasteKg)} kg'
-                            : '—',
-                        'limbah diselamatkan',
-                      ),
-                      (
-                        _impactLoading
-                            ? '...'
-                            : _impactData != null
-                            ? '${_impactData!.partnerCount}'
-                            : '—',
-                        'mitra aktif',
-                      ),
-                      (
-                        _impactLoading
-                            ? '...'
-                            : _impactData != null
-                            ? '${formatImpactNumber(_impactData!.carbonReductionKg)} kg'
-                            : '—',
-                        'CO2e dicegah',
-                      ),
-                    ])
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: _ImpactStat(value: value, label: label),
-                        ),
-                      ),
-                  ],
-                ),
-                if (_impactError != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _impactError!,
-                          style: _text(
-                            11,
-                            FontWeight.w400,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _loadImpact,
-                        style: TextButton.styleFrom(
-                          foregroundColor: GreenLoopColors.lime,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text('Muat ulang dampak'),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 14),
-
-                GreenLoopButton(
-                  label: 'Daftar Akun',
-                  light: true,
-                  onPressed: _openRegister,
-                ),
-                const SizedBox(height: 14),
-                GreenLoopButton(
-                  label: 'Masuk',
-                  secondary: true,
-                  onPressed: _openLogin,
-                ),
-                const SizedBox(height: 14),
-
-                Center(
-                  child: GestureDetector(
-                    onTap: _openCatalog,
-                    child: Text.rich(
-                      TextSpan(
+                child: isTablet
+                    ? Column(
                         children: [
-                          const TextSpan(text: 'Mau belanja aja? '),
-                          TextSpan(
-                            text: 'Lihat Katalog',
-                            style: _text(
-                              12,
-                              FontWeight.w600,
-                              color: GreenLoopColors.lime,
-                            ),
+                          Row(
+                            children: [
+                              const Expanded(child: _OnboardingHero()),
+                              const SizedBox(width: 24),
+                              Expanded(child: content),
+                            ],
                           ),
+                          const SizedBox(height: 24),
+                          _WelcomeRoleCards(key: _howItWorksKey),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _OnboardingHero(),
+                          const SizedBox(height: 14),
+                          content,
                         ],
                       ),
-                      style: _text(12, FontWeight.w400, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  final _impactSectionKey = GlobalKey();
+  final _homeSectionKey = GlobalKey();
+  final _howItWorksKey = GlobalKey();
+
+  void _scrollTo(GlobalKey key) {
+    final targetContext = key.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  Widget _welcomeHeroContent({
+    required bool isDesktop,
+    required bool isMobile,
+  }) {
+    final textColor = Colors.white;
+    final data = _impactData;
+    final stats = <(String, String)>[
+      (
+        _impactLoading
+            ? '...'
+            : data == null
+            ? '—'
+            : '${formatImpactNumber(data.totalWasteKg)} kg',
+        'limbah diselamatkan',
+      ),
+      (
+        _impactLoading
+            ? '...'
+            : data == null
+            ? '—'
+            : '${data.partnerCount}',
+        'mitra aktif',
+      ),
+      (
+        _impactLoading
+            ? '...'
+            : data == null
+            ? '—'
+            : '${formatImpactNumber(data.carbonReductionKg)} kg',
+        'CO2e dicegah',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_sessionUnavailable || _sessionCleanupFailed) ...[
+          _WelcomeSessionNotice(
+            message: _sessionCleanupFailed
+                ? 'Sesi lama mungkin masih tersimpan di perangkat. Coba periksa lagi atau masuk kembali.'
+                : 'Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
+            onRetry: _restoreSession,
+          ),
+          const SizedBox(height: 16),
+        ],
+        _PilotBadge(),
+        const SizedBox(height: 16),
+        Text(
+          'Ubah Limbah Organik Jadi Sabun yang Bermakna',
+          style: _text(
+            isDesktop ? 46 : 34,
+            FontWeight.w700,
+            color: textColor,
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'GreenLoop menghubungkan penjemputan limbah organik kafe & hotel '
+          'dengan toko sabun eco-enzyme — satu platform, satu siklus tertutup.',
+          style: _text(
+            isDesktop ? 16 : 14,
+            FontWeight.w400,
+            color: const Color(0xFFD3E6D9),
+          ),
+        ),
+        const SizedBox(height: 24),
+        if (isMobile) ...[
+          GreenLoopButton(
+            label: 'Daftar Akun',
+            light: true,
+            onPressed: _openRegister,
+          ),
+          const SizedBox(height: 12),
+          GreenLoopButton(
+            label: 'Masuk',
+            secondary: true,
+            light: true,
+            onPressed: _openLogin,
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: GestureDetector(
+              onTap: _openCatalog,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Mau belanja aja? '),
+                    TextSpan(
+                      text: 'Lihat Katalog',
+                      style: _text(
+                        12,
+                        FontWeight.w600,
+                        color: GreenLoopColors.lime,
+                      ),
                     ),
+                  ],
+                ),
+                style: _text(12, FontWeight.w400, color: Colors.white),
+              ),
+            ),
+          ),
+        ] else ...[
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _WelcomeAction(
+                label: 'Belanja Produk',
+                primary: true,
+                onPressed: _openCatalog,
+              ),
+              _WelcomeAction(
+                label: 'Jadwalkan Penjemputan',
+                onPressed: _openRegister,
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 30),
+        Wrap(
+          key: _impactSectionKey,
+          spacing: 24,
+          runSpacing: 16,
+          children: [
+            for (final (value, label) in stats)
+              _ImpactStat(value: value, label: label),
+          ],
+        ),
+        if (_impactError != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _impactError!,
+                  style: _text(12, FontWeight.w400, color: Colors.white70),
+                ),
+              ),
+              TextButton(
+                onPressed: _loadImpact,
+                style: TextButton.styleFrom(
+                  foregroundColor: GreenLoopColors.lime,
+                ),
+                child: const Text('Muat ulang'),
+              ),
+            ],
+          ),
+        ],
+        if (!isDesktop && !isMobile) ...[
+          const SizedBox(height: 20),
+          GreenLoopButton(
+            label: 'Masuk',
+            secondary: true,
+            light: true,
+            onPressed: _openLogin,
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton(
+              onPressed: _openRegister,
+              style: TextButton.styleFrom(
+                foregroundColor: GreenLoopColors.lime,
+              ),
+              child: const Text('Sudah bergabung? Daftar akun'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PilotBadge extends StatelessWidget {
+  const _PilotBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    decoration: BoxDecoration(
+      color: GreenLoopColors.lime,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          LucideIcons.mapPin,
+          size: 14,
+          color: GreenLoopColors.green900,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Pilot Project · Kota Depok',
+            softWrap: true,
+            style: _text(12, FontWeight.w600, color: GreenLoopColors.green900),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _WelcomeAction extends StatelessWidget {
+  const _WelcomeAction({
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: onPressed,
+    icon: Icon(
+      primary ? LucideIcons.shoppingCart : LucideIcons.calendarDays,
+      size: 18,
+    ),
+    label: Text(label),
+    style: FilledButton.styleFrom(
+      foregroundColor: primary ? GreenLoopColors.green900 : Colors.white,
+      backgroundColor: primary
+          ? GreenLoopColors.lime
+          : GreenLoopColors.green900,
+      minimumSize: const Size(0, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
+
+class _WelcomeSessionNotice extends StatelessWidget {
+  const _WelcomeSessionNotice({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            message,
+            style: _text(12, FontWeight.w500, color: Colors.white),
+          ),
+        ),
+        TextButton(
+          onPressed: onRetry,
+          style: TextButton.styleFrom(foregroundColor: GreenLoopColors.lime),
+          child: const Text('Coba lagi'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _WelcomeNavigation extends StatelessWidget {
+  const _WelcomeNavigation({
+    required this.onHome,
+    required this.onImpact,
+    required this.onHowItWorks,
+    required this.onCatalog,
+    required this.onLogin,
+    required this.onRegister,
+  });
+
+  final VoidCallback onHome;
+  final VoidCallback onImpact;
+  final VoidCallback onHowItWorks;
+  final VoidCallback onCatalog;
+  final VoidCallback onLogin;
+  final VoidCallback onRegister;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final compact = constraints.maxWidth < 1200;
+      final destinations = <(String, VoidCallback)>[
+        ('Beranda', onHome),
+        ('Dampak', onImpact),
+        ('Cara Kerja', onHowItWorks),
+        ('Katalog', onCatalog),
+      ];
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Row(
+          children: [
+            GreenLoopLogo(width: compact ? 150 : 192),
+            const Spacer(),
+            if (compact)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: onHowItWorks,
+                    child: const Text('Cara Kerja'),
+                  ),
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: 'Navigasi',
+                    icon: const Icon(Icons.menu_rounded),
+                    onSelected: (navigate) => navigate(),
+                    itemBuilder: (context) => [
+                      for (final destination in destinations.where(
+                        (item) => item.$1 != 'Cara Kerja',
+                      ))
+                        PopupMenuItem(
+                          value: destination.$2,
+                          child: Text(destination.$1),
+                        ),
+                    ],
+                  ),
+                ],
+              )
+            else ...[
+              for (final (label, navigate) in destinations)
+                TextButton(onPressed: navigate, child: Text(label)),
+            ],
+            if (compact) const SizedBox(width: 4),
+            OutlinedButton(onPressed: onLogin, child: const Text('Masuk')),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: onRegister,
+              style: FilledButton.styleFrom(
+                backgroundColor: GreenLoopColors.forest2,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Daftar'),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _WelcomeRoleCards extends StatelessWidget {
+  const _WelcomeRoleCards({super.key});
+
+  static const _roles = <(IconData, String, String)>[
+    (
+      LucideIcons.building2,
+      'Mitra B2B (Kafe & Hotel)',
+      'Jadwalkan pikap limbah dan kumpulkan Waste Points.',
+    ),
+    (
+      LucideIcons.truck,
+      'Kurir Lapangan',
+      'Jalankan penjemputan dan catat berat limbah.',
+    ),
+    (
+      LucideIcons.shoppingCart,
+      'Konsumen Urban',
+      'Belanja produk eco-enzyme dan lihat dampak nyatanya.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final cards = [
+        for (final (icon, title, description) in _roles)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: GreenLoopColors.cardBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: GreenLoopColors.green700, size: 24),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: _text(
+                    15,
+                    FontWeight.w700,
+                    color: GreenLoopColors.green900,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: _text(
+                    13,
+                    FontWeight.w400,
+                    color: GreenLoopColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ];
+
+      if (constraints.maxWidth < 700) {
+        return Column(
+          children: [
+            for (var i = 0; i < _roles.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              SizedBox(width: double.infinity, child: cards[i]),
+            ],
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(child: cards[i]),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _WebsiteAuthBrandPanel extends StatelessWidget {
+  const _WebsiteAuthBrandPanel({
+    required this.title,
+    required this.description,
+    this.checklist = const [],
+    this.compact = false,
+  });
+
+  final String title;
+  final String description;
+  final List<String> checklist;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        color: GreenLoopColors.green900,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Row(
+              children: [
+                const GreenLoopLogo(light: true, width: 150),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: _text(
+                          19,
+                          FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: _text(
+                          12,
+                          FontWeight.w400,
+                          color: const Color(0xFFD3E6D9),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
         ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: (MediaQuery.sizeOf(context).width * .045).clamp(32, 64),
+        vertical: 48,
       ),
-    ),
-  );
+      decoration: const BoxDecoration(
+        color: GreenLoopColors.green900,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [GreenLoopColors.green900, GreenLoopColors.forest2],
+        ),
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: -150,
+            right: -180,
+            child: Container(
+              width: 420,
+              height: 420,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .04),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GreenLoopLogo(light: true, width: 210),
+              const Spacer(),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: _text(
+                        36,
+                        FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      description,
+                      style: _text(
+                        15,
+                        FontWeight.w400,
+                        color: const Color(0xFFD3E6D9),
+                      ),
+                    ),
+                    if (checklist.isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      for (final item in checklist) ...[
+                        Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.circleCheck,
+                              size: 20,
+                              color: GreenLoopColors.lime,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                item,
+                                style: _text(
+                                  14,
+                                  FontWeight.w500,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '© GreenLoop · PBP Kelompok 3',
+                style: _text(12, FontWeight.w400, color: Colors.white70),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Ilustrasi hero M01: lingkaran hijau, kemasan sabun, dan dua kartu
@@ -413,12 +915,13 @@ class _OnboardingHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = (constraints.maxWidth / 342).clamp(.72, 1.0);
+        final visualWidth = constraints.maxWidth.clamp(1.0, 342.0);
+        final scale = visualWidth / 342;
         return SizedBox(
-          width: constraints.maxWidth,
+          width: visualWidth,
           height: 250 * scale,
           child: FittedBox(
-            fit: BoxFit.fill,
+            fit: BoxFit.contain,
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: 342,
@@ -757,19 +1260,50 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: GreenLoopColors.background,
-    body: SafeArea(
-      child: Center(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final isDesktop = constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
+      final isTablet =
+          constraints.maxWidth >= GLResponsiveBreakpoints.tablet && !isDesktop;
+      final form = Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: BoxConstraints(
+            maxWidth: isDesktop
+                ? 640
+                : isTablet
+                ? 620
+                : 480,
+          ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              isDesktop
+                  ? 40
+                  : isTablet
+                  ? 32
+                  : 24,
+              isDesktop ? 40 : 28,
+              isDesktop
+                  ? 40
+                  : isTablet
+                  ? 32
+                  : 24,
+              24,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const GreenLoopLogo(width: 163),
-                const SizedBox(height: 18),
+                if (isTablet) ...[
+                  const _WebsiteAuthBrandPanel(
+                    compact: true,
+                    title: 'Selamat datang kembali',
+                    description: 'Satu akun untuk belanja produk, mengelola penjemputan, dan menjalankan rute GreenLoop.',
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                if (!isTablet) ...[
+                  const GreenLoopLogo(width: 163),
+                  const SizedBox(height: 18),
+                ],
 
                 Text(
                   'Masuk ke GreenLoop',
@@ -913,8 +1447,39 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
         ),
-      ),
-    ),
+      );
+      return Scaffold(
+        backgroundColor: GreenLoopColors.surface,
+        body: SafeArea(
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Expanded(
+                      flex: 44,
+                      child: _WebsiteAuthBrandPanel(
+                        title: 'Setiap setoran limbah, satu langkah menuju kota yang lebih hijau.',
+                        description: 'Satu akun untuk semua peran: belanja produk, jadwalkan penjemputan, atau jalankan rute kurir.',
+                      ),
+                    ),
+                    Expanded(flex: 56, child: form),
+                  ],
+                )
+              : isTablet
+              ? Column(
+                  children: [
+                    const _WebsiteAuthBrandPanel(
+                      compact: true,
+                      title: 'Setiap akun membantu menutup siklus limbah.',
+                      description: 'Masuk untuk melanjutkan ke ruang GreenLoop sesuai peranmu.',
+                    ),
+                    Expanded(child: form),
+                  ],
+                )
+              : form,
+        ),
+      );
+    },
   );
 }
 
@@ -1591,45 +2156,110 @@ class _RegisterPageState extends State<RegisterPage> {
       ..._roleFields(),
     ];
 
+    final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = width >= GLResponsiveBreakpoints.desktop;
+    final isTablet = width >= GLResponsiveBreakpoints.tablet && !isDesktop;
+    final submitButton = GreenLoopButton(
+      key: const Key('register-submit'),
+      label: 'Daftar sebagai ${_role.shortLabel}',
+      isLoading: _isLoading,
+      onPressed: _isLoading ? null : _submit,
+    );
+    final formList = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView.separated(
+          key: const Key('register-form-list'),
+          padding: EdgeInsets.fromLTRB(
+            isDesktop
+                ? 28
+                : isTablet
+                ? 28
+                : 20,
+            0,
+            isDesktop
+                ? 28
+                : isTablet
+                ? 28
+                : 20,
+            16,
+          ),
+          itemCount: children.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (_, i) => children[i],
+        ),
+      ),
+    );
+
     return Scaffold(
-      backgroundColor: GreenLoopColors.background,
+      backgroundColor: GreenLoopColors.surface,
       body: SafeArea(
         bottom: false,
         child: Form(
           key: _formKey,
-          child: Column(
-            children: [
-              const GLScreenHeader(
-                title: 'Daftar Akun',
-                subtitle: 'Langkah 1 dari 1 · pilih peranmu',
-                showBack: true,
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: ListView.separated(
-                      key: const Key('register-form-list'),
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                      itemCount: children.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) => children[i],
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Expanded(
+                      flex: 34,
+                      child: _WebsiteAuthBrandPanel(
+                        title: 'Gabung jadi Mitra GreenLoop',
+                        description: 'Jadwalkan penjemputan limbah dan putar kembali manfaatnya melalui produk ramah lingkungan.',
+                        checklist: [
+                          'Penjemputan limbah terjadwal',
+                          'Waste Points dari setoran terverifikasi',
+                          'Poin dapat ditukar menjadi voucher',
+                        ],
+                      ),
                     ),
-                  ),
+                    Expanded(
+                      flex: 66,
+                      child: Column(
+                        children: [
+                          const GLScreenHeader(
+                            title: 'Daftar Akun',
+                            subtitle: 'Langkah 1 dari 1 · pilih peranmu',
+                            showBack: true,
+                          ),
+                          Expanded(child: formList),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 600,
+                                ),
+                                child: submitButton,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    if (isTablet)
+                      const _WebsiteAuthBrandPanel(
+                        compact: true,
+                        title: 'Bergabung dalam siklus GreenLoop.',
+                        description: 'Pilih peran, buat akun, dan mulai berkontribusi sesuai kebutuhanmu.',
+                      ),
+                    const GLScreenHeader(
+                      title: 'Daftar Akun',
+                      subtitle: 'Langkah 1 dari 1 · pilih peranmu',
+                      showBack: true,
+                    ),
+                    Expanded(child: formList),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
-      bottomNavigationBar: GLBottomActionBar(
-        child: GreenLoopButton(
-          key: const Key('register-submit'),
-          label: 'Daftar sebagai ${_role.shortLabel}',
-          isLoading: _isLoading,
-          onPressed: _isLoading ? null : _submit,
-        ),
-      ),
+      bottomNavigationBar: isDesktop
+          ? null
+          : GLBottomActionBar(child: submitButton),
     );
   }
 }
