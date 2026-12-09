@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/reward_common.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/reward_visuals.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -67,5 +68,11 @@ void main() {
 
     expect(find.byType(ShaderMask), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('masa berlaku katalog mengikuti valid_days tiap voucher', () {
+    expect(voucherValidityLabel([30, 30]), 'Berlaku 30 hari');
+    expect(voucherValidityLabel([30, 14, 60]), 'Berlaku 14–60 hari');
+    expect(voucherValidityLabel(const []), isNull);
   });
 }
