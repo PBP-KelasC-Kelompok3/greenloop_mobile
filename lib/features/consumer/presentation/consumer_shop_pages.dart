@@ -1142,7 +1142,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                   14,
                                   14,
                                 ),
-                            gridDelegate:
+                                gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 12,
@@ -1161,16 +1161,13 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                       backgroundColor: Colors.transparent,
                                       builder: (_) => _ProductDetail(
                                         product: product,
-                                        onOpen: () => showModalBottomSheet<void>(
-                                          context: context,
-                                          isScrollControlled: true,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (_) => _ProductDetail(
-                                            product: product,
-                                            service: _service,
-                                            onAdd: (quantity) async {
-                                              Navigator.pop(context);
-                                              await _add(product, quantity: quantity);
+                                        service: _service,
+                                        onAdd: (quantity) async {
+                                          Navigator.pop(context);
+                                          await _add(
+                                            product,
+                                            quantity: quantity,
+                                          );
                                         },
                                       ),
                                     ),
