@@ -13,6 +13,11 @@ class ShopProduct {
     required this.price,
     this.priceB2c,
     this.priceB2b,
+    this.favoriteCount = 0,
+    this.isFavorited = false,
+    this.soldCount = 0,
+    this.averageRating = 0,
+    this.ratingCount = 0,
     required this.stock,
     required this.weightGrams,
   });
@@ -26,6 +31,11 @@ class ShopProduct {
   /// Prices set by Admin. Null means the API did not return that price.
   final int? priceB2c;
   final int? priceB2b;
+  final int favoriteCount;
+  final bool isFavorited;
+  final int soldCount;
+  final double averageRating;
+  final int ratingCount;
   final int stock;
   final int weightGrams;
 
@@ -41,6 +51,11 @@ class ShopProduct {
     price: _integer(json['price']),
     priceB2c: json['price_b2c'] == null ? null : _integer(json['price_b2c']),
     priceB2b: json['price_b2b'] == null ? null : _integer(json['price_b2b']),
+    favoriteCount: _integer(json['favorite_count']),
+    isFavorited: json['is_favorited'] == true,
+    soldCount: _integer(json['sold_count']),
+    averageRating: (json['average_rating'] as num?)?.toDouble() ?? 0,
+    ratingCount: _integer(json['rating_count']),
     stock: _integer(json['stock']),
     weightGrams: _integer(json['weight_grams']),
   );
@@ -400,10 +415,16 @@ class MitraShopService {
   final ApiClient _api;
   String get baseUrl => _api.baseUrl;
 
-  Future<List<ShopProduct>> products({String search = ''}) async {
+  Future<List<ShopProduct>> products({
+    String search = '',
+    String sort = 'popular',
+  }) async {
     final path = Uri(
       path: '/katalog/api/products/',
-      queryParameters: search.trim().isEmpty ? null : {'search': search.trim()},
+      queryParameters: {
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+        'sort': sort,
+      },
     ).toString();
     final response = await _api.get(path);
     final data = _decode(response);
@@ -415,6 +436,9 @@ class MitraShopService {
         )
         .toList(growable: false);
   }
+
+  Future<Map<String, dynamic>> toggleFavorite(int productId) async =>
+      _decode(await _api.post('/katalog/api/products/$productId/favorite/'));
 
   Future<ShopCart> cart() async {
     final data = _decode(await _api.get('/katalog/api/cart/'));
