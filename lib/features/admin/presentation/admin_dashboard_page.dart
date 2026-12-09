@@ -166,9 +166,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           children: [
             Row(
               children: [
-                const Text('Sampah', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 6),
-                const AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
+                Text('Sampah', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                SizedBox(width: 6),
+                AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
               ],
             ),
             Text(

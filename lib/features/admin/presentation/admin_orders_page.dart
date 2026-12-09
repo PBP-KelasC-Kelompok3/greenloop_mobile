@@ -188,9 +188,9 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
           children: [
             Row(
               children: [
-                const Text('Pesanan Produk'),
-                const SizedBox(width: 6),
-                const AdminFloatingEmoji(emoji: '\u{1F6CD}', size: 17),
+                Text('Pesanan Produk'),
+                SizedBox(width: 6),
+                AdminFloatingEmoji(emoji: '\u{1F6CD}', size: 17),
               ],
             ),
             Text(
