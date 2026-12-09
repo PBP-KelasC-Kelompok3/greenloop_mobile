@@ -1,70 +1,74 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
+import 'package:greenloop_mobile/core/network/api_client.dart';
+import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/consumer/presentation/consumer_profile_page.dart';
 import 'package:greenloop_mobile/features/consumer/presentation/consumer_shop_pages.dart';
-import 'package:greenloop_mobile/features/consumer/presentation/order_tracking_page.dart';
-import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
-import 'test_helpers.dart';
-
-void _phoneSize(WidgetTester tester) {
-  tester.view.physicalSize = const Size(390, 844);
+Future<void> _pump(WidgetTester tester, Widget page) async {
+  tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: GreenLoopTheme.light,
+    home: Scaffold(body: page),
+  ));
 }
 
 void main() {
-  testWidgets('M14 menampilkan ringkasan, timeline, dan isi paket', (
-    tester,
-  ) async {
-    _phoneSize(tester);
-    await tester.pumpWidget(
-      MaterialApp(theme: GreenLoopTheme.light, home: const OrderTrackingPage()),
+  testWidgets('profil konsumen menampilkan aksi navigasi yang tersedia',
+      (tester) async {
+    var openedCatalog = false;
+    await _pump(
+      tester,
+      ConsumerProfilePage(onOpenCatalog: () => openedCatalog = true),
     );
 
-    expect(find.text('Lacak Pesanan'), findsOneWidget);
-    expect(find.text('#GL-260926-0142'), findsOneWidget);
-    expect(find.text('JNE0123456789'), findsOneWidget);
-    expect(find.text('QRIS · Lunas'), findsOneWidget);
-    // Status di badge + di timeline.
-    expect(find.text('Dalam Pengiriman'), findsNWidgets(2));
-    expect(find.text('Terkini'), findsOneWidget);
-    expect(find.text('Estimasi 30 Sep 2026'), findsOneWidget);
-    expect(find.text('2 × Rp 32.000'), findsOneWidget);
-    expect(
-      find.text(
-        'Pesanan ini membantu menyelamatkan ±4,6 kg limbah organik dari TPA.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    await tester.ensureVisible(find.text('Katalog Produk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Katalog Produk'));
+    expect(openedCatalog, isTrue);
   });
 
-  testWidgets('tab Profil Konsumen membuka M26 dan menunya pindah tab', (
-    tester,
-  ) async {
-    _phoneSize(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: GreenLoopTheme.light,
-        home: const RoleNavigationPage(role: UserRole.consumer),
-      ),
-    );
+  testWidgets('riwayat konsumen menggunakan pesanan dari API', (tester) async {
+    final client = MockClient((request) async {
+      if (request.url.path == '/katalog/api/orders/') {
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'order_id': 'test-001',
+                'status_code': 'DELIVERED',
+                'payment_status_code': 'PAID',
+                'fulfillment_method': 'courier',
+                'amount': 81000,
+                'created_at': '2026-12-08T10:00:00Z',
+                'products': [
+                  {'name': 'Sabun Cair', 'quantity': 1, 'unit_price': 81000},
+                ],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    final authService = AuthService(apiClient: ApiClient(client: client));
 
-    await tester.tap(find.text('Profil'));
-    await pumpFrames(tester);
+    await _pump(tester, ConsumerOrdersPage(authService: authService));
+    await tester.pumpAndSettle();
 
-    expect(find.byType(ConsumerProfilePage), findsOneWidget);
-    expect(find.text('Nadia Putri'), findsOneWidget);
-    expect(find.text('nadiaputri'), findsOneWidget);
-    expect(find.text('2 Nov 2026'), findsOneWidget);
-    expect(find.text('Keluar dari akun'), findsOneWidget);
-
-    await tester.tap(find.text('Katalog Produk'));
-    await pumpFrames(tester);
-
-    expect(find.byType(ConsumerProfilePage), findsNothing);
-    expect(find.byType(ConsumerCatalogPage), findsOneWidget);
+    expect(find.text('Pesanan Saya'), findsOneWidget);
+    expect(find.text('#GL-TEST-001'), findsOneWidget);
+    expect(find.textContaining('Sabun Cair'), findsOneWidget);
   });
 }

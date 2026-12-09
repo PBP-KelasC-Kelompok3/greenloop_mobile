@@ -64,9 +64,10 @@ Future<void> _pump(WidgetTester tester, Widget widget) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  return tester.pumpWidget(
-    MaterialApp(theme: GreenLoopTheme.light, home: widget),
-  );
+  return tester.pumpWidget(MaterialApp(
+    theme: GreenLoopTheme.light,
+    home: widget,
+  ));
 }
 
 UserProfile _makeProfile(UserRole role, {String username = 'testuser'}) {
@@ -85,7 +86,10 @@ UserProfile _makeProfile(UserRole role, {String username = 'testuser'}) {
 void main() {
   group('Flutter RBAC Navigation Tests', () {
     testWidgets('Role Consumer mendapatkan navigasi Consumer', (tester) async {
-      await _pump(tester, const RoleNavigationPage(role: UserRole.consumer));
+      await _pump(
+        tester,
+        const RoleNavigationPage(role: UserRole.consumer),
+      );
 
       // Tab bar Consumer harus muncul
       expect(find.byType(GLTabBar), findsOneWidget);
@@ -111,19 +115,24 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: GreenLoopTheme.light,
-          home: RoleNavigationPage(
+          home: const RoleNavigationPage(
             role: UserRole.consumer,
-            authService: MockTestAuthService(
-              mockUser: _makeProfile(UserRole.consumer),
-            ),
+            initialIndex: 4,
           ),
         ),
       );
 
       expect(find.byType(GLRoleNavigationRail), findsOneWidget);
       expect(find.byType(GLTabBar), findsNothing);
-      expect(find.text('Katalog'), findsOneWidget);
-      expect(find.text('Keranjang'), findsOneWidget);
+      final rail = find.byType(GLRoleNavigationRail);
+      expect(
+        find.descendant(of: rail, matching: find.text('Katalog')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: rail, matching: find.text('Keranjang')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -139,7 +148,10 @@ void main() {
       };
       addTearDown(() => FlutterError.onError = originalOnError);
 
-      await _pump(tester, const RoleNavigationPage(role: UserRole.mitra));
+      await _pump(
+        tester,
+        const RoleNavigationPage(role: UserRole.mitra),
+      );
 
       expect(find.byType(GLTabBar), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
@@ -156,7 +168,10 @@ void main() {
     });
 
     testWidgets('Role Courier mendapatkan navigasi Courier', (tester) async {
-      await _pump(tester, const RoleNavigationPage(role: UserRole.courier));
+      await _pump(
+        tester,
+        const RoleNavigationPage(role: UserRole.courier),
+      );
 
       expect(find.byType(GLTabBar), findsOneWidget);
       expect(find.text('Dashboard'), findsOneWidget);
@@ -171,7 +186,10 @@ void main() {
     });
 
     testWidgets('Role Admin mendapatkan navigasi Admin', (tester) async {
-      await _pump(tester, const RoleNavigationPage(role: UserRole.admin));
+      await _pump(
+        tester,
+        const RoleNavigationPage(role: UserRole.admin),
+      );
 
       expect(find.byType(GLTabBar), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
@@ -186,150 +204,149 @@ void main() {
     });
 
     testWidgets(
-      'Unknown role tidak mendapatkan akses ke shell Consumer dan fail-closed ke UnknownRolePage',
-      (tester) async {
-        await _pump(tester, const RoleNavigationPage(role: UserRole.unknown));
+        'Unknown role tidak mendapatkan akses ke shell Consumer dan fail-closed ke UnknownRolePage',
+        (tester) async {
+      await _pump(
+        tester,
+        const RoleNavigationPage(role: UserRole.unknown),
+      );
 
-        // Harus menampilkan UnknownRolePage
-        expect(find.byType(UnknownRolePage), findsOneWidget);
-        expect(find.text('Peran Pengguna Tidak Dikenal'), findsOneWidget);
+      // Harus menampilkan UnknownRolePage
+      expect(find.byType(UnknownRolePage), findsOneWidget);
+      expect(find.text('Peran Pengguna Tidak Dikenal'), findsOneWidget);
 
-        // TIDAK boleh menampilkan shell Consumer atau GLTabBar
-        expect(find.byType(GLTabBar), findsNothing);
-        expect(find.text('Katalog'), findsNothing);
-        expect(find.text('Keranjang'), findsNothing);
-        expect(find.text('Pesanan'), findsNothing);
+      // TIDAK boleh menampilkan shell Consumer atau GLTabBar
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.text('Katalog'), findsNothing);
+      expect(find.text('Keranjang'), findsNothing);
+      expect(find.text('Pesanan'), findsNothing);
 
-        // Terdapat tombol pemulihan
-        expect(find.text('Perbarui Sesi'), findsOneWidget);
-        expect(find.text('Keluar Akun'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'User tidak dapat membuka halaman role lain melalui navigation guard',
-      (tester) async {
-        final consumerAuth = MockTestAuthService(
-          mockUser: _makeProfile(UserRole.consumer),
-        );
-
-        // Guard melindungi halaman rahasia Admin dari user Consumer
-        await _pump(
-          tester,
-          RoleGuard.admin(
-            authService: consumerAuth,
-            child: const Scaffold(body: Text('Admin Secret Panel')),
-          ),
-        );
-
-        // Secret panel tidak boleh tampil
-        expect(find.text('Admin Secret Panel'), findsNothing);
-        // Harus menampilkan UnauthorizedAccessPage
-        expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
-        expect(find.text('Akses Dibatasi'), findsOneWidget);
-        expect(
-          find.textContaining('Halaman ini memerlukan hak akses role Admin.'),
-          findsOneWidget,
-        );
-      },
-    );
+      // Terdapat tombol pemulihan
+      expect(find.text('Perbarui Sesi'), findsOneWidget);
+      expect(find.text('Keluar Akun'), findsOneWidget);
+    });
 
     testWidgets(
-      'User Consumer yang mencoba membuka RoleNavigationPage Admin diblokir',
-      (tester) async {
-        final consumerAuth = MockTestAuthService(
-          mockUser: _makeProfile(UserRole.consumer),
-        );
+        'User tidak dapat membuka halaman role lain melalui navigation guard',
+        (tester) async {
+      final consumerAuth =
+          MockTestAuthService(mockUser: _makeProfile(UserRole.consumer));
 
-        await _pump(
-          tester,
-          RoleNavigationPage(role: UserRole.admin, authService: consumerAuth),
-        );
+      // Guard melindungi halaman rahasia Admin dari user Consumer
+      await _pump(
+        tester,
+        RoleGuard.admin(
+          authService: consumerAuth,
+          child: const Scaffold(body: Text('Admin Secret Panel')),
+        ),
+      );
 
-        // Tidak boleh menampilkan Admin navigation
-        expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
-        expect(find.byType(GLTabBar), findsNothing);
-        expect(find.text('Pikap'), findsNothing);
-        expect(find.text('Kurir'), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'RoleNavigationPage mengevaluasi ulang role saat currentUserNotifier berubah',
-      (tester) async {
-        final auth = MockTestAuthService(
-          mockUser: _makeProfile(UserRole.consumer),
-        );
-
-        await _pump(
-          tester,
-          RoleNavigationPage(role: UserRole.consumer, authService: auth),
-        );
-        expect(find.byType(GLTabBar), findsOneWidget);
-        expect(find.byType(UnauthorizedAccessPage), findsNothing);
-
-        auth.setMockUser(_makeProfile(UserRole.mitra));
-        await tester.pump();
-
-        expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
-        expect(find.byType(GLTabBar), findsNothing);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-        auth.dispose();
-      },
-    );
+      // Secret panel tidak boleh tampil
+      expect(find.text('Admin Secret Panel'), findsNothing);
+      // Harus menampilkan UnauthorizedAccessPage
+      expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
+      expect(find.text('Akses Dibatasi'), findsOneWidget);
+      expect(
+        find.textContaining('Halaman ini memerlukan hak akses role Admin.'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
-      'RoleNavigationPage menampilkan WelcomePage saat sesi menjadi null',
-      (tester) async {
-        final auth = MockTestAuthService(
-          mockUser: _makeProfile(UserRole.consumer),
-        );
+        'User Consumer yang mencoba membuka RoleNavigationPage Admin diblokir',
+        (tester) async {
+      final consumerAuth =
+          MockTestAuthService(mockUser: _makeProfile(UserRole.consumer));
 
-        await _pump(
-          tester,
-          RoleNavigationPage(role: UserRole.consumer, authService: auth),
-        );
-        expect(find.byType(GLTabBar), findsOneWidget);
+      await _pump(
+        tester,
+        RoleNavigationPage(
+          role: UserRole.admin,
+          authService: consumerAuth,
+        ),
+      );
 
-        auth.setMockUser(null);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(WelcomePage), findsOneWidget);
-        expect(find.byType(GLTabBar), findsNothing);
-        expect(find.byType(UnauthorizedAccessPage), findsNothing);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-        auth.dispose();
-      },
-    );
+      // Tidak boleh menampilkan Admin navigation
+      expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.text('Pikap'), findsNothing);
+      expect(find.text('Kurir'), findsNothing);
+    });
 
     testWidgets(
-      'Session dengan role yang tidak dikenal ditangani secara aman',
-      (tester) async {
-        final unknownAuth = MockTestAuthService(
-          mockUser: _makeProfile(UserRole.unknown),
-        );
+        'RoleNavigationPage mengevaluasi ulang role saat currentUserNotifier berubah',
+        (tester) async {
+      final auth = MockTestAuthService(
+        mockUser: _makeProfile(UserRole.consumer),
+      );
 
-        await _pump(
-          tester,
-          RoleNavigationPage(role: UserRole.unknown, authService: unknownAuth),
-        );
+      await _pump(
+        tester,
+        RoleNavigationPage(role: UserRole.consumer, authService: auth),
+      );
+      expect(find.byType(GLTabBar), findsOneWidget);
+      expect(find.byType(UnauthorizedAccessPage), findsNothing);
 
-        expect(find.byType(UnknownRolePage), findsOneWidget);
+      auth.setMockUser(_makeProfile(UserRole.mitra));
+      await tester.pump();
 
-        // Klik tombol Perbarui Sesi
-        await tester.tap(find.text('Perbarui Sesi'));
-        await tester.pump();
-        expect(unknownAuth.fetchProfileCalled, isTrue);
+      expect(find.byType(UnauthorizedAccessPage), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
 
-        // Klik tombol Keluar Akun
-        await tester.tap(find.text('Keluar Akun'));
-        await tester.pumpAndSettle();
-        expect(unknownAuth.logoutCalled, isTrue);
-        // Harus kembali ke WelcomePage
-        expect(find.byType(WelcomePage), findsOneWidget);
-      },
-    );
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
+    });
+
+    testWidgets(
+        'RoleNavigationPage menampilkan WelcomePage saat sesi menjadi null',
+        (tester) async {
+      final auth = MockTestAuthService(
+        mockUser: _makeProfile(UserRole.consumer),
+      );
+
+      await _pump(
+        tester,
+        RoleNavigationPage(role: UserRole.consumer, authService: auth),
+      );
+      expect(find.byType(GLTabBar), findsOneWidget);
+
+      auth.setMockUser(null);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WelcomePage), findsOneWidget);
+      expect(find.byType(GLTabBar), findsNothing);
+      expect(find.byType(UnauthorizedAccessPage), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
+    });
+
+    testWidgets('Session dengan role yang tidak dikenal ditangani secara aman',
+        (tester) async {
+      final unknownAuth =
+          MockTestAuthService(mockUser: _makeProfile(UserRole.unknown));
+
+      await _pump(
+        tester,
+        RoleNavigationPage(
+          role: UserRole.unknown,
+          authService: unknownAuth,
+        ),
+      );
+
+      expect(find.byType(UnknownRolePage), findsOneWidget);
+
+      // Klik tombol Perbarui Sesi
+      await tester.tap(find.text('Perbarui Sesi'));
+      await tester.pump();
+      expect(unknownAuth.fetchProfileCalled, isTrue);
+
+      // Klik tombol Keluar Akun
+      await tester.tap(find.text('Keluar Akun'));
+      await tester.pumpAndSettle();
+      expect(unknownAuth.logoutCalled, isTrue);
+      // Harus kembali ke WelcomePage
+      expect(find.byType(WelcomePage), findsOneWidget);
+    });
   });
 }

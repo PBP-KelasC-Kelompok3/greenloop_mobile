@@ -142,7 +142,7 @@ class RewardPointsCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   TweenAnimationBuilder<double>(
                     tween: Tween(end: membership.progress / 100),
-                    duration: rewardValueAnimation,
+                    duration: rewardMotion(context, rewardValueAnimation),
                     curve: Curves.easeOutCubic,
                     builder: (context, value, _) => GLProgressBar(value: value),
                   ),

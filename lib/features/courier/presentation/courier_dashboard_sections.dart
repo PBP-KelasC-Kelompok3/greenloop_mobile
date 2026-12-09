@@ -339,7 +339,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
                   Text(
                     widget.mode == CourierPageMode.route
                         ? 'Rute Hari Ini'
-                        : 'Halo, $name 👋',
+                        : 'Halo, $name',
                     style: const TextStyle(
                       color: _ink,
                       fontWeight: FontWeight.w800,

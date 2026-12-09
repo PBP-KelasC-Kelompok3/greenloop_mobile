@@ -20,8 +20,6 @@ import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'test_helpers.dart';
-
 void _phoneSize(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -99,13 +97,15 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: GreenLoopTheme.light,
-            home: Scaffold(body: ConsumerProfilePage(authService: authService)),
+            home: Scaffold(
+              body: ConsumerProfilePage(authService: authService),
+            ),
           ),
         );
 
         expect(find.text('nadia_old'), findsOneWidget);
         await tester.tap(find.byKey(const Key('consumer-edit-profile-button')));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(find.byType(EditProfilePage), findsOneWidget);
 
@@ -123,7 +123,7 @@ void main() {
         );
 
         await tester.tap(find.text('Simpan perubahan'));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(sentCsrf, 'csrf-consumer-1');
         expect(sentPatch, {
@@ -249,7 +249,7 @@ void main() {
           'Kopi Baru',
         );
         await tester.tap(find.text('Simpan Perubahan'));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(sentPatch, isNotNull);
         expect(sentPatch!['business_name'], 'Kopi Baru');
@@ -357,7 +357,7 @@ void main() {
             ),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(find.byType(CourierPendingPage), findsOneWidget);
         expect(find.byType(GLTabBar), findsNothing);
@@ -365,7 +365,7 @@ void main() {
         // Still pending on backend -> stays on CourierPendingPage.
         await tester.ensureVisible(find.text('Cek Status Persetujuan'));
         await tester.tap(find.text('Cek Status Persetujuan'));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
         expect(find.byType(CourierPendingPage), findsOneWidget);
         expect(
           find.text('Akun kurir masih menunggu persetujuan admin.'),
@@ -376,7 +376,9 @@ void main() {
         approvedOnBackend = true;
         await tester.ensureVisible(find.text('Cek Status Persetujuan'));
         await tester.tap(find.text('Cek Status Persetujuan'));
-        await pumpFrames(tester);
+        // The approved courier shell opens a dashboard with a repeating
+        // animation; only wait for the navigation transition to complete.
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.byType(CourierPendingPage), findsNothing);
         expect(find.byType(GLTabBar), findsOneWidget);
@@ -414,9 +416,12 @@ void main() {
             home: CourierHistoryPage(service: service),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
-        expect(find.text('Akun kurir belum disetujui admin.'), findsWidgets);
+        expect(
+          find.text('Akun kurir belum disetujui admin.'),
+          findsWidgets,
+        );
         expect(find.text('Coba lagi'), findsOneWidget);
 
         await tester.pumpWidget(
@@ -429,9 +434,12 @@ void main() {
             ),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pump(const Duration(milliseconds: 500));
 
-        expect(find.text('Akun kurir belum disetujui admin.'), findsWidgets);
+        expect(
+          find.text('Akun kurir belum disetujui admin.'),
+          findsWidgets,
+        );
       },
     );
 
@@ -473,7 +481,7 @@ void main() {
             ),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(requestCounts['/api/courier/route/data/'], 1);
         expect(requestCounts['/api/auth/profile/'], 1);
@@ -511,48 +519,12 @@ void main() {
                   'completed_pickups': 0,
                   'points_per_kg': 5,
                   'monthly': [
-                    {
-                      'label': 'Jul',
-                      'year': 2026,
-                      'month': 7,
-                      'kg': 0,
-                      'percent': 0,
-                    },
-                    {
-                      'label': 'Agu',
-                      'year': 2026,
-                      'month': 8,
-                      'kg': 0,
-                      'percent': 0,
-                    },
-                    {
-                      'label': 'Sep',
-                      'year': 2026,
-                      'month': 9,
-                      'kg': 0,
-                      'percent': 0,
-                    },
-                    {
-                      'label': 'Okt',
-                      'year': 2026,
-                      'month': 10,
-                      'kg': 0,
-                      'percent': 0,
-                    },
-                    {
-                      'label': 'Nov',
-                      'year': 2026,
-                      'month': 11,
-                      'kg': 0,
-                      'percent': 0,
-                    },
-                    {
-                      'label': 'Des',
-                      'year': 2026,
-                      'month': 12,
-                      'kg': 0,
-                      'percent': 0,
-                    },
+                    {'label': 'Jul', 'year': 2026, 'month': 7, 'kg': 0, 'percent': 0},
+                    {'label': 'Agu', 'year': 2026, 'month': 8, 'kg': 0, 'percent': 0},
+                    {'label': 'Sep', 'year': 2026, 'month': 9, 'kg': 0, 'percent': 0},
+                    {'label': 'Okt', 'year': 2026, 'month': 10, 'kg': 0, 'percent': 0},
+                    {'label': 'Nov', 'year': 2026, 'month': 11, 'kg': 0, 'percent': 0},
+                    {'label': 'Des', 'year': 2026, 'month': 12, 'kg': 0, 'percent': 0},
                   ],
                 }),
                 200,
@@ -567,48 +539,12 @@ void main() {
                 'completed_pickups': 7,
                 'points_per_kg': 5,
                 'monthly': [
-                  {
-                    'label': 'Jul',
-                    'year': 2026,
-                    'month': 7,
-                    'kg': 0,
-                    'percent': 0,
-                  },
-                  {
-                    'label': 'Agu',
-                    'year': 2026,
-                    'month': 8,
-                    'kg': 0,
-                    'percent': 0,
-                  },
-                  {
-                    'label': 'Sep',
-                    'year': 2026,
-                    'month': 9,
-                    'kg': 0,
-                    'percent': 0,
-                  },
-                  {
-                    'label': 'Okt',
-                    'year': 2026,
-                    'month': 10,
-                    'kg': 15.5,
-                    'percent': 52,
-                  },
-                  {
-                    'label': 'Nov',
-                    'year': 2026,
-                    'month': 11,
-                    'kg': 0,
-                    'percent': 0,
-                  },
-                  {
-                    'label': 'Des',
-                    'year': 2026,
-                    'month': 12,
-                    'kg': 30,
-                    'percent': 100,
-                  },
+                  {'label': 'Jul', 'year': 2026, 'month': 7, 'kg': 0, 'percent': 0},
+                  {'label': 'Agu', 'year': 2026, 'month': 8, 'kg': 0, 'percent': 0},
+                  {'label': 'Sep', 'year': 2026, 'month': 9, 'kg': 0, 'percent': 0},
+                  {'label': 'Okt', 'year': 2026, 'month': 10, 'kg': 15.5, 'percent': 52},
+                  {'label': 'Nov', 'year': 2026, 'month': 11, 'kg': 0, 'percent': 0},
+                  {'label': 'Des', 'year': 2026, 'month': 12, 'kg': 30, 'percent': 100},
                 ],
               }),
               200,
@@ -628,7 +564,7 @@ void main() {
             home: Scaffold(body: LiveImpactDashboard(service: service)),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         // Error state + retry button
         expect(
@@ -640,7 +576,7 @@ void main() {
         // Retry -> empty state
         mode = 'empty';
         await tester.tap(find.text('Coba Lagi'));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(
           find.textContaining('Belum ada data penjemputan selesai'),
@@ -651,7 +587,7 @@ void main() {
         // Refresh -> populated state
         mode = 'populated';
         await tester.tap(find.byTooltip('Muat ulang Live Impact'));
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(find.text('45,5 kg'), findsOneWidget);
         expect(find.text('22,8 kg CO₂e'), findsOneWidget);
@@ -694,7 +630,7 @@ void main() {
             home: WelcomePage(authService: authService, skipSessionCheck: true),
           ),
         );
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
 
         expect(find.text('320 kg'), findsOneWidget);
         expect(find.text('6'), findsOneWidget);

@@ -8,8 +8,6 @@ import 'package:greenloop_mobile/features/home/presentation/role_navigation_page
 import 'package:greenloop_mobile/shared/dummy/dummy_data.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 
-import 'test_helpers.dart';
-
 void main() {
   testWidgets('tiap role memakai tab bar sesuai Figma', (tester) async {
     const expected = {
@@ -20,12 +18,10 @@ void main() {
     };
 
     for (final entry in expected.entries) {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: GreenLoopTheme.light,
-          home: RoleNavigationPage(role: entry.key),
-        ),
-      );
+      await tester.pumpWidget(MaterialApp(
+        theme: GreenLoopTheme.light,
+        home: RoleNavigationPage(role: entry.key),
+      ));
 
       final tabBar = tester.widget<GLTabBar>(find.byType(GLTabBar));
       expect(tabBar.role, entry.value);
@@ -33,38 +29,41 @@ void main() {
   });
 
   testWidgets('tab Kurir membuka dashboard kurir dari main', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: GreenLoopTheme.light,
-        home: const RoleNavigationPage(role: UserRole.courier),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(
+      theme: GreenLoopTheme.light,
+      home: const RoleNavigationPage(role: UserRole.courier),
+    ));
 
     expect(find.byType(CourierDashboardPage), findsOneWidget);
 
     await tester.tap(find.text('Rute'));
-    await pumpFrames(tester);
+    // Courier screens include a repeating floating animation.
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(CourierDashboardPage), findsOneWidget);
     expect(find.byType(ModulePlaceholderPage), findsNothing);
   });
 
   testWidgets('masuk demo membuka shell role yang dipilih', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: GreenLoopTheme.light,
-        home: const Scaffold(body: Center(child: DemoLoginButton())),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(
+      theme: GreenLoopTheme.light,
+      home: const Scaffold(body: Center(child: DemoLoginButton())),
+    ));
 
     await tester.tap(find.text('Masuk demo (tanpa backend)'));
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kurir'));
-    await pumpFrames(tester);
+    // The selected courier dashboard has a repeating animation, so wait for
+    // the route transition without waiting for all animations to stop.
+    for (var frame = 0;
+        frame < 15 && find.byType(RoleNavigationPage).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-    final page = tester.widget<RoleNavigationPage>(
-      find.byType(RoleNavigationPage),
-    );
+    final shell = find.byType(RoleNavigationPage);
+    expect(shell, findsOneWidget);
+    final page = tester.widget<RoleNavigationPage>(shell);
     expect(page.role, UserRole.courier);
   });
 

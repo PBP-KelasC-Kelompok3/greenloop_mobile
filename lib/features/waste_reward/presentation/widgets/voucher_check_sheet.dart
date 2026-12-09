@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -38,8 +40,12 @@ class _VoucherCodeFormatter extends TextInputFormatter {
   }
 }
 
-/// Form "Cek kode voucher": validasi format langsung saat mengetik, tombol
-/// aktif hanya bila format benar, lalu tampilkan status voucher dari server.
+/// Jeda setelah berhenti mengetik sebelum kode dicek otomatis ke server.
+const voucherAutoCheckDelay = Duration(milliseconds: 500);
+
+/// Form "Cek kode voucher": validasi format langsung saat mengetik. Begitu
+/// format benar dan pengguna berhenti mengetik [voucherAutoCheckDelay], kode
+/// dicek otomatis ke server (debounce); tombol tetap bisa dipakai manual.
 class VoucherCheckSheet extends StatefulWidget {
   const VoucherCheckSheet({required this.onCheck, super.key});
 
@@ -55,27 +61,59 @@ class _VoucherCheckSheetState extends State<VoucherCheckSheet> {
   bool _checking = false;
   String? _serverError;
   VoucherCheckResult? _result;
+  Timer? _debounce;
+
+  /// Nomor permintaan terakhir; jawaban permintaan lama diabaikan.
+  int _request = 0;
+
+  /// Kode yang terakhir dicek, agar kode yang sama tidak dicek ulang.
+  String? _checkedCode;
 
   bool get _valid => validateVoucherCode(_code.text) == null;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _code.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_checking || !(_formKey.currentState?.validate() ?? false)) return;
-    FocusScope.of(context).unfocus();
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    setState(() {
+      _serverError = null;
+      _result = null;
+      _checkedCode = null;
+      _checking = false;
+      _request++; // jawaban untuk kode sebelumnya sudah tidak relevan
+    });
+    if (validateVoucherCode(value) == null) {
+      _debounce = Timer(voucherAutoCheckDelay, () => _check(auto: true));
+    }
+  }
+
+  Future<void> _submit() => _check(auto: false);
+
+  Future<void> _check({required bool auto}) async {
+    _debounce?.cancel();
+    final code = _code.text.trim().toUpperCase();
+    // Cek otomatis tidak mengulang kode yang sama; tombol manual selalu boleh
+    // (mis. mencoba lagi setelah koneksi putus).
+    if (_checking || (auto && code == _checkedCode)) return;
+    if (auto ? !_valid : !(_formKey.currentState?.validate() ?? false)) return;
+    // Cek otomatis tidak menutup keyboard agar pengguna bisa lanjut mengetik.
+    if (!auto) FocusScope.of(context).unfocus();
+    final request = ++_request;
     setState(() {
       _checking = true;
       _serverError = null;
       _result = null;
     });
-    final outcome = await widget.onCheck(_code.text);
-    if (!mounted) return;
+    final outcome = await widget.onCheck(code);
+    if (!mounted || request != _request) return;
     setState(() {
       _checking = false;
+      _checkedCode = code;
       _result = outcome.result;
       _serverError = outcome.error;
     });
@@ -133,10 +171,7 @@ class _VoucherCheckSheetState extends State<VoucherCheckSheet> {
                   textInputAction: TextInputAction.done,
                   inputFormatters: [_VoucherCodeFormatter()],
                   validator: validateVoucherCode,
-                  onChanged: (_) => setState(() {
-                    _serverError = null;
-                    _result = null;
-                  }),
+                  onChanged: _onChanged,
                   onFieldSubmitted: (_) => _submit(),
                   style: rewardText(15, FontWeight.w600),
                   decoration: InputDecoration(
@@ -145,6 +180,17 @@ class _VoucherCheckSheetState extends State<VoucherCheckSheet> {
                     errorText: _serverError,
                     errorMaxLines: 3,
                     prefixIcon: const Icon(LucideIcons.ticket, size: 18),
+                    suffixIcon: _checking
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SizedBox(
+                              key: Key('voucher-auto-checking'),
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : null,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

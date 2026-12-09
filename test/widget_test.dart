@@ -23,8 +23,6 @@ import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dar
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'test_helpers.dart';
-
 class _FailingDeleteSessionCookieStore implements SessionCookieStore {
   final Map<SessionCookieName, String> values = {
     SessionCookieName.sessionId: 'saved-session',
@@ -152,6 +150,10 @@ Widget _logoutPageFor(String pageName, AuthService authService) =>
     };
 
 Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
+  final hasRepeatingAdminAnimation =
+      pageName == 'AdminDashboardPage' ||
+      pageName == 'AdminOverviewPage' ||
+      pageName == 'AdminProfilePage';
   final logoutButton = pageName == 'AdminDashboardPage'
       ? find.byTooltip('Keluar')
       : pageName == 'ConsumerProfilePage'
@@ -172,7 +174,11 @@ Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
       final scrollable = tester.state<ScrollableState>(scrollables.first);
       if (scrollable.position.hasContentDimensions) {
         scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
-        await pumpFrames(tester);
+        if (hasRepeatingAdminAnimation) {
+          await tester.pump(const Duration(milliseconds: 500));
+        } else {
+          await tester.pumpAndSettle();
+        }
       }
       if (logoutButton.evaluate().isNotEmpty) break;
     }
@@ -180,7 +186,11 @@ Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
   expect(logoutButton, findsOneWidget, reason: '$pageName logout control');
   await tester.ensureVisible(logoutButton);
   await tester.tap(logoutButton);
-  await pumpFrames(tester);
+  if (hasRepeatingAdminAnimation) {
+    await tester.pump(const Duration(milliseconds: 500));
+  } else {
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _runBrowserManagedLogout(
@@ -200,16 +210,14 @@ Future<void> _runBrowserManagedLogout(
   );
   await tester.ensureVisible(find.text('Keluar'));
   await tester.tap(find.text('Keluar'));
-  await pumpFrames(tester);
-  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Keluar'),
-      ),
-    );
-    await pumpFrames(tester);
-  }
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Keluar'),
+    ),
+  );
+  await tester.pumpAndSettle();
 
   expect(find.byType(WelcomePage), findsOneWidget);
   expect(authService.isAuthenticated, isFalse);
@@ -219,9 +227,19 @@ Future<void> _runBrowserManagedLogout(
 
 void main() {
   testWidgets('onboarding opens login and mitra registration', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const GreenLoopApp());
-    await tester.pump(const Duration(seconds: 3));
-    await pumpFrames(tester);
+
+    for (var frame = 0;
+        frame < 30 &&
+            find.text('Ubah Limbah Organik Jadi Sabun yang Bermakna')
+                .evaluate()
+                .isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(
       find.text('Ubah Limbah Organik Jadi Sabun yang Bermakna'),
@@ -231,18 +249,18 @@ void main() {
     final loginButton = find.text('Masuk');
     await tester.ensureVisible(loginButton);
     await tester.tap(loginButton);
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text('Masuk ke GreenLoop'), findsOneWidget);
     expect(find.byKey(const Key('login-email')), findsOneWidget);
 
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
 
     final registerButton = find.text('Daftar Akun');
     await tester.ensureVisible(registerButton);
     await tester.tap(registerButton);
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text('Daftar Akun'), findsOneWidget);
     expect(find.text('Daftar sebagai Mitra'), findsOneWidget);
@@ -262,7 +280,7 @@ void main() {
 
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text('Username wajib diisi.'), findsOneWidget);
     expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);
@@ -371,7 +389,12 @@ void main() {
       return http.Response('Not found', 404);
     });
 
-    final authService = AuthService(apiClient: ApiClient(client: mockClient));
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: mockClient,
+        cookieStore: MemorySessionCookieStore(),
+      ),
+    );
 
     await tester.pumpWidget(
       MaterialApp(home: LoginPage(authService: authService)),
@@ -384,11 +407,19 @@ void main() {
     );
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
-    await pumpFrames(tester);
+    for (var frame = 0;
+        frame < 20 && find.byType(RoleNavigationPage).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // Let the outgoing login route finish its transition after the role shell
+    // has been inserted; the courier dashboard itself animates continuously.
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(LoginPage), findsNothing);
     expect(find.byType(RoleNavigationPage), findsOneWidget);
     expect(find.text('Halo, Budi'), findsOneWidget);
+    expect(find.text('Kurir GreenLoop'), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Rute'), findsOneWidget);
     expect(find.text('Rekap'), findsOneWidget);
@@ -497,22 +528,20 @@ void main() {
       MaterialApp(home: RegisterPage(authService: authService)),
     );
 
-    await tester.enterText(
-      find.byKey(const Key('register-username')),
-      'newbie',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-email')),
-      'newbie@example.com',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-password1')),
-      'password123',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-password2')),
-      'password123',
-    );
+    for (final (key, value) in [
+      (const Key('register-username'), 'newbie'),
+      (const Key('register-email'), 'newbie@example.com'),
+      (const Key('register-password1'), 'password123'),
+      (const Key('register-password2'), 'password123'),
+    ]) {
+      final field = find.byKey(key);
+      await tester.scrollUntilVisible(
+        field,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(field, value);
+    }
 
     await tester.tap(find.byKey(const Key('register-submit')));
     await tester.pumpAndSettle();
@@ -852,28 +881,30 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: _logoutPageFor(pageName, authService)),
         );
-        await pumpFrames(tester);
-        await _tapLogoutOnPage(tester, pageName);
-
-        if (find.byType(AlertDialog).evaluate().isNotEmpty) {
-          await tester.tap(
-            find.descendant(
-              of: find.byType(AlertDialog),
-              matching: find.text('Keluar'),
-            ),
-          );
-          await pumpFrames(tester);
+        if (pageName == 'AdminDashboardPage' ||
+            pageName == 'AdminOverviewPage' ||
+            pageName == 'AdminProfilePage') {
+          // These dashboards include continuously floating decorative icons.
+          await tester.pump(const Duration(milliseconds: 500));
+        } else {
+          await tester.pumpAndSettle();
         }
+        await _tapLogoutOnPage(tester, pageName);
 
         expect(authService.currentUser, isNull);
         expect(authService.isAuthenticated, isFalse);
         expect(find.text(outcome.message), findsOneWidget);
-        if (pageName == 'AdminOverviewPage' ||
-            pageName == 'AdminDashboardPage') {
-          expect(find.byType(LoginPage), findsOneWidget);
-        } else {
-          expect(find.byType(WelcomePage), findsOneWidget);
+        final destination =
+            pageName == 'AdminOverviewPage' ||
+                pageName == 'AdminDashboardPage'
+            ? find.byType(LoginPage)
+            : find.byType(WelcomePage);
+        for (var frame = 0;
+            frame < 20 && destination.evaluate().isEmpty;
+            frame++) {
+          await tester.pump(const Duration(milliseconds: 100));
         }
+        expect(destination, findsOneWidget);
         if (outcome.message !=
             'Logout berhasil. Sesi lokal dihapus dari perangkat.') {
           expect(
@@ -882,7 +913,7 @@ void main() {
           );
         }
         await tester.pumpWidget(const SizedBox.shrink());
-        await pumpFrames(tester);
+        await tester.pumpAndSettle();
         apiClient.close();
       }
     });
@@ -920,11 +951,20 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: WelcomePage(authService: authService)),
       );
-      await pumpFrames(tester);
+      // CourierDashboardPage contains a continuously animated greeting, so
+      // pump through the session check and route transition without waiting
+      // for every animation in the destination page to stop.
+      for (var frame = 0;
+          frame < 20 && find.byType(RoleNavigationPage).evaluate().isEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(WelcomePage), findsNothing);
       expect(find.byType(RoleNavigationPage), findsOneWidget);
       expect(find.text('Halo, Budi'), findsOneWidget);
+      expect(find.text('Kurir GreenLoop'), findsOneWidget);
     },
   );
 
@@ -1001,7 +1041,7 @@ void main() {
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(
       find.textContaining(
-        'Sesi lama mungkin masih tersimpan di perangkat dan dapat muncul kembali',
+        'Sesi lama mungkin masih tersimpan di perangkat. Coba periksa lagi atau masuk kembali.',
       ),
       findsOneWidget,
     );

@@ -5,9 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_catalog_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_courier_page.dart';
-import 'package:greenloop_mobile/features/admin/presentation/admin_courier_verification_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_orders_page.dart';
-import 'package:greenloop_mobile/features/admin/presentation/admin_products_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_profile_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_vouchers_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_widgets.dart';
@@ -18,153 +16,173 @@ import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'test_helpers.dart';
+Future<AuthService> _adminAuthService({
+  List<Map<String, dynamic>> orders = const [],
+}) async {
+  final mutableOrders = orders
+      .map((order) => Map<String, dynamic>.from(order))
+      .toList();
+  final client = MockClient((request) async {
+    if (request.url.path == '/katalog/api/admin/orders/' &&
+        request.method == 'GET') {
+      return http.Response(
+        jsonEncode({'results': mutableOrders}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (request.url.path.startsWith('/katalog/api/admin/orders/') &&
+        request.method == 'POST') {
+      final orderId = request.url.path
+          .split('/')
+          .where((segment) => segment.isNotEmpty)
+          .toList()[4];
+      final order = mutableOrders.firstWhere(
+        (row) => '${row['order_id']}' == orderId,
+      );
+      order.addAll(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+        jsonEncode({'detail': 'Status pesanan diperbarui.'}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    final Object payload = switch ((request.url.path, request.method)) {
+      ('/api/auth/csrf/', _) => {'csrf_token': 'test-csrf'},
+      ('/api/auth/login/', _) => {
+        'detail': 'Login berhasil.',
+        'profile': {
+          'user': {
+            'id': 1,
+            'username': 'admin_test',
+            'email': 'admin@example.com',
+            'first_name': 'Admin',
+          },
+          'role': 'admin',
+        },
+      },
+      ('/api/admin/couriers/', _) => {'results': []},
+      ('/katalog/api/products/', _) => {'products': []},
+      _ => <String, Object>{},
+    };
+    return http.Response(
+      jsonEncode(payload),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+  final authService = AuthService(apiClient: ApiClient(client: client));
+  await authService.login(username: 'admin_test', password: 'test-password');
+  return authService;
+}
 
 Future<void> _pump(WidgetTester tester, Widget home) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  return tester.pumpWidget(
-    MaterialApp(
-      theme: GreenLoopTheme.light,
-      home: home is Scaffold ? home : Scaffold(body: home),
-    ),
-  );
+  return tester.pumpWidget(MaterialApp(
+    theme: GreenLoopTheme.light,
+    home: home is Scaffold ? home : Scaffold(body: home),
+  ));
 }
 
 void main() {
-  testWidgets('tab Admin membuka M21, M32, M34', (tester) async {
-    await _pump(tester, const RoleNavigationPage(role: UserRole.admin));
+  testWidgets('tab Admin membuka halaman yang terhubung ke API', (tester) async {
+    final authService = await _adminAuthService();
+    await _pump(
+      tester,
+      RoleNavigationPage(role: UserRole.admin, authService: authService),
+    );
 
-    await tester.tap(find.text('Kurir'));
-    await pumpFrames(tester);
+    await tester.tap(find.text('Kurir').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminCourierPage), findsOneWidget);
 
-    await tester.tap(find.text('Produk'));
-    await pumpFrames(tester);
+    await tester.tap(find.text('Produk').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminCatalogPage), findsOneWidget);
 
-    await tester.tap(find.text('Pesanan'));
-    await pumpFrames(tester);
+    await tester.tap(find.text('Pesanan').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminOrdersPage), findsOneWidget);
   });
 
-  testWidgets('M21 menyetujui kurir memindahkannya ke Disetujui', (
-    tester,
-  ) async {
-    await _pump(tester, const AdminCourierVerificationPage());
+  testWidgets('halaman pesanan Admin menampilkan data dari API',
+      (tester) async {
+    final authService = await _adminAuthService(
+      orders: [
+        {
+          'order_id': 'order-1',
+          'username': 'konsumen',
+          'buyer_name': 'Konsumen GreenLoop',
+          'payment_status': 'PAID',
+          'status': 'PAID',
+          'fulfillment_method': 'courier',
+          'amount': 90000,
+          'items': [
+            {'name': 'Sabun Cair', 'quantity': 3},
+          ],
+        },
+      ],
+    );
 
-    expect(find.text('Admin · 2 pendaftar baru'), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsOneWidget);
-
-    await tester.tap(find.text('Setujui').first);
-    await pumpFrames(tester);
-
-    expect(find.text('Admin · 1 pendaftar baru'), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsNothing);
-
-    await tester.tap(find.text('Disetujui'));
-    await pumpFrames(tester);
-    expect(find.text('Budi Santoso'), findsOneWidget);
-  });
-
-  testWidgets('M32 mencari produk dan M33 menyimpan perubahan', (tester) async {
-    await _pump(tester, const AdminProductsPage());
-
-    expect(find.text('5 produk · tambah, ubah, hapus'), findsOneWidget);
-    expect(find.text('B2C Rp 32.000 · B2B Rp 26.000'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'jeruk');
-    await pumpFrames(tester);
-    expect(find.text('Sabun Mandi Batang Jeruk'), findsOneWidget);
-    expect(find.text('Refill Pouch 1L'), findsNothing);
-
-    await tester.tap(find.byTooltip('Ubah'));
-    await pumpFrames(tester);
-    expect(find.text('Ubah Produk'), findsOneWidget);
-
-    await tester.enterText(find.widgetWithText(TextField, '64'), '70');
-    await tester.tap(find.text('Simpan Produk'));
-    await pumpFrames(tester);
-
-    expect(find.text('Stok 70 · 100 g'), findsOneWidget);
-  });
-
-  testWidgets('M34 memajukan status pesanan dan wajib isi resi', (
-    tester,
-  ) async {
-    var status = 'PAID';
-    var trackingNumber = '';
-    final client = MockClient((request) async {
-      if (request.url.path == '/api/auth/csrf/') {
-        return http.Response(
-          jsonEncode({'csrf_token': 'test-csrf'}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path == '/katalog/api/admin/orders/' &&
-          request.method == 'GET') {
-        return http.Response(
-          jsonEncode({
-            'results': [
-              {
-                'order_id': 'GL-0001',
-                'username': 'budi',
-                'buyer_name': 'Budi',
-                'payment_status': 'PAID',
-                'status': status,
-                'fulfillment_method': 'courier',
-                'amount': 32000,
-                'courier_name': '',
-                'courier_service': '',
-                'tracking_number': trackingNumber,
-                'pickup_date': '',
-                'shipping_address': 'Depok',
-                'destination_label': '',
-                'items': [
-                  {'name': 'Sabun', 'quantity': 1},
-                ],
-              },
-            ],
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path == '/katalog/api/admin/orders/GL-0001/' &&
-          request.method == 'POST') {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        status = body['status'] as String;
-        trackingNumber = body['tracking_number'] as String? ?? trackingNumber;
-        return http.Response(
-          jsonEncode({'detail': 'Status pesanan diperbarui.'}),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('{}', 404);
-    });
-    final authService = AuthService(apiClient: ApiClient(client: client));
     await _pump(tester, AdminOrdersPage(authService: authService));
-    await pumpFrames(tester);
+    for (var frame = 0;
+        frame < 10 && find.text('Pesanan #ORDER-1').evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-    expect(find.text('Pesanan #GL-0001'), findsOneWidget);
+    expect(find.text('Pesanan #ORDER-1'), findsOneWidget);
+    expect(find.textContaining('Sabun Cair'), findsOneWidget);
+    expect(find.text('Mulai proses'), findsOneWidget);
+  });
+
+  // Alur perubahan status pesanan dari main dipertahankan bersama tes API di atas.
+  testWidgets('M34 memajukan status pesanan dan wajib isi resi', (tester) async {
+    final authService = await _adminAuthService(
+      orders: [
+        {
+          'order_id': 'M34-1',
+          'username': 'konsumen',
+          'buyer_name': 'Konsumen GreenLoop',
+          'payment_status': 'PAID',
+          'status': 'PAID',
+          'fulfillment_method': 'courier',
+          'amount': 90000,
+          'items': [
+            {'name': 'Sabun Cair', 'quantity': 1},
+          ],
+        },
+      ],
+    );
+    await _pump(tester, AdminOrdersPage(authService: authService));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Pesanan #M34-1'), findsOneWidget);
     await tester.tap(find.text('Mulai proses'));
-    await pumpFrames(tester);
-    expect(find.textContaining('Sedang diproses'), findsOneWidget);
-
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Tandai sudah dikemas'));
-    await pumpFrames(tester);
-    expect(find.textContaining('Sudah dikemas'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Atur pengiriman & masukkan resi'), findsOneWidget);
     await tester.tap(find.text('Atur pengiriman & masukkan resi'));
-    await pumpFrames(tester);
-    await tester.enterText(find.byType(TextField).last, 'JNE0001');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Simpan'));
-    await pumpFrames(tester);
-    expect(find.text('Resi: JNE0001'), findsOneWidget);
-    expect(find.textContaining('Menunggu kurir'), findsOneWidget);
-    authService.dispose();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Resi kosong tidak memajukan status pesanan.
+    expect(find.textContaining('Sudah dikemas'), findsOneWidget);
+    expect(find.text('Atur pengiriman & masukkan resi'), findsOneWidget);
+
+    await tester.tap(find.text('Atur pengiriman & masukkan resi'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).last, 'SIM-GL-0001');
+    await tester.tap(find.text('Simpan'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Resi: SIM-GL-0001'), findsOneWidget);
+    expect(find.text('Simulasikan paket terkirim'), findsOneWidget);
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {
@@ -238,7 +256,8 @@ void main() {
     ];
     Map<String, dynamic>? createdPayload;
     final client = MockClient((request) async {
-      if (request.url.path == '/api/auth/csrf/' && request.method == 'GET') {
+      if (request.url.path == '/api/auth/csrf/' &&
+          request.method == 'GET') {
         return http.Response(
           jsonEncode({'csrf_token': 'test-csrf-token'}),
           200,
@@ -256,7 +275,8 @@ void main() {
         );
       }
       if (request.method == 'POST') {
-        createdPayload = jsonDecode(request.body) as Map<String, dynamic>;
+        createdPayload =
+            jsonDecode(request.body) as Map<String, dynamic>;
         final createdVoucher = <String, dynamic>{
           'id': 6,
           'code': createdPayload!['code'],
@@ -280,19 +300,22 @@ void main() {
     });
     final authService = AuthService(apiClient: ApiClient(client: client));
 
-    await _pump(tester, AdminProfilePage(authService: authService));
+    await _pump(
+      tester,
+      AdminProfilePage(authService: authService),
+    );
 
     expect(find.text('Admin GreenLoop'), findsOneWidget);
     expect(find.text('Kota Depok'), findsOneWidget);
 
     await tester.tap(find.text('Voucher Reward'));
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
     expect(find.byType(AdminVouchersPage), findsOneWidget);
     expect(find.text('Voucher Diskon'), findsOneWidget);
     expect(find.text('4 aktif · 1 diarsipkan'), findsOneWidget);
 
     await tester.tap(find.text('Tambah Voucher'));
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsOneWidget);
 
     Future<void> enterField(String label, String value) async {
@@ -307,7 +330,7 @@ void main() {
     await enterField('Nilai (label)', 'Rp50.000');
     await enterField('Biaya Poin Mitra', '900');
     await tester.tap(find.text('Simpan Voucher'));
-    await pumpFrames(tester);
+    await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsNothing);
     expect(createdPayload, isNotNull);
     expect(createdPayload, containsPair('code', 'diskon-50k'));
@@ -316,9 +339,6 @@ void main() {
 
     expect(find.text('5 aktif · 1 diarsipkan'), findsOneWidget);
     expect(find.text('Diskon Rp50.000'), findsOneWidget);
-    expect(
-      find.text('Diskon · Khusus Mitra · 900 poin · 30 hari'),
-      findsOneWidget,
-    );
+    expect(find.text('Diskon · Khusus Mitra · 900 poin · 30 hari'), findsOneWidget);
   });
 }

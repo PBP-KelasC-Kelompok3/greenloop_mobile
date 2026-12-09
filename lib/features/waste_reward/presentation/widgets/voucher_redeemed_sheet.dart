@@ -7,6 +7,7 @@ import '../../../../shared/dummy/dummy_data.dart' show formatThousands;
 import '../../../../shared/theme/greenloop_theme.dart';
 import '../../data/reward_service.dart';
 import 'reward_common.dart';
+import 'reward_visuals.dart';
 
 // ---------------------------------------------------------------------------
 // M24 · Tukar Voucher Berhasil
@@ -49,7 +50,10 @@ class VoucherRedeemedSheet extends StatelessWidget {
             // Centang "meletup" masuk saat sheet muncul.
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 650),
+              duration: rewardMotion(
+                context,
+                const Duration(milliseconds: 650),
+              ),
               curve: Curves.elasticOut,
               builder: (context, scale, child) =>
                   Transform.scale(scale: scale, child: child),
