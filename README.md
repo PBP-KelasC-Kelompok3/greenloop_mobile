@@ -163,23 +163,23 @@ https://drive.google.com/drive/folders/1rZcoQpEc8-DRzMivd2Tp9TagSOJAZfYC?usp=sha
 
 ### Peran AI selama pengembangan
 
-Dalam mengembangkan GreenLoop, kami menggunakan AI generatif ChatGPT/Codex sebagai alat bantu, mirip teman diskusi saat mencari ide atau menghadapi masalah di kode. Kami menggunakannya untuk meminta penjelasan, membandingkan beberapa pendekatan, meninjau potongan kode, mencari kemungkinan penyebab error, dan mengeksplorasi perbaikan tampilan. AI membantu mempercepat proses belajar dan pemecahan masalah, tetapi tidak menggantikan pekerjaan maupun keputusan tim.
+Dalam mengembangkan GreenLoop, saya menggunakan AI generatif ChatGPT/Codex sebagai alat bantu, mirip teman diskusi saat mencari ide atau menghadapi masalah di kode. Saya menggunakannya untuk meminta penjelasan, membandingkan beberapa pendekatan, meninjau potongan kode, mencari kemungkinan penyebab error, dan mengeksplorasi perbaikan tampilan. AI membantu mempercepat proses belajar dan pemecahan masalah, tetapi tidak menggantikan pekerjaan maupun keputusan tim.
 
-Penggunaan AI dilakukan secara bertahap. Kami menjelaskan kebutuhan fitur atau masalah yang ditemukan, lalu meminta saran yang sesuai dengan struktur proyek GreenLoop. Jawaban AI kami jadikan bahan pertimbangan: kami baca, cocokkan dengan kode dan alur aplikasi, lalu menyesuaikannya sebelum diterapkan. Tidak semua saran langsung digunakan. Jika hasilnya tidak cocok dengan kebutuhan, aturan proyek, atau perilaku halaman yang sebenarnya, hasil tersebut kami ubah atau tinggalkan.
+Penggunaan AI dilakukan secara bertahap. Saya menjelaskan kebutuhan fitur atau masalah yang ditemukan, lalu meminta saran yang sesuai dengan struktur proyek GreenLoop. Jawaban AI saya jadikan bahan pertimbangan: saya baca, cocokkan dengan kode dan alur aplikasi, lalu menyesuaikannya sebelum diterapkan. Tidak semua saran langsung digunakan. Jika hasilnya tidak cocok dengan kebutuhan, aturan proyek, atau perilaku halaman yang sebenarnya, hasil tersebut saya ubah atau tinggalkan.
 
 ### Modul Filza yang mendapat bantuan AI
 
-| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan tim |
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan |
 |---|---|---|
 | **Mitra** | Membantu meninjau susunan dashboard, kartu pengajuan dan riwayat penjemputan, informasi status, reward, serta navigasi. AI juga membantu mengevaluasi ukuran teks, jarak, dan tata letak agar tampilannya tetap nyaman di berbagai ukuran layar. | Alur pengajuan pickup, aturan status, data poin, dan keputusan desain akhir mengikuti kebutuhan GreenLoop dan implementasi backend. |
 | **Konsumen** | Membantu mengevaluasi tampilan beranda, katalog, keranjang, pesanan, pelacakan, dan profil. Saran AI digunakan untuk merapikan hierarki informasi, konsistensi antarlayar, dan adaptasi tampilan pada ponsel maupun layar yang lebih lebar. | Isi katalog, harga, stok, pembayaran, dan status pesanan bersumber dari aplikasi serta API; AI tidak membuat atau mengubah data transaksi. |
 | **Admin** | Membantu meninjau dashboard dan halaman pengelolaan kurir, produk, pesanan, serta voucher. AI juga membantu menelusuri masalah pada navigasi, tampilan halaman, dan test, kemudian hasilnya dicocokkan dengan halaman yang benar-benar dipakai aplikasi. | Hak akses Admin, tindakan operasional, perubahan data, dan validasi yang dilakukan aplikasi tetap mengikuti kode serta API GreenLoop. |
 
-Beberapa contoh permintaan yang kami berikan adalah meminta saran agar tampilan tidak berantakan di layar lebar, mencari penyebab sebuah halaman tidak selesai dimuat, dan memahami mengapa test widget mengalami *timeout*.
+Beberapa contoh permintaan yang saya berikan adalah meminta saran agar tampilan tidak berantakan di layar lebar, mencari penyebab sebuah halaman tidak selesai dimuat, dan memahami mengapa test widget mengalami *timeout*.
 
 ### Pemeriksaan dan batas penggunaan
 
-AI dapat memberikan jawaban yang keliru, usang, atau tidak sesuai dengan konteks proyek. Karena itu, saran dan kode yang dihasilkan tidak kami anggap benar hanya karena terlihat meyakinkan. Kami meninjaunya terhadap struktur file, alur navigasi, kontrak API, serta perilaku halaman GreenLoop. Test membantu kami memeriksa dampak perubahan; jika ada test yang gagal, penyebabnya perlu ditelusuri sebelum perubahan dianggap selesai.
+AI dapat memberikan jawaban yang keliru, usang, atau tidak sesuai dengan konteks proyek. Karena itu, saran dan kode yang dihasilkan tidak saya anggap benar hanya karena terlihat meyakinkan. Saya meninjaunya terhadap struktur file, alur navigasi, kontrak API, serta perilaku halaman GreenLoop. Test membantu saya memeriksa dampak perubahan; jika ada test yang gagal, penyebabnya perlu ditelusuri sebelum perubahan dianggap selesai.
 
 AI digunakan selama proses pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak memakai model AI untuk menjawab pengguna atau mengambil keputusan operasional. Persetujuan pickup, perhitungan poin, harga dan stok, status pesanan, serta konfirmasi pembayaran mengikuti aturan aplikasi dan data dari backend. Tanggung jawab atas kode, integrasi, pengujian, dan keputusan akhir tetap berada pada tim pengembang GreenLoop.
 
