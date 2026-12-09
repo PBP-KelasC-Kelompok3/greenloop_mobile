@@ -824,6 +824,8 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   bool _loading = true;
   String? _error;
   String _category = 'Semua';
+  String _sort = 'popular';
+  bool _favoritesOnly = false;
 
   @override
   void initState() {
@@ -845,7 +847,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
     });
     try {
       final results = await Future.wait([
-        _service.products(search: _search.text),
+        _service.products(search: _search.text, sort: _sort),
         _service.cart(),
       ]);
       if (!mounted) return;
@@ -891,6 +893,15 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
 
+  Future<void> _toggleFavorite(ShopProduct product) async {
+    try {
+      await _service.toggleFavorite(product.id);
+      await _load();
+    } catch (e) {
+      if (mounted) _message('$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final categories = <String>{
@@ -900,6 +911,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
     final visibleProducts = _category == 'Semua'
         ? _products
         : _products.where((product) => product.category == _category).toList();
+    final filteredProducts = _favoritesOnly
+        ? visibleProducts.where((product) => product.isFavorited).toList()
+        : visibleProducts;
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
       appBar: AppBar(
@@ -1015,6 +1029,54 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                   .toList(),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Favorit', style: TextStyle(fontSize: 10)),
+                  avatar: const Icon(Icons.favorite, size: 14),
+                  selected: _favoritesOnly,
+                  onSelected: (value) => setState(() => _favoritesOnly = value),
+                  visualDensity: VisualDensity.compact,
+                  showCheckmark: false,
+                ),
+                const Spacer(),
+                const Text('Urutkan', style: TextStyle(fontSize: 10)),
+                const SizedBox(width: 6),
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _sort,
+                    isDense: true,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: GreenLoopColors.ink,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'popular',
+                        child: Text('Nama produk'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'favorites',
+                        child: Text('Paling difavoritkan'),
+                      ),
+                      DropdownMenuItem(value: 'sold', child: Text('Terlaris')),
+                      DropdownMenuItem(
+                        value: 'rating',
+                        child: Text('Rating tertinggi'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _sort = value);
+                      _load();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
           Container(
             margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1056,7 +1118,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
-                    child: visibleProducts.isEmpty
+                    child: filteredProducts.isEmpty
                         ? ListView(
                             children: [
                               const SizedBox(height: 70),
@@ -1080,28 +1142,35 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                   14,
                                   14,
                                 ),
-                                gridDelegate:
+                            gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 12,
                                       mainAxisSpacing: 12,
                                       childAspectRatio: columns >= 3 ? .9 : .83,
                                     ),
-                                itemCount: visibleProducts.length,
+                                itemCount: filteredProducts.length,
                                 itemBuilder: (context, index) {
-                                  final product = visibleProducts[index];
+                                  final product = filteredProducts[index];
                                   return _ProductCard(
                                     product: product,
+                                    onFavorite: () => _toggleFavorite(product),
                                     onOpen: () => showModalBottomSheet<void>(
                                       context: context,
                                       isScrollControlled: true,
                                       backgroundColor: Colors.transparent,
                                       builder: (_) => _ProductDetail(
                                         product: product,
-                                        service: _service,
-                                        onAdd: (quantity) async {
-                                          Navigator.pop(context);
-                                          await _add(product, quantity: quantity);
+                                        onOpen: () => showModalBottomSheet<void>(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          backgroundColor: Colors.transparent,
+                                          builder: (_) => _ProductDetail(
+                                            product: product,
+                                            service: _service,
+                                            onAdd: (quantity) async {
+                                              Navigator.pop(context);
+                                              await _add(product, quantity: quantity);
                                         },
                                       ),
                                     ),
@@ -3260,9 +3329,11 @@ class _ProductCard extends StatelessWidget {
     required this.product,
     required this.onOpen,
     required this.onAdd,
+    required this.onFavorite,
   });
   final ShopProduct product;
   final VoidCallback onOpen, onAdd;
+  final VoidCallback onFavorite;
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onOpen,
@@ -3274,14 +3345,41 @@ class _ProductCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Container(
-              width: double.infinity,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: GreenLoopColors.mint,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: _ProductImage(url: product.imageUrl, size: 78),
+            child: Stack(
+              children: [
+                Container(
+                  width: double.infinity,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: GreenLoopColors.mint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _ProductImage(url: product.imageUrl, size: 78),
+                ),
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: IconButton(
+                    tooltip: product.isFavorited
+                        ? 'Hapus dari favorit'
+                        : 'Tambah ke favorit',
+                    onPressed: onFavorite,
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: .9),
+                    ),
+                    icon: Icon(
+                      product.isFavorited
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      size: 18,
+                      color: product.isFavorited
+                          ? Colors.red
+                          : GreenLoopColors.muted,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 5),
@@ -3308,6 +3406,12 @@ class _ProductCard extends StatelessWidget {
           Text(
             _money(product.priceB2c ?? product.price),
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+          ),
+          Text(
+            '${product.ratingCount > 0 ? '★ ${product.averageRating.toStringAsFixed(1)} · ${product.ratingCount} ulasan' : 'Belum ada rating'}  ·  ${product.soldCount} terjual  ·  ♥ ${product.favoriteCount}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 8, color: GreenLoopColors.muted),
           ),
           if (product.priceB2b != null)
             Text(
