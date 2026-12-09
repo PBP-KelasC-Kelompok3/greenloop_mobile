@@ -19,7 +19,7 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.text('0 dari 1 titik selesai · Depok'), findsOneWidget);
-    expect(find.text('Berikutnya ·'), findsOneWidget);
+    expect(find.text('Berikutnya · 08.00–10.00'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) => widget is CustomPaint && widget.painter != null,
