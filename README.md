@@ -124,6 +124,12 @@ PWS: https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id/
 
 Untuk Checkpoint 1, deployment menampilkan Django rocket page.
 
+### APK Android
+
+Build APK rilis otomatis berjalan melalui GitHub Actions setelah ada push ke `main`. Setelah workflow berhasil, APK dapat diunduh dari [rilis GreenLoop terbaru](https://github.com/PBP-KelasC-Kelompok3/greenloop_mobile/releases/latest/download/GreenLoop.apk).
+
+Workflow membutuhkan repository secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`, dan `API_URL`. `API_URL` harus berisi URL HTTPS backend Django produksi.
+
 ## 9. Figma
 
 Figma: https://www.figma.com/design/tN9rzbc7idULMRxVfqeJ7v/GreenLoop-Mobile-App?node-id=2-17&t=tdtTamFeKdA5jiMn-1
