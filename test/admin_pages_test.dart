@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/core/network/api_client.dart';
-import 'package:greenloop_mobile/features/admin/presentation/admin_courier_verification_page.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_catalog_page.dart';
+import 'package:greenloop_mobile/features/admin/presentation/admin_courier_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_orders_page.dart';
-import 'package:greenloop_mobile/features/admin/presentation/admin_products_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_profile_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_vouchers_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_widgets.dart';
@@ -27,62 +27,23 @@ Future<void> _pump(WidgetTester tester, Widget home) {
 }
 
 void main() {
-  testWidgets('tab Admin membuka M21, M32, M34', (tester) async {
+  testWidgets('tab Admin membuka Kurir, Produk, dan Pesanan', (tester) async {
     await _pump(tester, const RoleNavigationPage(role: UserRole.admin));
 
     await tester.tap(find.text('Kurir'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AdminCourierVerificationPage), findsOneWidget);
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminCourierPage), findsOneWidget);
 
     await tester.tap(find.text('Produk'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AdminProductsPage), findsOneWidget);
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AdminCatalogPage), findsOneWidget);
 
     await tester.tap(find.text('Pesanan'));
-    await tester.pumpAndSettle();
+    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AdminOrdersPage), findsOneWidget);
-  });
-
-  testWidgets('M21 menyetujui kurir memindahkannya ke Disetujui',
-      (tester) async {
-    await _pump(tester, const AdminCourierVerificationPage());
-
-    expect(find.text('Admin · 2 pendaftar baru'), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsOneWidget);
-
-    await tester.tap(find.text('Setujui').first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Admin · 1 pendaftar baru'), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsNothing);
-
-    await tester.tap(find.text('Disetujui'));
-    await tester.pumpAndSettle();
-    expect(find.text('Budi Santoso'), findsOneWidget);
-  });
-
-  testWidgets('M32 mencari produk dan M33 menyimpan perubahan',
-      (tester) async {
-    await _pump(tester, const AdminProductsPage());
-
-    expect(find.text('5 produk · tambah, ubah, hapus'), findsOneWidget);
-    expect(find.text('B2C Rp 32.000 · B2B Rp 26.000'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'jeruk');
-    await tester.pumpAndSettle();
-    expect(find.text('Sabun Mandi Batang Jeruk'), findsOneWidget);
-    expect(find.text('Refill Pouch 1L'), findsNothing);
-
-    await tester.tap(find.byTooltip('Ubah'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ubah Produk'), findsOneWidget);
-
-    await tester.enterText(
-        find.widgetWithText(TextField, '64'), '70');
-    await tester.tap(find.text('Simpan Produk'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Stok 70 · 100 g'), findsOneWidget);
   });
 
   testWidgets('M34 memajukan status pesanan dan wajib isi resi',

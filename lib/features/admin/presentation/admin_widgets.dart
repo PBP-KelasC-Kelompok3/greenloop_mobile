@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../shared/theme/greenloop_theme.dart';
-import '../data/admin_dummy.dart';
 
 /// Widget kecil yang dipakai beberapa layar Admin (M21, M32–M37).
 
@@ -148,77 +147,6 @@ class AdminSolidIconButton extends StatelessWidget {
   }
 }
 
-/// Thumbnail kemasan sabun: latar hijau muda, botol abu, label berwarna.
-class ProductThumb extends StatelessWidget {
-  const ProductThumb({required this.tint, this.size = 52, super.key});
-
-  final ProductTint tint;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = size / 52;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: const Color(0xFFDBEBD1),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: 21.84 * s,
-        height: 31.2 * s,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEDEDED),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        alignment: const Alignment(0, 0.25),
-        child: Container(
-          width: 17.68 * s,
-          height: 15.6 * s,
-          decoration: BoxDecoration(
-            color: tint == ProductTint.amber
-                ? GreenLoopColors.amber
-                : GreenLoopColors.green700,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Badge pil berwarna solid dengan teks putih ("Menunggu", "Dibayar").
-class SolidBadge extends StatelessWidget {
-  const SolidBadge({
-    required this.label,
-    required this.color,
-    this.horizontal = 8,
-    this.vertical = 3,
-    super.key,
-  });
-
-  final String label;
-  final Color color;
-  final double horizontal;
-  final double vertical;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: horizontal, vertical: vertical),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(label,
-          style: adminText(10, FontWeight.w600,
-              color: Colors.white, height: 1.2)),
-    );
-  }
-}
-
 /// Badge kecil 9px ("Lunas", "Aktif", "Menunggu").
 class TinyBadge extends StatelessWidget {
   const TinyBadge({
@@ -242,32 +170,6 @@ class TinyBadge extends StatelessWidget {
       ),
       child: Text(label,
           style: adminText(9, FontWeight.w600, color: foreground, height: 1.2)),
-    );
-  }
-}
-
-/// Baris "label ........ nilai" di kartu informasi.
-class AdminInfoRow extends StatelessWidget {
-  const AdminInfoRow({required this.label, required this.value, super.key});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label,
-            style: adminText(12, FontWeight.w400,
-                color: GreenLoopColors.textMuted)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(value,
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: adminText(12, FontWeight.w600)),
-        ),
-      ],
     );
   }
 }
