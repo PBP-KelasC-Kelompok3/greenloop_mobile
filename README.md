@@ -167,7 +167,7 @@ Dalam mengembangkan GreenLoop, kami menggunakan AI generatif ChatGPT/Codex sebag
 
 Penggunaan AI dilakukan secara bertahap. Kami menjelaskan kebutuhan fitur atau masalah yang ditemukan, lalu meminta saran yang sesuai dengan struktur proyek GreenLoop. Jawaban AI kami jadikan bahan pertimbangan: kami baca, cocokkan dengan kode dan alur aplikasi, lalu menyesuaikannya sebelum diterapkan. Tidak semua saran langsung digunakan. Jika hasilnya tidak cocok dengan kebutuhan, aturan proyek, atau perilaku halaman yang sebenarnya, hasil tersebut kami ubah atau tinggalkan.
 
-### Modul yang mendapat bantuan AI
+### Modul Filza yang mendapat bantuan AI
 
 | Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan tim |
 |---|---|---|
