@@ -12,6 +12,7 @@ import 'package:greenloop_mobile/features/home/presentation/role_navigation_page
 import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/waste_reward_page.dart';
+import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/owned_voucher_card.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/voucher_check_sheet.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
@@ -675,6 +676,54 @@ void main() {
     );
   });
 
+  testWidgets('form cek kode mengecek otomatis setelah berhenti mengetik', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()
+      ..checkResponses = {
+        'GLV-8FQ2ABCD': (
+          200,
+          {
+            'status': 'active',
+            'detail': 'Voucher aktif dan bisa dipakai saat checkout.',
+            'voucher': {
+              'id': 3,
+              'code': 'GLV-8FQ2ABCD',
+              'title': 'Diskon Rp10.000',
+              'available': true,
+            },
+          },
+        ),
+      };
+    await _pumpReward(tester, backend);
+    await _scrollTo(tester, find.byKey(const Key('open-voucher-check')));
+    await tester.tap(find.byKey(const Key('open-voucher-check')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('voucher-code-field'));
+
+    // Format belum valid: tidak ada permintaan ke server.
+    await tester.enterText(field, 'GLV-8FQ2');
+    await tester.pump(const Duration(seconds: 1));
+    expect(backend.checkedCodes, isEmpty);
+
+    // Masih mengetik (belum lewat jeda): belum dicek.
+    await tester.enterText(field, 'GLV-8FQ2ABC');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(field, 'GLV-8FQ2ABCD');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(backend.checkedCodes, isEmpty);
+
+    // Berhenti mengetik: dicek sekali, otomatis.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(backend.checkedCodes, ['GLV-8FQ2ABCD']);
+    expect(find.byKey(const Key('voucher-check-result')), findsOneWidget);
+
+    // Kode yang sama tidak dicek ulang otomatis.
+    await tester.pump(const Duration(seconds: 1));
+    expect(backend.checkedCodes, ['GLV-8FQ2ABCD']);
+  });
+
   testWidgets('form cek kode menampilkan penolakan server di bawah kolom', (
     tester,
   ) async {
@@ -746,6 +795,84 @@ void main() {
     expect(find.text('25 Des 2026'), findsOneWidget);
   });
 
+  testWidgets('tap kartu voucher membalik kartu ke sisi kode besar', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    final back = find.byKey(const ValueKey('owned-voucher-back-7'));
+    await _scrollTo(tester, card);
+    final height = tester.getSize(card).height;
+
+    await tester.tap(card);
+    await tester.pump(OwnedVoucherCard.flipDuration ~/ 4);
+    expect(back, findsNothing, reason: 'masih setengah jalan memutar');
+    await tester.pumpAndSettle();
+
+    expect(back, findsOneWidget);
+    expect(tester.getSize(card).height, height, reason: 'tinggi tetap');
+    expect(find.byKey(const Key('voucher-detail-sheet')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('owned-voucher-detail-7')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voucher-detail-sheet')), findsOneWidget);
+
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(back, findsNothing);
+  });
+
+  testWidgets('sisi belakang kartu punya tombol salin kode', (tester) async {
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('owned-voucher-copy-7')));
+    await tester.pump();
+
+    final copy = calls.singleWhere((c) => c.method == 'Clipboard.setData');
+    expect((copy.arguments as Map)['text'], 'GLV-8FQ2ABCD');
+  });
+
+  testWidgets('animasi dikurangi: kartu langsung terbalik tanpa transisi', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+
+    await tester.tap(card);
+    // Satu frame tanpa jeda waktu: dengan animasi normal kartu belum terbalik.
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('owned-voucher-back-7')), findsOneWidget);
+  });
+
   group('tata letak responsif', () {
     for (final (name, size, wide) in [
       ('HP kecil 360x800', const Size(360, 800), false),
@@ -787,6 +914,41 @@ void main() {
       final points = tester.getTopLeft(find.text('Saldo tersedia'));
       expect(history.dx, greaterThan(points.dx + 300));
       expect(find.text('Setoran PK-0931 · 35,2 kg').hitTestable(), findsOne);
+    });
+
+    testWidgets('tablet: detail voucher tampil di panel samping', (
+      tester,
+    ) async {
+      await _pumpReward(
+        tester,
+        _FakeRewardBackend(),
+        size: const Size(1280, 800),
+      );
+      final card = find.byKey(const ValueKey('owned-voucher-7'));
+      await _scrollTo(tester, card);
+
+      await tester.fling(card, const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final panel = find.byKey(const Key('voucher-detail-panel'));
+      expect(panel, findsOneWidget);
+      expect(find.byKey(const Key('voucher-detail-sheet')), findsNothing);
+      expect(panel.hitTestable(), findsOneWidget, reason: 'panel tergulir');
+      expect(
+        tester.getTopLeft(panel).dx,
+        greaterThan(tester.getTopLeft(card).dx + 300),
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('25 Des 2026')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(of: panel, matching: find.text('Tutup')),
+      );
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
     });
 
     testWidgets('font sistem besar (1.3x) di HP kecil tanpa overflow', (

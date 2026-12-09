@@ -52,9 +52,17 @@ bool isRewardNetworkError(Object error) =>
     error is! ApiException || error.statusCode == 0;
 
 /// Pesan yang ditampilkan ke pengguna untuk sebuah error.
-String rewardErrorMessage(Object error) => isRewardNetworkError(error)
-    ? 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.'
-    : (error as ApiException).message;
+String rewardErrorMessage(Object error) {
+  if (isRewardNetworkError(error)) {
+    return 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+  }
+  final apiError = error as ApiException;
+  // 429 dari rate limit server (pesan bawaan DRF berbahasa Inggris).
+  if (apiError.statusCode == 429) {
+    return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+  }
+  return apiError.message;
+}
 
 /// State halaman Waste & Reward. Halaman hanya membaca state ini dan memanggil
 /// aksinya; semua akses ke [RewardService] lewat sini.

@@ -8,6 +8,11 @@ import '../../../../shared/theme/greenloop_theme.dart';
 /// Durasi animasi angka dan progres poin.
 const rewardValueAnimation = Duration(milliseconds: 600);
 
+/// [duration], atau nol bila pengguna menyalakan "kurangi animasi" di
+/// pengaturan aksesibilitas perangkat.
+Duration rewardMotion(BuildContext context, Duration duration) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
 /// Angka poin yang "berjalan" dari nilai lama ke nilai baru saat berubah
 /// (mis. setelah tukar voucher atau poin setoran masuk).
 class AnimatedPoints extends StatelessWidget {
@@ -18,12 +23,18 @@ class AnimatedPoints extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: value.toDouble()),
-      duration: rewardValueAnimation,
-      curve: Curves.easeOutCubic,
-      builder: (context, animated, _) =>
-          Text(formatThousands(animated.round()), style: style),
+    // Pembaca layar langsung membacakan nilai akhir, bukan angka transisi.
+    return Semantics(
+      label: '${formatThousands(value)} poin',
+      child: ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: value.toDouble()),
+          duration: rewardMotion(context, rewardValueAnimation),
+          curve: Curves.easeOutCubic,
+          builder: (context, animated, _) =>
+              Text(formatThousands(animated.round()), style: style),
+        ),
+      ),
     );
   }
 }
@@ -49,30 +60,37 @@ class LevelProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: progress.clamp(0, 100) / 100),
-      duration: rewardValueAnimation,
-      curve: Curves.easeOutCubic,
-      builder: (context, value, _) => SizedBox.square(
-        dimension: size,
-        child: CustomPaint(
-          painter: _RingPainter(
-            value: value,
-            strokeWidth: strokeWidth,
-            color: color,
-            trackColor: trackColor,
-          ),
-          child: Center(
-            child: FittedBox(
-              child: Padding(
-                padding: EdgeInsets.all(strokeWidth + 2),
-                child: Text(
-                  '${(value * 100).round()}%',
-                  key: const Key('level-ring-label'),
-                  style: GreenLoopTypography.style(
-                    13,
-                    FontWeight.w700,
-                    color: color,
+    final percent = progress.clamp(0, 100);
+    return Semantics(
+      label: 'Progres level',
+      value: '$percent persen',
+      child: ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: percent / 100),
+          duration: rewardMotion(context, rewardValueAnimation),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, _) => SizedBox.square(
+            dimension: size,
+            child: CustomPaint(
+              painter: _RingPainter(
+                value: value,
+                strokeWidth: strokeWidth,
+                color: color,
+                trackColor: trackColor,
+              ),
+              child: Center(
+                child: FittedBox(
+                  child: Padding(
+                    padding: EdgeInsets.all(strokeWidth + 2),
+                    child: Text(
+                      '${(value * 100).round()}%',
+                      key: const Key('level-ring-label'),
+                      style: GreenLoopTypography.style(
+                        13,
+                        FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -258,7 +276,20 @@ class _RewardSkeletonState extends State<RewardSkeleton>
   late final AnimationController _shimmer = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Kilau berulang dimatikan bila pengguna meminta animasi dikurangi.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shimmer
+        ..stop()
+        ..value = 0;
+    } else if (!_shimmer.isAnimating) {
+      _shimmer.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -278,7 +309,7 @@ class _RewardSkeletonState extends State<RewardSkeleton>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
+    final skeleton = AnimatedBuilder(
       animation: _shimmer,
       builder: (context, child) {
         final t = _shimmer.value * 3 - 1; // geser kilau dari kiri ke kanan
@@ -322,6 +353,11 @@ class _RewardSkeletonState extends State<RewardSkeleton>
           _block(70),
         ],
       ),
+    );
+    return Semantics(
+      label: 'Memuat data reward',
+      liveRegion: true,
+      child: ExcludeSemantics(child: skeleton),
     );
   }
 }
