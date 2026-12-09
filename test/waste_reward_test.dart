@@ -250,6 +250,7 @@ void main() {
       expect(find.text('1 kg terverifikasi = 5 Waste Points'), findsOneWidget);
       expect(find.text('2.430'), findsOneWidget);
       expect(find.text('Level Silver'), findsOneWidget);
+      expect(find.text('Berlaku 30 hari'), findsOneWidget);
       // Server belum mengirim membership: level dihitung dari saldo.
       expect(find.text('570 poin lagi ke Gold'), findsOneWidget);
       expect(find.text('Rp 10.000'), findsOneWidget);

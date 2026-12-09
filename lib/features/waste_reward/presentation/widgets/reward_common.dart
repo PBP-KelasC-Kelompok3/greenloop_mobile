@@ -46,6 +46,20 @@ void copyVoucherCode(BuildContext context, String code) {
 String voucherDisplayLabel(String title, String valueLabel) =>
     title.isNotEmpty ? title : valueLabel;
 
+/// Ringkasan masa berlaku katalog dari `valid_days` tiap voucher:
+/// "Berlaku 30 hari" bila sama semua, "Berlaku 14–30 hari" bila berbeda,
+/// null bila katalog kosong.
+String? voucherValidityLabel(Iterable<int> validDays) {
+  final days = validDays.where((d) => d > 0).toList();
+  if (days.isEmpty) return null;
+  days.sort();
+  final shortest = days.first;
+  final longest = days.last;
+  return shortest == longest
+      ? 'Berlaku $shortest hari'
+      : 'Berlaku $shortest–$longest hari';
+}
+
 class RewardSectionTitle extends StatelessWidget {
   const RewardSectionTitle({super.key, required this.title, this.trailing});
 

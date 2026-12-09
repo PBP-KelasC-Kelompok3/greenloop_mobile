@@ -294,17 +294,24 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
   /// Katalog voucher: geser horizontal di HP, grid di layar lebar.
   List<Widget> _catalogSection(RewardSummary summary, {bool grid = false}) {
     final vouchers = _controller.filteredVouchers;
+    // Masa berlaku diatur admin per voucher, jadi teksnya ikut data server.
+    final validity = voucherValidityLabel(
+      summary.vouchers.map((voucher) => voucher.validDays),
+    );
     return [
-      const RewardSectionTitle(
+      RewardSectionTitle(
         title: 'Tukar Poin jadi Voucher',
-        trailing: Text(
-          'Berlaku 30 hari',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: GreenLoopColors.textMuted,
-          ),
-        ),
+        trailing: validity == null
+            ? null
+            : Text(
+                validity,
+                key: const Key('voucher-validity'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: GreenLoopColors.textMuted,
+                ),
+              ),
       ),
       const SizedBox(height: 10),
       if (summary.vouchers.isNotEmpty) ...[
