@@ -126,6 +126,21 @@ RewardVoucherOffer _offer(RewardController controller) =>
     controller.summary!.vouchers.first;
 
 void main() {
+  test('429 dari rate limit server diterjemahkan ke pesan Indonesia', () {
+    expect(
+      rewardErrorMessage(
+        const ApiException(statusCode: 429, message: 'Request was throttled.'),
+      ),
+      'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
+    );
+    expect(
+      rewardErrorMessage(
+        const ApiException(statusCode: 409, message: 'Poin kurang.'),
+      ),
+      'Poin kurang.',
+    );
+  });
+
   group('load', () {
     test('initial → loading → success', () async {
       final server = _Server();

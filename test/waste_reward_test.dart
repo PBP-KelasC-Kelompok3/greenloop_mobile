@@ -675,6 +675,54 @@ void main() {
     );
   });
 
+  testWidgets('form cek kode mengecek otomatis setelah berhenti mengetik', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend()
+      ..checkResponses = {
+        'GLV-8FQ2ABCD': (
+          200,
+          {
+            'status': 'active',
+            'detail': 'Voucher aktif dan bisa dipakai saat checkout.',
+            'voucher': {
+              'id': 3,
+              'code': 'GLV-8FQ2ABCD',
+              'title': 'Diskon Rp10.000',
+              'available': true,
+            },
+          },
+        ),
+      };
+    await _pumpReward(tester, backend);
+    await _scrollTo(tester, find.byKey(const Key('open-voucher-check')));
+    await tester.tap(find.byKey(const Key('open-voucher-check')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('voucher-code-field'));
+
+    // Format belum valid: tidak ada permintaan ke server.
+    await tester.enterText(field, 'GLV-8FQ2');
+    await tester.pump(const Duration(seconds: 1));
+    expect(backend.checkedCodes, isEmpty);
+
+    // Masih mengetik (belum lewat jeda): belum dicek.
+    await tester.enterText(field, 'GLV-8FQ2ABC');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(field, 'GLV-8FQ2ABCD');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(backend.checkedCodes, isEmpty);
+
+    // Berhenti mengetik: dicek sekali, otomatis.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(backend.checkedCodes, ['GLV-8FQ2ABCD']);
+    expect(find.byKey(const Key('voucher-check-result')), findsOneWidget);
+
+    // Kode yang sama tidak dicek ulang otomatis.
+    await tester.pump(const Duration(seconds: 1));
+    expect(backend.checkedCodes, ['GLV-8FQ2ABCD']);
+  });
+
   testWidgets('form cek kode menampilkan penolakan server di bawah kolom', (
     tester,
   ) async {
