@@ -1097,19 +1097,22 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       ),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: SizedBox(
-              width: 54,
-              height: 54,
-              child: hasPhoto
-                  ? Image.network(
-                      photoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _pickupPhotoPlaceholder(),
-                    )
-                  : _pickupPhotoPlaceholder(),
+          GestureDetector(
+            onTap: hasPhoto ? () => _showFullPickupPhoto(photoUrl) : null,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: SizedBox(
+                width: 54,
+                height: 54,
+                child: hasPhoto
+                    ? Image.network(
+                        photoUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _pickupPhotoPlaceholder(),
+                      )
+                    : _pickupPhotoPlaceholder(),
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -1128,7 +1131,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 const SizedBox(height: 3),
                 Text(
                   hasPhoto
-                      ? 'Foto pengajuan yang diverifikasi admin'
+                      ? 'Ketuk foto untuk melihat ukuran penuh'
                       : 'Mitra belum mengunggah foto untuk pickup ini.',
                   style: const TextStyle(
                     color: _muted,
@@ -1140,6 +1143,58 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Buka foto pickup dalam layar penuh dan izinkan kurir memperbesar gambar.
+  void _showFullPickupPhoto(String photoUrl) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4,
+                child: SizedBox.expand(
+                  child: Image.network(
+                    photoUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) => const Center(
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white70,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: 'Tutup foto',
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                  color: Colors.white,
+                  iconSize: 30,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
