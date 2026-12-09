@@ -1013,7 +1013,11 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 FilterChip(
                   label: const Text('Favorit', style: TextStyle(fontSize: 10)),
@@ -1023,38 +1027,45 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                   visualDensity: VisualDensity.compact,
                   showCheckmark: false,
                 ),
-                const Spacer(),
-                const Text('Urutkan', style: TextStyle(fontSize: 10)),
-                const SizedBox(width: 6),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _sort,
-                    isDense: true,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: GreenLoopColors.ink,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Urutkan', style: TextStyle(fontSize: 10)),
+                    const SizedBox(width: 6),
+                    DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _sort,
+                        isDense: true,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: GreenLoopColors.ink,
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'popular',
+                            child: Text('Nama produk'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'favorites',
+                            child: Text('Paling difavoritkan'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'sold',
+                            child: Text('Terlaris'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'rating',
+                            child: Text('Rating tertinggi'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _sort = value);
+                          _load();
+                        },
+                      ),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'popular',
-                        child: Text('Nama produk'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'favorites',
-                        child: Text('Paling difavoritkan'),
-                      ),
-                      DropdownMenuItem(value: 'sold', child: Text('Terlaris')),
-                      DropdownMenuItem(
-                        value: 'rating',
-                        child: Text('Rating tertinggi'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _sort = value);
-                      _load();
-                    },
-                  ),
+                  ],
                 ),
               ],
             ),

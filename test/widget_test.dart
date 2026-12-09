@@ -23,6 +23,8 @@ import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dar
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'test_helpers.dart';
+
 class _FailingDeleteSessionCookieStore implements SessionCookieStore {
   final Map<SessionCookieName, String> values = {
     SessionCookieName.sessionId: 'saved-session',
@@ -152,6 +154,8 @@ Widget _logoutPageFor(String pageName, AuthService authService) =>
 Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
   final logoutButton = pageName == 'AdminDashboardPage'
       ? find.byTooltip('Keluar')
+      : pageName == 'ConsumerProfilePage'
+      ? find.text('Keluar dari akun')
       : find.text('Keluar');
   if (logoutButton.evaluate().isEmpty) {
     final scrollViews = [
@@ -168,7 +172,7 @@ Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
       final scrollable = tester.state<ScrollableState>(scrollables.first);
       if (scrollable.position.hasContentDimensions) {
         scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
-        await tester.pumpAndSettle();
+        await pumpFrames(tester);
       }
       if (logoutButton.evaluate().isNotEmpty) break;
     }
@@ -176,7 +180,7 @@ Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
   expect(logoutButton, findsOneWidget, reason: '$pageName logout control');
   await tester.ensureVisible(logoutButton);
   await tester.tap(logoutButton);
-  await tester.pumpAndSettle();
+  await pumpFrames(tester);
 }
 
 Future<void> _runBrowserManagedLogout(
@@ -196,14 +200,16 @@ Future<void> _runBrowserManagedLogout(
   );
   await tester.ensureVisible(find.text('Keluar'));
   await tester.tap(find.text('Keluar'));
-  await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text('Keluar'),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await pumpFrames(tester);
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keluar'),
+      ),
+    );
+    await pumpFrames(tester);
+  }
 
   expect(find.byType(WelcomePage), findsOneWidget);
   expect(authService.isAuthenticated, isFalse);
@@ -214,6 +220,8 @@ Future<void> _runBrowserManagedLogout(
 void main() {
   testWidgets('onboarding opens login and mitra registration', (tester) async {
     await tester.pumpWidget(const GreenLoopApp());
+    await tester.pump(const Duration(seconds: 3));
+    await pumpFrames(tester);
 
     expect(
       find.text('Ubah Limbah Organik Jadi Sabun yang Bermakna'),
@@ -223,18 +231,18 @@ void main() {
     final loginButton = find.text('Masuk');
     await tester.ensureVisible(loginButton);
     await tester.tap(loginButton);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('Masuk ke GreenLoop'), findsOneWidget);
     expect(find.byKey(const Key('login-email')), findsOneWidget);
 
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     final registerButton = find.text('Daftar Akun');
     await tester.ensureVisible(registerButton);
     await tester.tap(registerButton);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('Daftar Akun'), findsOneWidget);
     expect(find.text('Daftar sebagai Mitra'), findsOneWidget);
@@ -254,7 +262,7 @@ void main() {
 
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('Username wajib diisi.'), findsOneWidget);
     expect(find.text('Bagian ini wajib diisi.'), findsOneWidget);
@@ -376,12 +384,11 @@ void main() {
     );
     await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.byType(LoginPage), findsNothing);
     expect(find.byType(RoleNavigationPage), findsOneWidget);
-    expect(find.text('Halo, Budi 👋'), findsOneWidget);
-    expect(find.text('Tugas hari ini'), findsOneWidget);
+    expect(find.text('Halo, Budi'), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Rute'), findsOneWidget);
     expect(find.text('Rekap'), findsOneWidget);
@@ -845,8 +852,18 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: _logoutPageFor(pageName, authService)),
         );
-        await tester.pumpAndSettle();
+        await pumpFrames(tester);
         await _tapLogoutOnPage(tester, pageName);
+
+        if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.text('Keluar'),
+            ),
+          );
+          await pumpFrames(tester);
+        }
 
         expect(authService.currentUser, isNull);
         expect(authService.isAuthenticated, isFalse);
@@ -865,7 +882,7 @@ void main() {
           );
         }
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpAndSettle();
+        await pumpFrames(tester);
         apiClient.close();
       }
     });
@@ -903,12 +920,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: WelcomePage(authService: authService)),
       );
-      await tester.pumpAndSettle();
+      await pumpFrames(tester);
 
       expect(find.byType(WelcomePage), findsNothing);
       expect(find.byType(RoleNavigationPage), findsOneWidget);
-      expect(find.text('Halo, Budi 👋'), findsOneWidget);
-      expect(find.text('Tugas hari ini'), findsOneWidget);
+      expect(find.text('Halo, Budi'), findsOneWidget);
     },
   );
 

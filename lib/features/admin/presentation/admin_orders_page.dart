@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
@@ -121,7 +120,7 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
   }
 
   Future<String?> _askTracking(String current) async {
-    final controller = TextEditingController(text: current);
+    var trackingNumber = current;
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -136,10 +135,11 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
               'simulasi. Status ini bukan scan resmi JNE/J&T.',
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: controller,
+            TextFormField(
+              initialValue: current,
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
+              onChanged: (value) => trackingNumber = value,
               decoration: const InputDecoration(
                 labelText: 'Nomor resi (simulasi)',
                 hintText: 'Contoh: SIM-GL-0001',
@@ -153,13 +153,12 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            onPressed: () => Navigator.pop(context, trackingNumber.trim()),
             child: const Text('Simpan'),
           ),
         ],
       ),
     );
-    controller.dispose();
     return result?.trim();
   }
 
@@ -379,7 +378,8 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
               _StatusBadge(
-                label: '${adminEmojiForStatus(order.status)} ${_statusLabel(order.status)}',
+                label:
+                    '${adminEmojiForStatus(order.status)} ${_statusLabel(order.status)}',
                 status: order.status,
               ),
             ],

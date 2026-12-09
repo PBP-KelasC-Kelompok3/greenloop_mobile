@@ -20,7 +20,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _plateController = TextEditingController();
-  final _oldPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _profileFormKey = GlobalKey<FormState>();
@@ -28,7 +27,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
   String _vehicle = 'pickup_bak';
   bool _editingProfile = false;
   bool _changingPassword = false;
-  bool _showOldPassword = false;
   bool _showNewPassword = false;
   bool _showConfirmPassword = false;
   bool _saving = false;
@@ -90,7 +88,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     _usernameController.dispose();
     _emailController.dispose();
     _plateController.dispose();
-    _oldPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -140,9 +137,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       _validatePlate(_plateController.text) == null &&
       _vehicle.isNotEmpty;
 
-  // Semua kolom kata sandi wajib valid sebelum permintaan dikirim.
+  // Kata sandi baru dan konfirmasi harus valid sebelum permintaan dikirim.
   bool get _passwordValid =>
-      _oldPasswordController.text.isNotEmpty &&
       _validateNewPassword(_newPasswordController.text) == null &&
       _validatePasswordConfirmation(_confirmPasswordController.text) == null;
 
@@ -188,14 +184,11 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     return null;
   }
 
-  // Kata sandi baru harus cukup panjang dan berbeda dari kata sandi lama.
+  // Kata sandi baru harus cukup panjang; server mengecek agar tidak sama dengan sandi sebelumnya.
   String? _validateNewPassword(String? value) {
     final password = value ?? '';
     if (password.isEmpty) return 'Kata sandi baru wajib diisi.';
     if (password.length < 8) return 'Kata sandi minimal 8 karakter.';
-    if (password == _oldPasswordController.text) {
-      return 'Kata sandi baru harus berbeda dari kata sandi saat ini.';
-    }
     return null;
   }
 
@@ -239,13 +232,12 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     }
   }
 
-  // Kirim kata sandi lama dan baru setelah seluruh field lolos validasi.
+  // Kirim kata sandi baru setelah validasi dan konfirmasi lolos.
   Future<void> _savePassword() async {
     if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
       await widget.service.changePassword({
-        'old_password': _oldPasswordController.text,
         'new_password1': _newPasswordController.text,
         'new_password2': _confirmPasswordController.text,
       });
@@ -254,7 +246,6 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
         _changingPassword = false;
         _saving = false;
       });
-      _oldPasswordController.clear();
       _newPasswordController.clear();
       _confirmPasswordController.clear();
       _message('Kata sandi berhasil diganti.');
@@ -338,279 +329,303 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
         ? null
         : NetworkImage('${widget.authService.apiClient.baseUrl}$photoUrl');
     final approved = p['is_approved'] == true;
+    final media = MediaQuery.of(context);
+    final responsiveScale = (media.size.width / 390)
+        .clamp(0.92, 1.08)
+        .toDouble();
+    final platformScale = media.textScaler.scale(14) / 14;
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
+          child: MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(platformScale * responsiveScale),
+            ),
             child: _loading && _profile == null
-            ? const Center(child: CircularProgressIndicator(color: _green))
-            : _error != null && _profile == null
-            ? Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _CourierErrorRetryCard(message: _error!, onRetry: _load),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: _logout,
-                        child: const Text('Keluar dari akun'),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
-                children: [
-                  const Text(
-                    'Profil & Pengaturan',
-                    style: TextStyle(
-                      color: _ink,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (_loading) const LinearProgressIndicator(),
-                  if (_error != null)
-                    _CourierErrorRetryCard(message: _error!, onRetry: _load),
-                  _profileCard(
-                    child: Row(
+                ? const Center(child: CircularProgressIndicator(color: _green))
+                : _error != null && _profile == null
+                ? Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        GestureDetector(
-                          onTap: _photo,
-                          child: CircleAvatar(
-                            radius: 31,
-                            backgroundColor: _green,
-                            backgroundImage: photo,
-                            child: photo == null
-                                ? Text(
-                                    initials.isEmpty ? 'K' : initials,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
+                        _CourierErrorRetryCard(
+                          message: _error!,
+                          onRetry: _load,
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: _logout,
+                            child: const Text('Keluar dari akun'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+                    children: [
+                      const Text(
+                        'Profil & Pengaturan',
+                        style: TextStyle(
+                          color: _ink,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (_loading) const LinearProgressIndicator(),
+                      if (_error != null)
+                        _CourierErrorRetryCard(
+                          message: _error!,
+                          onRetry: _load,
+                        ),
+                      _profileCard(
+                        child: Row(
+                          children: [
+                            GestureDetector(
+                              onTap: _photo,
+                              child: CircleAvatar(
+                                radius: 31,
+                                backgroundColor: _green,
+                                backgroundImage: photo,
+                                child: photo == null
+                                    ? Text(
+                                        initials.isEmpty ? 'K' : initials,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 13),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    fullName,
+                                    style: TextStyle(
+                                      color: _ink,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.w800,
                                     ),
-                                  )
-                                : null,
-                          ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Kurir Lapangan · $_joinedLabel',
+                                    style: TextStyle(
+                                      color: _muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  if (approved)
+                                    const _VerifiedBadge()
+                                  else
+                                    const _ProfileBadge(
+                                      label: 'Menunggu verifikasi',
+                                      color: Color(0xFFF0A32F),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 13),
-                        Expanded(
+                      ),
+                      const SizedBox(height: 12),
+                      _profileCard(
+                        child: Column(
+                          children: [
+                            _profileInfo('Email', p['email']),
+                            _profileInfo('Plat Nomor', p['plate_number']),
+                            _profileInfo('Armada', p['vehicle_label']),
+                            _profileInfo(
+                              'Status',
+                              p['duty_label'],
+                              valueColor: _green,
+                              statusBadge: true,
+                              last: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Akun & Keamanan',
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      _securityExpansion(
+                        icon: Icons.person_outline,
+                        title: 'Edit Profil',
+                        subtitle: 'Nama, email, plat nomor, dan jenis armada',
+                        expanded: _editingProfile,
+                        onChanged: (value) =>
+                            setState(() => _editingProfile = value),
+                        child: Form(
+                          key: _profileFormKey,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                fullName,
-                                style: TextStyle(
+                              _profileInput(
+                                'Nama lengkap',
+                                _nameController,
+                                validator: _validateName,
+                              ),
+                              _profileInput(
+                                'Username',
+                                _usernameController,
+                                validator: _validateUsername,
+                              ),
+                              _profileInput(
+                                'Email',
+                                _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                validator: _validateEmail,
+                              ),
+                              _profileInput(
+                                'Plat nomor',
+                                _plateController,
+                                validator: _validatePlate,
+                              ),
+                              DropdownButtonFormField<String>(
+                                initialValue: _vehicle,
+                                decoration: _profileInputDecoration(
+                                  'Jenis armada',
+                                ),
+                                validator: (value) =>
+                                    value == null || value.isEmpty
+                                    ? 'Jenis armada wajib dipilih.'
+                                    : null,
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'pickup_bak',
+                                    child: Text(
+                                      'Pickup Bak',
+                                      style: TextStyle(
+                                        color: _ink,
+                                        fontFamily:
+                                            GreenLoopTypography.fontFamily,
+                                        fontSize: 13,
+                                        height: 1.3,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'motor_box',
+                                    child: Text(
+                                      'Motor Box',
+                                      style: TextStyle(
+                                        color: _ink,
+                                        fontFamily:
+                                            GreenLoopTypography.fontFamily,
+                                        fontSize: 13,
+                                        height: 1.3,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                style: const TextStyle(
+                                  fontFamily: GreenLoopTypography.fontFamily,
                                   color: _ink,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                onChanged: (value) => setState(
+                                  () => _vehicle = value ?? _vehicle,
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Kurir Lapangan · $_joinedLabel',
-                                style: TextStyle(color: _muted, fontSize: 12),
+                              const SizedBox(height: 12),
+                              _profileSubmit(
+                                'Simpan Perubahan',
+                                _saveProfile,
+                                enabled: _profileChanged && _profileValid,
                               ),
-                              const SizedBox(height: 6),
-                              if (approved)
-                                const _VerifiedBadge()
-                              else
-                                const _ProfileBadge(
-                                  label: 'Menunggu verifikasi',
-                                  color: Color(0xFFF0A32F),
-                                ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _profileCard(
-                    child: Column(
-                      children: [
-                        _profileInfo('Email', p['email']),
-                        _profileInfo('Plat Nomor', p['plate_number']),
-                        _profileInfo('Armada', p['vehicle_label']),
-                        _profileInfo(
-                          'Status',
-                          p['duty_label'],
-                          valueColor: _green,
-                          statusBadge: true,
-                          last: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Akun & Keamanan',
-                    style: TextStyle(
-                      color: _muted,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  _securityExpansion(
-                    icon: Icons.person_outline,
-                    title: 'Edit Profil',
-                    subtitle: 'Nama, email, plat nomor, dan jenis armada',
-                    expanded: _editingProfile,
-                    onChanged: (value) =>
-                        setState(() => _editingProfile = value),
-                    child: Form(
-                      key: _profileFormKey,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      child: Column(
-                        children: [
-                          _profileInput(
-                            'Nama lengkap',
-                            _nameController,
-                            validator: _validateName,
-                          ),
-                          _profileInput(
-                            'Username',
-                            _usernameController,
-                            validator: _validateUsername,
-                          ),
-                          _profileInput(
-                            'Email',
-                            _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            validator: _validateEmail,
-                          ),
-                          _profileInput(
-                            'Plat nomor',
-                            _plateController,
-                            validator: _validatePlate,
-                          ),
-                          DropdownButtonFormField<String>(
-                            initialValue: _vehicle,
-                            decoration: _profileInputDecoration('Jenis armada'),
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'Jenis armada wajib dipilih.'
-                                : null,
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'pickup_bak',
-                                child: Text(
-                                  'Pickup Bak',
-                                  style: TextStyle(
-                                    color: _ink,
-                                    fontFamily: GreenLoopTypography.fontFamily,
-                                    fontSize: 13,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w400,
-                                  ),
+                      ),
+                      const SizedBox(height: 8),
+                      _securityExpansion(
+                        icon: Icons.lock_outline,
+                        title: 'Ganti Kata Sandi',
+                        subtitle: 'Gunakan kata sandi yang kuat',
+                        expanded: _changingPassword,
+                        onChanged: (value) =>
+                            setState(() => _changingPassword = value),
+                        child: Form(
+                          key: _passwordFormKey,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          child: Column(
+                            children: [
+                              _passwordInput(
+                                'Kata sandi baru',
+                                _newPasswordController,
+                                validator: _validateNewPassword,
+                                visible: _showNewPassword,
+                                onToggle: () => setState(
+                                  () => _showNewPassword = !_showNewPassword,
                                 ),
                               ),
-                              DropdownMenuItem(
-                                value: 'motor_box',
-                                child: Text(
-                                  'Motor Box',
-                                  style: TextStyle(
-                                    color: _ink,
-                                    fontFamily: GreenLoopTypography.fontFamily,
-                                    fontSize: 13,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w400,
-                                  ),
+                              _passwordInput(
+                                'Ulangi kata sandi baru',
+                                _confirmPasswordController,
+                                validator: _validatePasswordConfirmation,
+                                visible: _showConfirmPassword,
+                                onToggle: () => setState(
+                                  () => _showConfirmPassword =
+                                      !_showConfirmPassword,
                                 ),
+                              ),
+                              const SizedBox(height: 12),
+                              _profileSubmit(
+                                'Ganti Kata Sandi',
+                                _savePassword,
+                                enabled: _passwordValid,
                               ),
                             ],
-                            style: const TextStyle(
-                              fontFamily: GreenLoopTypography.fontFamily,
-                              color: _ink,
-                              fontSize: 13,
-                              height: 1.3,
-                              fontWeight: FontWeight.w400,
-                            ),
-                            onChanged: (value) =>
-                                setState(() => _vehicle = value ?? _vehicle),
                           ),
-                          const SizedBox(height: 12),
-                          _profileSubmit(
-                            'Simpan Perubahan',
-                            _saveProfile,
-                            enabled: _profileChanged && _profileValid,
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _securityExpansion(
-                    icon: Icons.lock_outline,
-                    title: 'Ganti Kata Sandi',
-                    subtitle: 'Gunakan kata sandi yang kuat',
-                    expanded: _changingPassword,
-                    onChanged: (value) =>
-                        setState(() => _changingPassword = value),
-                    child: Form(
-                      key: _passwordFormKey,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      child: Column(
-                        children: [
-                          _passwordInput(
-                            'Kata sandi saat ini',
-                            _oldPasswordController,
-                            validator: (value) => value == null || value.isEmpty
-                                ? 'Kata sandi saat ini wajib diisi.'
-                                : null,
-                            visible: _showOldPassword,
-                            onToggle: () => setState(
-                              () => _showOldPassword = !_showOldPassword,
-                            ),
-                          ),
-                          _passwordInput(
-                            'Kata sandi baru',
-                            _newPasswordController,
-                            validator: _validateNewPassword,
-                            visible: _showNewPassword,
-                            onToggle: () => setState(
-                              () => _showNewPassword = !_showNewPassword,
-                            ),
-                          ),
-                          _passwordInput(
-                            'Ulangi kata sandi baru',
-                            _confirmPasswordController,
-                            validator: _validatePasswordConfirmation,
-                            visible: _showConfirmPassword,
-                            onToggle: () => setState(
-                              () =>
-                                  _showConfirmPassword = !_showConfirmPassword,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          _profileSubmit(
-                            'Ganti Kata Sandi',
-                            _savePassword,
-                            enabled: _passwordValid,
-                          ),
-                        ],
+                      const SizedBox(height: 14),
+                      DeleteAccountAction(
+                        authService: widget.authService,
+                        foregroundColor: _green,
+                        outlined: true,
                       ),
-                    ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _logout,
+                          icon: const Icon(Icons.logout, size: 18),
+                          label: const Text('Keluar'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: GreenLoopColors.red,
+                            side: BorderSide(color: GreenLoopColors.red),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  DeleteAccountAction(authService: widget.authService),
-                  TextButton.icon(
-                    onPressed: _logout,
-                    icon: const Icon(Icons.logout, size: 17),
-                    label: const Text('Keluar'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: GreenLoopColors.red,
-                    ),
-                  ),
-                ],
-              ),
           ),
         ),
       ),

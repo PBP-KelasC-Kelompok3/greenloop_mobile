@@ -38,12 +38,14 @@ class CourierDashboardPage extends StatefulWidget {
     required this.authService,
     this.mode = CourierPageMode.dashboard,
     this.onOpenRoute,
+    this.onOpenHistory,
     super.key,
   });
 
   final AuthService? authService;
   final CourierPageMode mode;
   final VoidCallback? onOpenRoute;
+  final VoidCallback? onOpenHistory;
 
   @override
   State<CourierDashboardPage> createState() => _CourierDashboardPageState();

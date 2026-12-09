@@ -268,8 +268,8 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                             children: [
                               Text(
                                 nextStop == null
-                                    ? 'Rute hari ini'
-                                    : 'Berikutnya ·',
+                                    ? 'Semua titik selesai'
+                                    : 'Berikutnya · ${nextStop.slot}',
                                 style: const TextStyle(
                                   color: Colors.white70,
                                   fontSize: 10,
@@ -277,7 +277,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                nextStop?.name ?? 'Semua pickup selesai',
+                                nextStop == null
+                                    ? 'Kerja bagus hari ini!'
+                                    : nextStop.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -291,7 +293,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
-                          onPressed: widget.onOpenRoute,
+                          onPressed: nextStop == null
+                              ? widget.onOpenHistory
+                              : widget.onOpenRoute,
                           style: FilledButton.styleFrom(
                             backgroundColor: _accent,
                             foregroundColor: _darkGreen,
@@ -301,9 +305,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                               borderRadius: BorderRadius.circular(13),
                             ),
                           ),
-                          child: const Text(
-                            'Buka Rute',
-                            style: TextStyle(
+                          child: Text(
+                            nextStop == null ? 'Riwayat' : 'Buka Rute',
+                            style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                             ),
@@ -695,15 +699,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             radius: 16,
             backgroundColor: isCurrent
                 ? const Color(0xFF2864F0)
-                : stop.isDone ? const Color(0xFFEAF5EC) : const Color(0xFFFFF2DF),
-            child: isCurrent
-                ? const _CourierFloatEmoji(emoji: '\u{1F69A}', fontSize: 16, amplitude: 2)
-                : stop.isDone
-                    ? const Text('\u{2728}', style: TextStyle(fontSize: 14))
-                    : Text(
-                        '${index + 1}',
-                        style: const TextStyle(color: _darkGreen, fontSize: 12, fontWeight: FontWeight.w800),
-                      ),
+                : const Color(0xFFEAF5EC),
+            child: Text(
+              '${index + 1}',
+              style: TextStyle(
+                color: isCurrent ? Colors.white : _darkGreen,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -736,7 +740,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Text(
-              '${_courierStatusEmoji(label)} $label',
+              label,
               style: TextStyle(
                 color: pillText,
                 fontSize: 10,

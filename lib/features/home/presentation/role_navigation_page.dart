@@ -162,6 +162,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         return CourierDashboardPage(
           authService: widget.authService,
           onOpenRoute: () => _selectTabLabel('Rute'),
+          onOpenHistory: () => _selectTabLabel('Riwayat'),
         );
       case (GLTabRole.kurir, 'Rute'):
         return CourierDashboardPage(
@@ -325,12 +326,13 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
             ? adminContentWidth
             : 1100.0;
         final useSideNavigation =
-            constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
+            constraints.maxWidth >= GLResponsiveBreakpoints.desktop &&
+            _tabRole != GLTabRole.kurir;
         final selectedPage = SafeArea(
           bottom: false,
           child: _selectedPage(),
         );
-        final pageBody = isWide
+        final pageBody = isWide && _tabRole != GLTabRole.kurir
             ? SizedBox.expand(
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -377,7 +379,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
               : pageBody,
           bottomNavigationBar: useSideNavigation
               ? null
-              : isWide
+              : isWide && _tabRole != GLTabRole.kurir
               ? ColoredBox(
                   color: Colors.white,
                   child: Align(

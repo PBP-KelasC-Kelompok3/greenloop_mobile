@@ -86,18 +86,9 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
           ),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('\u{2696}\u{FE0F}', style: TextStyle(fontSize: 18)),
-                  const SizedBox(width: 7),
-                  const Text(
-                    'Berat Aktual Timbangan',
-                    style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(width: 6),
-                  const _CourierSecondaryFloatEmoji(emoji: '\u{1F4A7}', size: 17),
-                ],
+              const Text(
+                'Berat Aktual Timbangan',
+                style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               Row(
@@ -176,7 +167,7 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
             borderRadius: BorderRadius.circular(15),
           ),
           child: Text(
-            'Mitra mendapat +${(_weight * 5).round()} poin · 5 poin/kg',
+            'Mitra mendapat +${(_weight * 5).floor()} poin · 5 poin/kg',
             style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
           ),
         ),

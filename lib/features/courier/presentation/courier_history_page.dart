@@ -204,7 +204,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      '${_courierSecondaryEmoji(entry.$1)} ${entry.$2}',
+                                      entry.$2,
                                       style: TextStyle(
                                         color: _filter == entry.$1
                                             ? Colors.white
@@ -439,7 +439,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
           ),
           const SizedBox(width: 6),
           Text(
-            '${_courierSecondaryEmoji(status)} $status',
+            status,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

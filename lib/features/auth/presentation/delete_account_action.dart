@@ -6,9 +6,16 @@ import 'auth_pages.dart' show WelcomePage;
 
 /// Destructive account-deactivation action shared by the role profile pages.
 class DeleteAccountAction extends StatelessWidget {
-  const DeleteAccountAction({required this.authService, super.key});
+  const DeleteAccountAction({
+    required this.authService,
+    this.foregroundColor = const Color(0xFFB3261E),
+    this.outlined = false,
+    super.key,
+  });
 
   final AuthService authService;
+  final Color foregroundColor;
+  final bool outlined;
 
   Future<void> _openDialog(BuildContext context) async {
     final result = await showDialog<AccountDeactivationResult>(
@@ -39,16 +46,31 @@ class DeleteAccountAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    child: TextButton.icon(
-      key: const Key('delete-account-button'),
-      onPressed: () => _openDialog(context),
-      icon: const Icon(Icons.person_remove_outlined),
-      label: const Text('Hapus Akun'),
-      style: TextButton.styleFrom(
-        foregroundColor: const Color(0xFFB3261E),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-      ),
-    ),
+    child: outlined
+        ? OutlinedButton.icon(
+            key: const Key('delete-account-button'),
+            onPressed: () => _openDialog(context),
+            icon: const Icon(Icons.person_remove_outlined),
+            label: const Text('Hapus Akun'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: foregroundColor,
+              side: BorderSide(color: foregroundColor),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          )
+        : TextButton.icon(
+            key: const Key('delete-account-button'),
+            onPressed: () => _openDialog(context),
+            icon: const Icon(Icons.person_remove_outlined),
+            label: const Text('Hapus Akun'),
+            style: TextButton.styleFrom(
+              foregroundColor: foregroundColor,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
   );
 }
 

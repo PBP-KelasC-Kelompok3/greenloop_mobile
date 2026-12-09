@@ -1,0 +1,34 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:greenloop_mobile/features/courier/data/courier_service.dart';
+import 'package:greenloop_mobile/features/courier/presentation/courier_secondary_pages.dart';
+
+CourierStop _stop(double estimatedKg) => CourierStop(
+  id: 1,
+  code: 'PK-0001',
+  name: 'Mitra Uji',
+  address: 'Depok',
+  slot: '08.00–10.00',
+  estimatedKg: estimatedKg,
+  actualKg: null,
+  vehicle: 'Pickup Bak',
+  status: 'active',
+  photoNote: '',
+);
+
+void main() {
+  testWidgets('estimasi poin memakai pembulatan ke bawah seperti backend', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: CourierFinishPickupPage(stop: _stop(2.5))),
+    );
+
+    expect(find.text('Mitra mendapat +12 poin · 5 poin/kg'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '0,1');
+    await tester.pump();
+
+    expect(find.text('Mitra mendapat +0 poin · 5 poin/kg'), findsOneWidget);
+  });
+}

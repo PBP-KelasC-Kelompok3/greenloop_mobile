@@ -7,6 +7,8 @@ import 'package:greenloop_mobile/features/consumer/presentation/order_tracking_p
 import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 
+import 'test_helpers.dart';
+
 void _phoneSize(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -14,13 +16,13 @@ void _phoneSize(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('M14 menampilkan ringkasan, timeline, dan isi paket',
-      (tester) async {
+  testWidgets('M14 menampilkan ringkasan, timeline, dan isi paket', (
+    tester,
+  ) async {
     _phoneSize(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: GreenLoopTheme.light,
-      home: const OrderTrackingPage(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(theme: GreenLoopTheme.light, home: const OrderTrackingPage()),
+    );
 
     expect(find.text('Lacak Pesanan'), findsOneWidget);
     expect(find.text('#GL-260926-0142'), findsOneWidget);
@@ -33,30 +35,34 @@ void main() {
     expect(find.text('2 × Rp 32.000'), findsOneWidget);
     expect(
       find.text(
-          'Pesanan ini membantu menyelamatkan ±4,6 kg limbah organik dari TPA.'),
+        'Pesanan ini membantu menyelamatkan ±4,6 kg limbah organik dari TPA.',
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('tab Profil Konsumen membuka M26 dan menunya pindah tab',
-      (tester) async {
+  testWidgets('tab Profil Konsumen membuka M26 dan menunya pindah tab', (
+    tester,
+  ) async {
     _phoneSize(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: GreenLoopTheme.light,
-      home: const RoleNavigationPage(role: UserRole.consumer),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: GreenLoopTheme.light,
+        home: const RoleNavigationPage(role: UserRole.consumer),
+      ),
+    );
 
     await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.byType(ConsumerProfilePage), findsOneWidget);
     expect(find.text('Nadia Putri'), findsOneWidget);
     expect(find.text('nadiaputri'), findsOneWidget);
     expect(find.text('2 Nov 2026'), findsOneWidget);
-    expect(find.text('Keluar'), findsOneWidget);
+    expect(find.text('Keluar dari akun'), findsOneWidget);
 
     await tester.tap(find.text('Katalog Produk'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.byType(ConsumerProfilePage), findsNothing);
     expect(find.byType(ConsumerCatalogPage), findsOneWidget);

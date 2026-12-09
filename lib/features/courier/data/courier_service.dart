@@ -87,7 +87,7 @@ class CourierService {
     Map<String, dynamic> data,
   ) async => _decodeMap(await _api.patch('/api/courier/profile/', body: data));
 
-  // Server memvalidasi kata sandi lama dan aturan kata sandi baru.
+  // Server memvalidasi kata sandi baru dan membandingkannya dengan sandi tersimpan.
   Future<void> changePassword(Map<String, dynamic> data) async {
     _decodeMap(await _api.post('/api/courier/profile/password/', body: data));
   }
