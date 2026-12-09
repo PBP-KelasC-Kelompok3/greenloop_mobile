@@ -227,6 +227,9 @@ Future<void> _runBrowserManagedLogout(
 
 void main() {
   testWidgets('onboarding opens login and mitra registration', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const GreenLoopApp());
 
     for (var frame = 0;
@@ -525,22 +528,20 @@ void main() {
       MaterialApp(home: RegisterPage(authService: authService)),
     );
 
-    await tester.enterText(
-      find.byKey(const Key('register-username')),
-      'newbie',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-email')),
-      'newbie@example.com',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-password1')),
-      'password123',
-    );
-    await tester.enterText(
-      find.byKey(const Key('register-password2')),
-      'password123',
-    );
+    for (final (key, value) in [
+      (const Key('register-username'), 'newbie'),
+      (const Key('register-email'), 'newbie@example.com'),
+      (const Key('register-password1'), 'password123'),
+      (const Key('register-password2'), 'password123'),
+    ]) {
+      final field = find.byKey(key);
+      await tester.scrollUntilVisible(
+        field,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(field, value);
+    }
 
     await tester.tap(find.byKey(const Key('register-submit')));
     await tester.pumpAndSettle();
@@ -1040,7 +1041,7 @@ void main() {
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(
       find.textContaining(
-        'Sesi lama mungkin masih tersimpan di perangkat dan dapat muncul kembali',
+        'Sesi lama mungkin masih tersimpan di perangkat. Coba periksa lagi atau masuk kembali.',
       ),
       findsOneWidget,
     );
