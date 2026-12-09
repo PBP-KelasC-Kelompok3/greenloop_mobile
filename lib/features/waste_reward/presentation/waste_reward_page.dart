@@ -60,6 +60,26 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
   /// State tampilan saja (bukan data), jadi cukup disimpan di halaman.
   bool _showAllHistory = false;
 
+  /// Voucher yang detailnya tampil di panel samping (hanya tata letak lebar).
+  int? _selectedVoucherId;
+  final _detailPanelKey = GlobalKey();
+
+  void _selectVoucher(OwnedRewardVoucher voucher) {
+    setState(() => _selectedVoucherId = voucher.id);
+    // Panel ada di atas kolom kanan; gulir supaya terlihat bila tertutup.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final panel = _detailPanelKey.currentContext;
+      if (panel == null || !panel.mounted) return;
+      Scrollable.ensureVisible(
+        panel,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -215,7 +235,7 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
                           ...top,
                           ..._catalogSection(summary, grid: true),
                           const SizedBox(height: 16),
-                          ..._ownedSection(summary),
+                          ..._ownedSection(summary, wide: true),
                         ],
                       ),
                     ),
@@ -224,7 +244,10 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
                       flex: 2,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _historySection(),
+                        children: [
+                          ..._detailPanel(summary),
+                          ..._historySection(),
+                        ],
                       ),
                     ),
                   ],
@@ -365,8 +388,38 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
     ];
   }
 
-  List<Widget> _ownedSection(RewardSummary summary) {
+  /// Panel detail voucher di kolom kanan (master-detail tablet).
+  List<Widget> _detailPanel(RewardSummary summary) {
+    final id = _selectedVoucherId;
+    if (id == null) return const [];
+    final voucher = summary.ownedVouchers
+        .where((v) => v.id == id && !v.pending)
+        .firstOrNull;
+    if (voucher == null) return const [];
+    return [
+      AnimatedSwitcher(
+        key: _detailPanelKey,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        child: VoucherDetailSheet(
+          key: ValueKey('voucher-detail-${voucher.id}'),
+          voucher: voucher,
+          onClose: () => setState(() => _selectedVoucherId = null),
+        ),
+      ),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  List<Widget> _ownedSection(RewardSummary summary, {bool wide = false}) {
     final owned = _controller.filteredOwnedVouchers;
+    // Tata letak lebar: detail tampil di panel kanan, bukan bottom sheet.
+    Widget card(OwnedRewardVoucher voucher) => OwnedVoucherCard(
+      voucher: voucher,
+      selected: wide && voucher.id == _selectedVoucherId,
+      onOpenDetail: wide ? _selectVoucher : null,
+    );
     return [
       RewardSectionTitle(
         title: 'Voucher Saya',
@@ -407,14 +460,14 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
               key: ValueKey('owned-entrance-${voucher.id}'),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: OwnedVoucherCard(voucher: voucher),
+                child: card(voucher),
               ),
             )
           else
             Padding(
               key: ValueKey('owned-slot-${voucher.id}'),
               padding: const EdgeInsets.only(bottom: 8),
-              child: OwnedVoucherCard(voucher: voucher),
+              child: card(voucher),
             ),
     ];
   }

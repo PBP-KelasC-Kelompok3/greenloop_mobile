@@ -424,10 +424,19 @@ class _CodeChip extends StatelessWidget {
 }
 
 /// Detail satu voucher milik Mitra.
+///
+/// Tampil sebagai bottom sheet di HP. Bila [onClose] diisi, tampil sebagai
+/// panel samping (tata letak tablet) tanpa menutup rute apa pun.
 class VoucherDetailSheet extends StatelessWidget {
-  const VoucherDetailSheet({required this.voucher, super.key});
+  const VoucherDetailSheet({required this.voucher, this.onClose, super.key});
 
   final OwnedRewardVoucher voucher;
+  final VoidCallback? onClose;
+
+  bool get _embedded => onClose != null;
+
+  void _close(BuildContext context) =>
+      _embedded ? onClose!() : Navigator.of(context).pop();
 
   @override
   Widget build(BuildContext context) {
@@ -441,6 +450,117 @@ class VoucherDetailSheet extends StatelessWidget {
       ('Berlaku s.d.', date(voucher.expiresAt)),
       if (voucher.usedAt != null) ('Dipakai', date(voucher.usedAt)),
     ];
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_embedded) ...[
+          const RewardSheetHandle(),
+          const SizedBox(height: 14),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                voucherDisplayLabel(voucher.title, voucher.valueLabel),
+                style: rewardText(
+                  18,
+                  FontWeight.w700,
+                  color: GreenLoopColors.green900,
+                  height: 1.3,
+                ),
+              ),
+            ),
+            GLStatusBadge(label: status, tone: tone, fontSize: 11),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: GreenLoopColors.green100,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SelectableText(
+            voucher.code,
+            textAlign: TextAlign.center,
+            style: rewardText(
+              20,
+              FontWeight.w700,
+              color: GreenLoopColors.green900,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final (label, value) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: rewardText(
+                      12,
+                      FontWeight.w500,
+                      color: GreenLoopColors.textMuted,
+                    ),
+                  ),
+                ),
+                Text(value, style: rewardText(12, FontWeight.w600)),
+              ],
+            ),
+          ),
+        if (voucherUsageNote(
+              kind: voucher.kind,
+              minimumSubtotal: voucher.minimumSubtotal,
+            )
+            case final note?) ...[
+          const SizedBox(height: 8),
+          Text(
+            note,
+            style: rewardText(
+              11,
+              FontWeight.w500,
+              color: GreenLoopColors.green700,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (voucher.available)
+          GreenLoopButton(
+            label: 'Salin Kode',
+            icon: LucideIcons.copy,
+            onPressed: () {
+              copyVoucherCode(context, voucher.code);
+              if (!_embedded) Navigator.of(context).pop();
+            },
+          ),
+        if (voucher.available) const SizedBox(height: 10),
+        GreenLoopButton(
+          label: 'Tutup',
+          secondary: true,
+          onPressed: () => _close(context),
+        ),
+      ],
+    );
+    if (_embedded) {
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        label: 'Detail voucher',
+        child: Container(
+          key: const Key('voucher-detail-panel'),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: GreenLoopColors.cardBorder),
+          ),
+          child: content,
+        ),
+      );
+    }
     return Container(
       key: const Key('voucher-detail-sheet'),
       decoration: const BoxDecoration(
@@ -448,106 +568,7 @@ class VoucherDetailSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const RewardSheetHandle(),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      voucherDisplayLabel(voucher.title, voucher.valueLabel),
-                      style: rewardText(
-                        18,
-                        FontWeight.w700,
-                        color: GreenLoopColors.green900,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                  GLStatusBadge(label: status, tone: tone, fontSize: 11),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: GreenLoopColors.green100,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SelectableText(
-                  voucher.code,
-                  textAlign: TextAlign.center,
-                  style: rewardText(
-                    20,
-                    FontWeight.w700,
-                    color: GreenLoopColors.green900,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final (label, value) in rows)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          label,
-                          style: rewardText(
-                            12,
-                            FontWeight.w500,
-                            color: GreenLoopColors.textMuted,
-                          ),
-                        ),
-                      ),
-                      Text(value, style: rewardText(12, FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              if (voucherUsageNote(
-                    kind: voucher.kind,
-                    minimumSubtotal: voucher.minimumSubtotal,
-                  )
-                  case final note?) ...[
-                const SizedBox(height: 8),
-                Text(
-                  note,
-                  style: rewardText(
-                    11,
-                    FontWeight.w500,
-                    color: GreenLoopColors.green700,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (voucher.available)
-                GreenLoopButton(
-                  label: 'Salin Kode',
-                  icon: LucideIcons.copy,
-                  onPressed: () {
-                    copyVoucherCode(context, voucher.code);
-                    Navigator.of(context).pop();
-                  },
-                ),
-              if (voucher.available) const SizedBox(height: 10),
-              GreenLoopButton(
-                label: 'Tutup',
-                secondary: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: SafeArea(top: false, child: SingleChildScrollView(child: content)),
     );
   }
 }

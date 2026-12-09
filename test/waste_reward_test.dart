@@ -916,6 +916,41 @@ void main() {
       expect(find.text('Setoran PK-0931 · 35,2 kg').hitTestable(), findsOne);
     });
 
+    testWidgets('tablet: detail voucher tampil di panel samping', (
+      tester,
+    ) async {
+      await _pumpReward(
+        tester,
+        _FakeRewardBackend(),
+        size: const Size(1280, 800),
+      );
+      final card = find.byKey(const ValueKey('owned-voucher-7'));
+      await _scrollTo(tester, card);
+
+      await tester.fling(card, const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final panel = find.byKey(const Key('voucher-detail-panel'));
+      expect(panel, findsOneWidget);
+      expect(find.byKey(const Key('voucher-detail-sheet')), findsNothing);
+      expect(panel.hitTestable(), findsOneWidget, reason: 'panel tergulir');
+      expect(
+        tester.getTopLeft(panel).dx,
+        greaterThan(tester.getTopLeft(card).dx + 300),
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('25 Des 2026')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(of: panel, matching: find.text('Tutup')),
+      );
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+    });
+
     testWidgets('font sistem besar (1.3x) di HP kecil tanpa overflow', (
       tester,
     ) async {
