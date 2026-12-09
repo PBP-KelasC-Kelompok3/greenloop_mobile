@@ -183,3 +183,37 @@ AI dapat memberikan jawaban yang keliru, usang, atau tidak sesuai dengan konteks
 
 AI digunakan selama proses pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak memakai model AI untuk menjawab pengguna atau mengambil keputusan operasional. Persetujuan pickup, perhitungan poin, harga dan stok, status pesanan, serta konfirmasi pembayaran mengikuti aturan aplikasi dan data dari backend. Tanggung jawab atas kode, integrasi, pengujian, dan keputusan akhir tetap berada pada tim pengembang GreenLoop.
 
+
+## 14. AI Disclosure Banin Shula Afiqah Aradena
+
+### Peran AI selama pengembangan
+
+Dalam mengembangkan GreenLoop, saya menggunakan OpenAI ChatGPT dan OpenAI Codex sebagai alat bantu pengembangan, debugging, dan diskusi teknis. AI membantu memahami struktur proyek, mengevaluasi pendekatan implementasi, meninjau kode, mencari kemungkinan penyebab error, serta memberikan saran untuk meningkatkan tampilan dan pengalaman pengguna.
+
+Penggunaan AI dilakukan secara bertahap dengan memberikan konteks berupa struktur repository, kebutuhan fitur, file yang sedang dikerjakan, serta masalah yang ditemukan. AI diminta untuk memeriksa implementasi yang sudah ada terlebih dahulu sebelum mengusulkan perubahan. Hasilnya kemudian ditinjau kembali dan disesuaikan dengan kebutuhan aplikasi, pembagian scope pekerjaan, serta integrasi dengan backend Django.
+
+### Modul yang mendapat bantuan AI
+
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan tim |
+|---|---|---|
+| Authentication | Membantu meninjau dan mengimplementasikan alur register, login, logout, penyimpanan sesi pengguna, serta integrasi autentikasi Flutter dengan Django REST Framework. AI juga membantu menelusuri error pada proses autentikasi dan session persistence. | Validasi kredensial, pengelolaan sesi, dan aturan autentikasi tetap mengikuti implementasi backend serta kebutuhan aplikasi GreenLoop. |
+| User & Profile | Membantu mengembangkan tampilan profil pengguna, edit profile, pengelolaan informasi akun, serta fitur penonaktifan akun. AI juga membantu menghubungkan aksi pada antarmuka dengan endpoint backend yang sesuai. | Informasi pengguna, validasi perubahan profil, konfirmasi kata sandi, dan proses penonaktifan akun mengikuti aturan serta respons dari backend. |
+| Role-Based Access Control | Membantu meninjau navigasi dan tampilan berdasarkan role pengguna, termasuk memastikan pengguna diarahkan ke halaman yang sesuai setelah login. | Pembagian hak akses dan izin setiap role tetap ditentukan berdasarkan kebutuhan sistem dan aturan backend. |
+| Base UI & Adaptive UI | Membantu mengevaluasi struktur navigasi, komponen antarmuka, serta penyesuaian layout agar tampilan GreenLoop tetap nyaman digunakan pada berbagai ukuran layar. AI juga membantu meninjau konsistensi tampilan halaman authentication dan landing page. | Keputusan desain akhir, susunan navigasi, dan pengalaman pengguna disesuaikan dengan rancangan aplikasi serta hasil pengujian langsung. |
+| Live Impact Dashboard | Membantu meninjau integrasi Flutter dengan endpoint `/api/impact/`, pemrosesan respons JSON, serta penyajian statistik sampah terkumpul dan estimasi pengurangan emisi karbon. AI juga membantu menelusuri kondisi loading, empty state, error, dan retry. | Perhitungan statistik menggunakan data pickup yang telah selesai dari backend. Angka yang ditampilkan aplikasi berasal dari respons API, bukan dibuat secara manual oleh AI. |
+
+### Contoh penggunaan AI
+
+Beberapa contoh permintaan yang diberikan selama pengembangan antara lain meminta AI menjelaskan alur penyimpanan session cookie pada Flutter, menelusuri penyebab kegagalan autentikasi, meninjau integrasi fitur edit dan penonaktifan akun dengan endpoint Django, serta membantu memeriksa apakah data Live Impact yang ditampilkan Flutter sudah sesuai dengan respons API.
+
+AI juga digunakan untuk membantu melakukan code review melalui pemeriksaan perubahan kode (`git diff`), menyusun skenario pengujian, dan meninjau kemungkinan dampak perubahan terhadap fitur lain. Dalam proses pengembangan, saya tetap berusaha memahami alur kode dan alasan di balik implementasi agar tidak hanya menggunakan kode yang dihasilkan AI tanpa memahami fungsinya.
+
+### Pemeriksaan dan batas penggunaan
+
+AI dapat memberikan saran yang kurang sesuai dengan struktur proyek, kontrak API, atau pembagian tanggung jawab antaranggota. Beberapa usulan juga berpotensi menyentuh file di luar scope modul Authentication, User & Base UI. Oleh karena itu, setiap perubahan diperiksa kembali agar tidak mengganggu implementasi anggota lain.
+
+Validasi dilakukan melalui pemeriksaan kode, Django system check, pengujian backend dan widget Flutter, serta pengujian langsung melalui browser dan emulator. Integrasi authentication juga diperiksa melalui skenario register, login, pemuatan profil, edit profile, persistensi sesi setelah aplikasi dimuat ulang, logout, dan penonaktifan akun.
+
+Untuk Live Impact, pengujian dilakukan dengan menghubungkan aplikasi Flutter ke API PWS dan membandingkan hasil yang ditampilkan dengan data pada website. Hasil pengujian menunjukkan nilai 18 kg sampah terkumpul dan estimasi pengurangan emisi sebesar 9 kg CO₂e pada kedua platform.
+
+AI hanya digunakan sebagai alat bantu selama proses pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak menggunakan model AI untuk mengelola autentikasi, menentukan hak akses, memproses penonaktifan akun, ataupun menghitung dampak lingkungan. Seluruh proses tersebut tetap dijalankan oleh kode aplikasi dan backend. Tanggung jawab atas implementasi, pengujian, dan keputusan akhir tetap berada pada pengembang.
