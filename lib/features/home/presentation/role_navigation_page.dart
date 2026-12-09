@@ -270,7 +270,26 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
     // sendiri dan tampil tanpa tab bar, seperti di main.
     if (_tabRole == GLTabRole.mitra &&
         (_showMitraHistory || _tabs[_selectedIndex].label == 'Jemput')) {
-      return _selectedPage();
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final page = _selectedPage();
+          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
+            return page;
+          }
+          return ColoredBox(
+            color: GreenLoopColors.background,
+            child: SizedBox.expand(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: page,
+                ),
+              ),
+            ),
+          );
+        },
+      );
     }
     if (_tabRole == GLTabRole.kurir &&
         widget.authService != null &&
@@ -280,8 +299,53 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final isMitra = _tabRole == GLTabRole.mitra;
+        final isConsumer = _tabRole == GLTabRole.konsumen;
+        final isAdmin = _tabRole == GLTabRole.admin;
+        final isWide =
+            constraints.maxWidth >= GLResponsiveBreakpoints.tablet;
+        final consumerContentWidth = switch (_tabs[_selectedIndex].label) {
+          'Katalog' => 1240.0,
+          'Pesanan' => 1020.0,
+          'Profil' => 920.0,
+          'Keranjang' => 980.0,
+          _ => 1040.0,
+        };
+        final adminContentWidth = switch (_tabs[_selectedIndex].label) {
+          'Produk' => 1240.0,
+          'Kurir' => 1080.0,
+          'Pikap' || 'Pesanan' => 1020.0,
+          _ => 1040.0,
+        };
+        final contentMaxWidth = isMitra
+            ? 1120.0
+            : isConsumer
+            ? consumerContentWidth
+            : isAdmin
+            ? adminContentWidth
+            : 1100.0;
         final useSideNavigation =
             constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
+        final selectedPage = SafeArea(
+          bottom: false,
+          child: _selectedPage(),
+        );
+        final pageBody = isWide
+            ? SizedBox.expand(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                    child: selectedPage,
+                  ),
+                ),
+              )
+            : selectedPage;
+        final tabBar = GLTabBar(
+          role: _tabRole!,
+          currentIndex: _selectedIndex,
+          onTap: _selectTab,
+        );
         return Scaffold(
           backgroundColor: GreenLoopColors.background,
           body: useSideNavigation
@@ -293,18 +357,39 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
                       onTap: _selectTab,
                     ),
                     Expanded(
-                      child: SafeArea(bottom: false, child: _selectedPage()),
+                      child: SizedBox.expand(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: contentMaxWidth,
+                            ),
+                            child: SafeArea(
+                              bottom: false,
+                              child: _selectedPage(),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 )
-              : SafeArea(bottom: false, child: _selectedPage()),
+              : pageBody,
           bottomNavigationBar: useSideNavigation
               ? null
-              : GLTabBar(
-                  role: _tabRole!,
-                  currentIndex: _selectedIndex,
-                  onTap: _selectTab,
-                ),
+              : isWide
+              ? ColoredBox(
+                  color: Colors.white,
+                  child: Align(
+                    alignment: Alignment.center,
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 920),
+                      child: tabBar,
+                    ),
+                  ),
+                )
+              : tabBar,
         );
       },
     );

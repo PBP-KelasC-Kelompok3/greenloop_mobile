@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
+import 'admin_widgets.dart';
 
 class AdminCourierPage extends StatefulWidget {
   const AdminCourierPage({this.authService, super.key});
@@ -93,7 +95,13 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Kurir'),
+            Row(
+              children: [
+                const Text('Kurir'),
+                const SizedBox(width: 6),
+                const AdminFloatingEmoji(emoji: '\u{1F69A}', size: 17),
+              ],
+            ),
             Text(
               'Verifikasi dan status akun',
               style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),

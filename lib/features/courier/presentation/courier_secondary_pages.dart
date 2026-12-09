@@ -73,3 +73,51 @@ class _CourierErrorRetryCard extends StatelessWidget {
     );
   }
 }
+
+class _CourierSecondaryFloatEmoji extends StatefulWidget {
+  const _CourierSecondaryFloatEmoji({required this.emoji, this.size = 22});
+  final String emoji;
+  final double size;
+
+  @override
+  State<_CourierSecondaryFloatEmoji> createState() =>
+      _CourierSecondaryFloatEmojiState();
+}
+
+class _CourierSecondaryFloatEmojiState
+    extends State<_CourierSecondaryFloatEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1700),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, -3 * Curves.easeInOut.transform(_controller.value)),
+      child: Text(widget.emoji, style: TextStyle(fontSize: widget.size)),
+    ),
+  );
+}
+
+String _courierSecondaryEmoji(String value) => switch (value) {
+  'done' || 'Selesai' => '\u{2728}',
+  'ongoing' || 'Dalam perjalanan' => '\u{1F69A}',
+  'scheduled' || 'Dijadwalkan' => '\u{1F4CD}',
+  'cancelled' || 'Dibatalkan' => '\u{274C}',
+  _ => '\u{1F4E6}',
+};

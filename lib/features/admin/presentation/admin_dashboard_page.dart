@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_pickup_service.dart';
+import 'admin_widgets.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({this.authService, super.key});
@@ -162,9 +164,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Sampah',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            Row(
+              children: [
+                const Text('Sampah', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 6),
+                const AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
+              ],
             ),
             Text(
               'Verifikasi penjemputan',
@@ -256,7 +261,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     padding: const EdgeInsets.only(right: 7),
                     child: ChoiceChip(
                       label: Text(
-                        entry.key,
+                        '${adminEmojiForStatus(entry.value)} ${entry.key}',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -346,16 +351,31 @@ class _CountCard extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 72),
     padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: switch (label) {
+        'Menunggu' => const Color(0xFFFFF6E8),
+        'Menunggu kurir' => const Color(0xFFECF4FF),
+        _ => const Color(0xFFEAF5EC),
+      },
       border: Border.all(color: GreenLoopColors.cardBorder),
       borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '$count',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$count',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+            ),
+            AdminFloatingEmoji(
+              emoji: adminEmojiForStatus(label),
+              size: 17,
+              amplitude: 2,
+            ),
+          ],
         ),
         const SizedBox(height: 2),
         Text(
@@ -407,7 +427,10 @@ class _PickupCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                _StatusPill(status: item.status, label: item.statusLabel),
+                _StatusPill(
+                  status: item.status,
+                  label: '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
+                ),
               ],
             ),
             const SizedBox(height: 9),
@@ -520,7 +543,10 @@ class _PickupDetailsSheet extends StatelessWidget {
                   ),
                 ),
               ),
-              _StatusPill(status: item.status, label: item.statusLabel),
+              _StatusPill(
+                status: item.status,
+                label: '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
+              ),
             ],
           ),
           const SizedBox(height: 14),

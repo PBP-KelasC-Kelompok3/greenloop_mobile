@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_dummy.dart';
+import 'admin_widgets.dart';
 import 'admin_vouchers_page.dart';
 
 class AdminProfilePage extends StatelessWidget {
@@ -87,10 +89,22 @@ class AdminProfilePage extends StatelessWidget {
                     color: GreenLoopColors.green900,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    LucideIcons.shieldCheck,
-                    size: 23,
-                    color: GreenLoopColors.lime,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Center(
+                        child: Icon(
+                          LucideIcons.shieldCheck,
+                          size: 23,
+                          color: GreenLoopColors.lime,
+                        ),
+                      ),
+                      const Positioned(
+                        right: -6,
+                        top: -5,
+                        child: AdminFloatingEmoji(emoji: '\u{2728}', size: 14),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 8),

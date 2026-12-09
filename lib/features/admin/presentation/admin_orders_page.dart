@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
+import 'admin_widgets.dart';
 
 class AdminOrdersPage extends StatefulWidget {
   const AdminOrdersPage({this.authService, super.key});
@@ -184,7 +186,13 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Pesanan Produk'),
+            Row(
+              children: [
+                const Text('Pesanan Produk'),
+                const SizedBox(width: 6),
+                const AdminFloatingEmoji(emoji: '\u{1F6CD}', size: 17),
+              ],
+            ),
             Text(
               'Pantau pembayaran dan pengiriman',
               style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
@@ -371,7 +379,7 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
               _StatusBadge(
-                label: _statusLabel(order.status),
+                label: '${adminEmojiForStatus(order.status)} ${_statusLabel(order.status)}',
                 status: order.status,
               ),
             ],

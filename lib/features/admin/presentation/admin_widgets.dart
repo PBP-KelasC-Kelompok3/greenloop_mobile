@@ -6,6 +6,60 @@ import '../data/admin_dummy.dart';
 
 /// Widget kecil yang dipakai beberapa layar Admin (M21, M32–M37).
 
+class AdminFloatingEmoji extends StatefulWidget {
+  const AdminFloatingEmoji({
+    required this.emoji,
+    this.size = 20,
+    this.amplitude = 3,
+    super.key,
+  });
+  final String emoji;
+  final double size;
+  final double amplitude;
+
+  @override
+  State<AdminFloatingEmoji> createState() => _AdminFloatingEmojiState();
+}
+
+class _AdminFloatingEmojiState extends State<AdminFloatingEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1750),
+    )..repeat(reverse: true);
+  }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, -widget.amplitude * Curves.easeInOut.transform(_controller.value)),
+      child: Text(widget.emoji, style: TextStyle(fontSize: widget.size)),
+    ),
+  );
+}
+
+String adminEmojiForStatus(String status) => switch (status.toUpperCase()) {
+  'PENDING' || 'WAITING' || 'MENUNGGU' || 'MENUNGGU VERIFIKASI' => '\u{23F3}',
+  'MENUNGGU KURIR' || 'KURIR BARU' => '\u{1F69A}',
+  'PESANAN DIBAYAR' => '\u{1F4B3}',
+  'TOTAL' => '\u{1F4CA}',
+  'APPROVED' || 'COMPLETED' || 'DELIVERED' || 'PAID' || 'SELESAI' => '\u{2728}',
+  'SCHEDULED' || 'DIJADWALKAN' => '\u{1F4C5}',
+  'PROCESSING' || 'PACKED' || 'DIPROSES' => '\u{1F4E6}',
+  'SHIPPED' || 'COURIER_BOOKED' => '\u{1F69A}',
+  'REJECTED' || 'CANCELLED' || 'DITOLAK' => '\u{274C}',
+  _ => '\u{1F4CB}',
+};
+
 TextStyle adminText(double size, FontWeight weight,
         {Color color = GreenLoopColors.textInk, double height = 1.5}) =>
     GreenLoopTypography.style(size, weight, color: color, height: height);

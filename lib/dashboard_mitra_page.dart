@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
@@ -29,6 +30,8 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
   late final MitraDashboardService _service;
   MitraDashboardSummary? _summary;
   MitraActivePickup? _displayPickup;
+  int? _dismissedPickupId;
+  bool _dismissalLoaded = false;
   bool _loading = true;
   String? _error;
 
@@ -38,7 +41,31 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
   void initState() {
     super.initState();
     _service = MitraDashboardService(_auth);
+    _loadDismissedPickup();
     _load();
+  }
+
+  String get _dismissedPickupKey =>
+      'mitra_cancelled_pickup_dismissed_${_auth.currentUser?.user.id ?? 0}';
+
+  Future<void> _loadDismissedPickup() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final dismissedId = prefs.getInt(_dismissedPickupKey);
+      if (!mounted) return;
+      setState(() {
+        _dismissedPickupId = dismissedId;
+        _dismissalLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _dismissalLoaded = true);
+    }
+  }
+
+  Future<void> _dismissPickup(int pickupId) async {
+    setState(() => _dismissedPickupId = pickupId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_dismissedPickupKey, pickupId);
   }
 
   Future<void> _load() async {
@@ -84,9 +111,10 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
     final businessName = mitra?.businessName?.trim().isNotEmpty == true
         ? mitra!.businessName!.trim()
         : (profile?.user.displayName ?? 'Mitra');
-    final location = [mitra?.kecamatan, mitra?.kota]
-        .where((part) => part?.trim().isNotEmpty == true)
-        .join(', ');
+    final location = [
+      mitra?.kecamatan,
+      mitra?.kota,
+    ].where((part) => part?.trim().isNotEmpty == true).join(', ');
 
     return Scaffold(
       backgroundColor: GreenLoopColors.surface,
@@ -113,14 +141,22 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Halo, $businessName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Halo, $businessName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      const _MitraHelloEmoji(),
+                    ],
                   ),
                   Text(
                     'Mitra B2B${location.isEmpty ? '' : ' · $location'}',
@@ -156,7 +192,9 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               const SizedBox(height: 10),
             ],
             _PointsCard(summary: _summary, loading: _loading),
-            if (_displayPickup?.status == 'CANCELLED') ...[
+            if (_dismissalLoaded &&
+                _displayPickup?.status == 'CANCELLED' &&
+                _dismissedPickupId != _displayPickup?.id) ...[
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(13),
@@ -175,30 +213,72 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                     ),
                     const SizedBox(width: 9),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Stack(
                         children: [
-                          Text(
-                            'Pickup ${_displayPickup!.code} dibatalkan',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                          Padding(
+                            padding: const EdgeInsets.only(right: 30),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Pickup ${_displayPickup!.code} dibatalkan',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _displayPickup!.cancellationReason.isEmpty
+                                      ? 'Jadwal penjemputan terlewat. Silakan ajukan ulang.'
+                                      : _displayPickup!.cancellationReason,
+                                  style: const TextStyle(
+                                    color: Color(0xFF8C4540),
+                                    fontSize: 10,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    _dismissPickup(_displayPickup!.id);
+                                    widget.onCreatePickup?.call();
+                                  },
+                                  icon: const Icon(
+                                    Icons.replay_rounded,
+                                    size: 15,
+                                  ),
+                                  label: const Text('Ajukan ulang'),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _displayPickup!.cancellationReason.isEmpty
-                                ? 'Jadwal penjemputan terlewat. Silakan ajukan ulang.'
-                                : _displayPickup!.cancellationReason,
-                            style: const TextStyle(color: Color(0xFF8C4540), fontSize: 10, height: 1.4),
-                          ),
-                          TextButton.icon(
-                            onPressed: widget.onCreatePickup,
-                            icon: const Icon(Icons.replay_rounded, size: 15),
-                            label: const Text('Ajukan ulang'),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
+                          Positioned(
+                            top: -7,
+                            right: -7,
+                            child: Tooltip(
+                              message: 'Tutup notifikasi',
+                              child: Material(
+                                color: const Color(0xFFFFDEDA),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () =>
+                                      _dismissPickup(_displayPickup!.id),
+                                  child: const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 17,
+                                      color: Color(0xFF8C4540),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -314,9 +394,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              _loading
-                  ? 'Memuat ringkasan data terverifikasi…'
-                  : 'Dampak dihitung dari berat aktual penjemputan yang selesai.',
+              _loading ? 'Memuat ringkasan data terverifikasi…' : 'Dampak dihitung dari berat aktual penjemputan yang selesai.',
               style: const TextStyle(
                 fontSize: 11,
                 color: GreenLoopColors.muted,
@@ -407,7 +485,9 @@ class _PointsCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
-                      loading ? 'Memuat' : 'Level ${summary?.currentTier ?? '—'}',
+                      loading
+                          ? 'Memuat'
+                          : 'Level ${summary?.currentTier ?? '—'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -538,6 +618,44 @@ class _PointsCard extends StatelessWidget {
   }
 }
 
+class _MitraHelloEmoji extends StatefulWidget {
+  const _MitraHelloEmoji();
+
+  @override
+  State<_MitraHelloEmoji> createState() => _MitraHelloEmojiState();
+}
+
+class _MitraHelloEmojiState extends State<_MitraHelloEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: .05), weight: 25),
+      TweenSequenceItem(tween: Tween(begin: .05, end: -.025), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: -.025, end: .033), weight: 25),
+      TweenSequenceItem(tween: Tween(begin: .033, end: 0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
+    child: const Text('\u{1F44B}', style: TextStyle(fontSize: 15)),
+  );
+}
+
 class _QuickAction extends StatelessWidget {
   const _QuickAction({required this.icon, required this.label, this.onTap});
 
@@ -547,38 +665,55 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(13),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: GreenLoopColors.border),
-                    borderRadius: BorderRadius.circular(13),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: switch (label) {
+                  'Ajukan' => const Color(0xFFE8F2FF),
+                  'Riwayat' => const Color(0xFFFFF0E2),
+                  'Tukar Poin' => const Color(0xFFF0EAFE),
+                  _ => const Color(0xFFE6F5ED),
+                },
+                border: Border.all(color: GreenLoopColors.border),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0C183B28),
+                    blurRadius: 9,
+                    offset: Offset(0, 3),
                   ),
-                  child:
-                      Icon(icon, color: GreenLoopColors.circleGreen, size: 22),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              child: Icon(
+                icon,
+                color: switch (label) {
+                  'Ajukan' => const Color(0xFF4786C4),
+                  'Riwayat' => const Color(0xFFD17D36),
+                  'Tukar Poin' => const Color(0xFF7562B4),
+                  _ => GreenLoopColors.circleGreen,
+                },
+                size: 22,
+              ),
             ),
-          ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ImpactCard extends StatelessWidget {
@@ -594,50 +729,47 @@ class _ImpactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: GreenLoopColors.border),
-            borderRadius: BorderRadius.circular(15),
+    child: Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: GreenLoopColors.border),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 27,
+            height: 27,
+            decoration: BoxDecoration(
+              color: switch (label) {
+                'Limbah' => const Color(0xFFE5F2E3),
+                'CO₂e dicegah' => const Color(0xFFE4F0FC),
+                _ => const Color(0xFFFFF0D9),
+              },
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 16, color: GreenLoopColors.circleGreen),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 27,
-                height: 27,
-                decoration: BoxDecoration(
-                  color: switch (label) {
-                    'Limbah' => const Color(0xFFE5F2E3),
-                    'CO₂e dicegah' => const Color(0xFFE4F0FC),
-                    _ => const Color(0xFFFFF0D9),
-                  },
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, size: 16, color: GreenLoopColors.circleGreen),
-              ),
-              const SizedBox(height: 9),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9,
-                  color: GreenLoopColors.muted,
-                ),
-              ),
-            ],
+          const SizedBox(height: 9),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
           ),
-        ),
-      );
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 9, color: GreenLoopColors.muted),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ActivePickupCard extends StatelessWidget {
@@ -677,70 +809,69 @@ class _ActivePickupCard extends StatelessWidget {
               ],
             )
           : pickup == null
-              ? const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.inbox_outlined,
-                        color: GreenLoopColors.circleGreen),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Belum ada penjemputan aktif',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Pengajuan yang menunggu atau sedang diproses akan tampil di sini.',
-                            style: TextStyle(
-                              color: GreenLoopColors.muted,
-                              fontSize: 11,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${pickup!.code} · ${pickup!.wasteTypeLabel}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        _PickupStatusPill(status: pickup!.statusLabel),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
-                      style: const TextStyle(
-                        color: GreenLoopColors.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                    if (pickup!.courierName != null) ...[
-                      const SizedBox(height: 4),
+          ? const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.inbox_outlined, color: GreenLoopColors.circleGreen),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'Kurir: ${pickup!.courierName}',
-                        style: const TextStyle(
-                          color: GreenLoopColors.forest2,
+                        'Belum ada penjemputan aktif',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Pengajuan yang menunggu atau sedang diproses akan tampil di sini.',
+                        style: TextStyle(
+                          color: GreenLoopColors.muted,
                           fontSize: 11,
+                          height: 1.4,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 12),
-                    _DashboardPickupProgress(pickup: pickup!),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${pickup!.code} · ${pickup!.wasteTypeLabel}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    _PickupStatusPill(status: pickup!.statusLabel),
                   ],
                 ),
+                const SizedBox(height: 5),
+                Text(
+                  '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
+                  style: const TextStyle(
+                    color: GreenLoopColors.muted,
+                    fontSize: 11,
+                  ),
+                ),
+                if (pickup!.courierName != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Kurir: ${pickup!.courierName}',
+                    style: const TextStyle(
+                      color: GreenLoopColors.forest2,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                _DashboardPickupProgress(pickup: pickup!),
+              ],
+            ),
     );
 
     if (loading || pickup == null) return content;
@@ -769,7 +900,12 @@ class _DashboardPickupProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Verifikasi foto', 'Kurir ditugaskan', 'Dijemput', 'Selesai'];
+    const labels = [
+      'Verifikasi foto',
+      'Kurir ditugaskan',
+      'Dijemput',
+      'Selesai',
+    ];
     const icons = [
       Icons.verified_outlined,
       Icons.local_shipping_outlined,
@@ -890,20 +1026,20 @@ class _PickupStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: GreenLoopColors.mint,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          status,
-          style: const TextStyle(
-            color: GreenLoopColors.forest2,
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: GreenLoopColors.mint,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      status,
+      style: const TextStyle(
+        color: GreenLoopColors.forest2,
+        fontSize: 9,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _DashboardErrorCard extends StatelessWidget {
@@ -914,34 +1050,30 @@ class _DashboardErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: GreenLoopColors.border),
-          borderRadius: BorderRadius.circular(15),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: GreenLoopColors.border),
+      borderRadius: BorderRadius.circular(15),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.cloud_off_outlined, color: GreenLoopColors.forest2),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Dashboard gagal dimuat: $message',
+            style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+          ),
         ),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_off_outlined,
-                color: GreenLoopColors.forest2),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Dashboard gagal dimuat: $message',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: GreenLoopColors.muted,
-                ),
-              ),
-            ),
-            IconButton(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Coba lagi',
-            ),
-          ],
+        IconButton(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Coba lagi',
         ),
-      );
+      ],
+    ),
+  );
 }
 
 String _formatNumber(double value) => value == value.roundToDouble()
@@ -949,9 +1081,9 @@ String _formatNumber(double value) => value == value.roundToDouble()
     : value.toStringAsFixed(1);
 
 String _formatInteger(int value) => value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (_) => '.',
+);
 
 String _dateLabel(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
