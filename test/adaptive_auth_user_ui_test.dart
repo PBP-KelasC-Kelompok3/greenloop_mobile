@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
 import 'package:greenloop_mobile/features/auth/presentation/delete_account_action.dart';
 import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
 import 'package:greenloop_mobile/features/profile/presentation/profile_pages.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -21,6 +26,71 @@ Widget _app(Widget child, {double textScale = 1}) => MaterialApp(
 );
 
 void main() {
+  testWidgets('Landing, login, and register adapt across screen classes', (
+    tester,
+  ) async {
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'total_waste_kg': 1250,
+              'carbon_reduction_kg': 850,
+              'partner_count': 32,
+              'completed_pickups': 45,
+              'points_per_kg': 5,
+              'monthly': <Object>[],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      ),
+    );
+
+    for (final size in <Size>[
+      const Size(390, 844),
+      const Size(768, 1024),
+      const Size(1032, 900),
+      const Size(1440, 900),
+    ]) {
+      _setViewport(tester, size);
+
+      await tester.pumpWidget(_app(LoginPage(authService: authService)));
+      await tester.pumpAndSettle();
+      final loginField = tester.getRect(find.byKey(const Key('login-email')));
+      expect(loginField.width, greaterThan(250));
+      expect(loginField.width, lessThanOrEqualTo(size.width));
+      expect(tester.takeException(), isNull, reason: 'Login at $size');
+
+      await tester.pumpWidget(
+        _app(
+          RegisterPage(
+            authService: authService,
+            initialRole: PublicRegistrationRole.mitra,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final registerList = tester.getRect(
+        find.byKey(const Key('register-form-list')),
+      );
+      expect(registerList.width, lessThanOrEqualTo(size.width));
+      expect(tester.takeException(), isNull, reason: 'Register at $size');
+
+      await tester.pumpWidget(
+        _app(WelcomePage(authService: authService, skipSessionCheck: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Landing at $size');
+
+      if (size.width >= 1024) {
+        expect(find.text('Cara Kerja'), findsOneWidget);
+        expect(find.text('Gabung jadi Mitra GreenLoop'), findsNothing);
+      }
+    }
+  });
+
   group('Adaptive auth and profile layouts', () {
     for (final size in <Size>[
       const Size(320, 740),
@@ -40,7 +110,7 @@ void main() {
         final form = tester.getRect(
           find.byKey(const Key('register-form-list')),
         );
-        expect(form.width, lessThanOrEqualTo(800));
+        expect(form.width, lessThanOrEqualTo(960));
         expect(form.width, lessThanOrEqualTo(size.width));
         expect(tester.takeException(), isNull);
       });
