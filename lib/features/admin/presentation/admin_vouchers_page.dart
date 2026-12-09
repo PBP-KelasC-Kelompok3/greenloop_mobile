@@ -136,7 +136,7 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GLScreenHeader(
-              title: 'Voucher Reward',
+              title: '\u{1F39F} Voucher Reward',
               subtitle: '$active aktif · $archived diarsipkan',
               showBack: true,
               trailing: AdminSolidIconButton(

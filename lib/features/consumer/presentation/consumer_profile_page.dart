@@ -80,50 +80,178 @@ class ConsumerProfilePage extends StatelessWidget {
                   child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
                 children: [
-                  GLCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        GLAvatar(initials: initials, size: 60),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      padding: const EdgeInsets.all(17),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            GreenLoopColors.deepForest,
+                            GreenLoopColors.forest2,
+                            Color(0xFF17735E),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            right: -32,
+                            top: -48,
+                            child: Container(
+                              width: 125,
+                              height: 125,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .06),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 35,
+                            bottom: -61,
+                            child: Container(
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                color: GreenLoopColors.leaf.withValues(
+                                  alpha: .1,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          Row(
                             children: [
-                              Text(name, style: _text(16, FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text(
-                                email,
-                                style: _text(
-                                  11,
-                                  FontWeight.w400,
-                                  color: GreenLoopColors.textMuted,
+                              Container(
+                                width: 62,
+                                height: 62,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .96),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: GreenLoopColors.leaf,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Text(
+                                  initials,
+                                  style: _text(
+                                    19,
+                                    FontWeight.w800,
+                                    color: GreenLoopColors.deepForest,
+                                    height: 1,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              const GLStatusBadge(label: 'Konsumen'),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'PROFIL KONSUMEN',
+                                      style: _text(
+                                        9,
+                                        FontWeight.w700,
+                                        color: GreenLoopColors.leaf,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _text(
+                                        17,
+                                        FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _text(
+                                        11,
+                                        FontWeight.w400,
+                                        color: Colors.white.withValues(
+                                          alpha: .8,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: .14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: .24,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Konsumen aktif',
+                                        style: _text(
+                                          9,
+                                          FontWeight.w600,
+                                          color: Colors.white,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.verified_user_outlined,
+                                color: GreenLoopColors.leaf.withValues(
+                                  alpha: .9,
+                                ),
+                                size: 21,
+                              ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
                   GLCard(
+                    padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
+                            const GLIconTile(
+                              icon: LucideIcons.userRound,
+                              tone: GLTone.blue,
+                              size: 34,
+                              iconSize: 16,
+                            ),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 'Informasi Akun',
-                                style: _text(13, FontWeight.w600),
+                                style: _text(14, FontWeight.w700),
                               ),
                             ),
-                            InkWell(
+                            TextButton.icon(
                               key: const Key('consumer-edit-profile-button'),
-                              onTap: () {
+                              onPressed: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => EditProfilePage(
@@ -133,92 +261,179 @@ class ConsumerProfilePage extends StatelessWidget {
                                   ),
                                 );
                               },
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
+                              icon: const Icon(LucideIcons.pencil, size: 13),
+                              label: const Text('Edit'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: GreenLoopColors.forest2,
+                                visualDensity: VisualDensity.compact,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 1,
+                                  horizontal: 9,
+                                  vertical: 6,
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      LucideIcons.pencil,
-                                      size: 13,
-                                      color: GreenLoopColors.forest2,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Edit',
-                                      style: _text(
-                                        12,
-                                        FontWeight.w600,
-                                        color: GreenLoopColors.forest2,
-                                        height: 1.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                backgroundColor: GreenLoopColors.green50,
+                                shape: const StadiumBorder(),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         const Divider(
-                          height: 1,
+                          height: 16,
                           thickness: 1,
                           color: GreenLoopColors.cardBorder,
                         ),
-                        for (final (label, value) in [
-                          ('Username', username),
-                          ('Email', email),
-                          ('Role', 'Konsumen'),
-                          ('Bergabung', DummyData.consumerJoined),
+                        for (final (icon, label, value, tone) in [
+                          (
+                            LucideIcons.atSign,
+                            'Username',
+                            username,
+                            GLTone.green,
+                          ),
+                          (
+                            LucideIcons.mail,
+                            'Email',
+                            email,
+                            GLTone.blue,
+                          ),
+                          (
+                            LucideIcons.shieldCheck,
+                            'Role',
+                            'Konsumen',
+                            GLTone.lime,
+                          ),
+                          (
+                            LucideIcons.calendarDays,
+                            'Bergabung',
+                            DummyData.consumerJoined,
+                            GLTone.amber,
+                          ),
                         ]) ...[
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                label,
-                                style: _text(
-                                  12,
-                                  FontWeight.w400,
-                                  color: GreenLoopColors.textMuted,
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: Row(
+                              children: [
+                                GLIconTile(
+                                  icon: icon,
+                                  tone: tone,
+                                  size: 28,
+                                  iconSize: 13,
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  value,
-                                  textAlign: TextAlign.end,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _text(12, FontWeight.w600),
+                                const SizedBox(width: 9),
+                                Text(
+                                  label,
+                                  style: _text(
+                                    11,
+                                    FontWeight.w400,
+                                    color: GreenLoopColors.textMuted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    value,
+                                    textAlign: TextAlign.end,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _text(11, FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Akses cepat',
+                          style: _text(14, FontWeight.w700),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 28,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: GreenLoopColors.leaf,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   _MenuCard(
                     items: [
-                      _MenuItem(LucideIcons.list, 'Pesanan Saya', onOpenOrders),
+                      _MenuItem(
+                        LucideIcons.list,
+                        'Pesanan Saya',
+                        'Lihat status dan riwayat pesanan',
+                        GLTone.green,
+                        onOpenOrders,
+                      ),
                       _MenuItem(
                         LucideIcons.shoppingCart,
                         'Keranjang',
+                        'Lanjutkan belanja produk pilihanmu',
+                        GLTone.amber,
                         onOpenCart,
                       ),
                       _MenuItem(
                         LucideIcons.box,
                         'Katalog Produk',
+                        'Temukan produk ramah lingkungan',
+                        GLTone.blue,
                         onOpenCatalog,
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  DeleteAccountAction(authService: _auth),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(13, 12, 13, 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF8F6),
+                      border: Border.all(color: const Color(0xFFF1D6D1)),
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const GLIconTile(
+                              icon: LucideIcons.shieldAlert,
+                              tone: GLTone.red,
+                              size: 30,
+                              iconSize: 14,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Pengaturan akun',
+                                    style: _text(12, FontWeight.w700),
+                                  ),
+                                  Text(
+                                    'Kelola keamanan akunmu',
+                                    style: _text(
+                                      10,
+                                      FontWeight.w400,
+                                      color: GreenLoopColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        DeleteAccountAction(authService: _auth),
+                      ],
+                    ),
+                  ),
                 ],
               ),
                 ),
@@ -231,28 +446,36 @@ class ConsumerProfilePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: OutlinedButton.icon(
-                  onPressed: () => _logout(context),
-                  icon: const Icon(LucideIcons.logOut, size: 16),
-                  label: Text(
-                    'Keluar',
-                    style: _text(
-                      14,
-                      FontWeight.w600,
-                      color: GreenLoopColors.red,
-                      height: 1.2,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: GreenLoopColors.red,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: GreenLoopColors.red),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _logout(context),
+                      icon: const Icon(LucideIcons.logOut, size: 16),
+                      label: Text(
+                        'Keluar dari akun',
+                        style: _text(
+                          13,
+                          FontWeight.w600,
+                          color: GreenLoopColors.red,
+                          height: 1.2,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: GreenLoopColors.red,
+                        backgroundColor: GreenLoopColors.red100.withValues(
+                          alpha: .55,
+                        ),
+                        side: const BorderSide(
+                          color: Color(0xFFEBC9C4),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        minimumSize: const Size(double.infinity, 48),
+                      ),
                     ),
                   ),
                 ),
-              ),
             ),
               ),
             ),
@@ -273,10 +496,18 @@ String _initials(String name) {
 }
 
 class _MenuItem {
-  const _MenuItem(this.icon, this.label, this.onTap);
+  const _MenuItem(
+    this.icon,
+    this.label,
+    this.description,
+    this.tone,
+    this.onTap,
+  );
 
   final IconData icon;
   final String label;
+  final String description;
+  final GLTone tone;
   final VoidCallback? onTap;
 }
 
@@ -303,16 +534,37 @@ class _MenuCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 14,
+                  vertical: 12,
                 ),
                 child: Row(
                   children: [
-                    GLIconTile(icon: items[i].icon, size: 34, iconSize: 17),
+                    GLIconTile(
+                      icon: items[i].icon,
+                      tone: items[i].tone,
+                      size: 38,
+                      iconSize: 17,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        items[i].label,
-                        style: _text(13, FontWeight.w500),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            items[i].label,
+                            style: _text(12, FontWeight.w600),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            items[i].description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _text(
+                              9,
+                              FontWeight.w400,
+                              color: GreenLoopColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Icon(

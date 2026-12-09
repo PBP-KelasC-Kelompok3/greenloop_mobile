@@ -1,6 +1,57 @@
 part of 'courier_page.dart';
 
 // Menggambar peta skematis dashboard tanpa memuat tile peta daring.
+
+class _CourierFloatEmoji extends StatefulWidget {
+  const _CourierFloatEmoji({
+    required this.emoji,
+    this.fontSize = 18,
+    this.amplitude = 3,
+  });
+  final String emoji;
+  final double fontSize;
+  final double amplitude;
+  @override
+  State<_CourierFloatEmoji> createState() => _CourierFloatEmojiState();
+}
+
+class _CourierFloatEmojiState extends State<_CourierFloatEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1700),
+    )..repeat(reverse: true);
+  }
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, -widget.amplitude * Curves.easeInOut.transform(_controller.value)),
+      child: Text(widget.emoji, style: TextStyle(fontSize: widget.fontSize)),
+    ),
+  );
+}
+
+String _courierStatusEmoji(String status) => switch (status) {
+  'done' || 'Selesai' => '\u{2728}',
+  'active' || 'Dalam perjalanan' || 'Menuju' => '\u{1F69A}',
+  'scheduled' || 'Dijadwalkan' || 'Berikutnya' => '\u{1F4CD}',
+  'cancelled' || 'Dibatalkan' => '\u{274C}',
+  'LIVE' => '\u{1F31F}',
+  'Sedang Bertugas' => '\u{1F6F5}',
+  'Tidak Aktif' => '\u{1F4A4}',
+  _ => '\u{1F4E6}',
+};
+
 class _RoutePreviewPainter extends CustomPainter {
   const _RoutePreviewPainter({required this.stops});
 
@@ -206,12 +257,14 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.label,
     this.icon,
+    this.emoji,
     this.highlighted = false,
     this.minHeight = 66,
   });
   final String value;
   final String label;
   final IconData? icon;
+  final String? emoji;
   final bool highlighted;
   final double minHeight;
 
@@ -232,6 +285,10 @@ class _StatCard extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon == null) ...[
+          if (emoji != null) ...[
+            Text(emoji!, style: const TextStyle(fontSize: 17)),
+            const SizedBox(height: 3),
+          ],
           Text(
             value,
             maxLines: 1,

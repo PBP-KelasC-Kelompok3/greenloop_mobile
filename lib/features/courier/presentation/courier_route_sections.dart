@@ -695,15 +695,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             radius: 16,
             backgroundColor: isCurrent
                 ? const Color(0xFF2864F0)
-                : const Color(0xFFEAF5EC),
-            child: Text(
-              '${index + 1}',
-              style: TextStyle(
-                color: isCurrent ? Colors.white : _darkGreen,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+                : stop.isDone ? const Color(0xFFEAF5EC) : const Color(0xFFFFF2DF),
+            child: isCurrent
+                ? const _CourierFloatEmoji(emoji: '\u{1F69A}', fontSize: 16, amplitude: 2)
+                : stop.isDone
+                    ? const Text('\u{2728}', style: TextStyle(fontSize: 14))
+                    : Text(
+                        '${index + 1}',
+                        style: const TextStyle(color: _darkGreen, fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -736,7 +736,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Text(
-              label,
+              '${_courierStatusEmoji(label)} $label',
               style: TextStyle(
                 color: pillText,
                 fontSize: 10,

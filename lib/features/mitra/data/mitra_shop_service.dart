@@ -593,12 +593,33 @@ class MitraShopService {
   }
 
   Future<List<ShopOrder>> orders() async {
-    final response = await _api.get('/katalog/api/orders/');
+    final response = await _api
+        .get('/katalog/api/orders/')
+        .timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => throw const ApiException(
+            statusCode: 0,
+            message:
+                'Riwayat pesanan tidak merespons selama 8 detik. Periksa koneksi internet dan alamat server API, lalu coba muat ulang.',
+          ),
+        );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _decode(response);
     }
-    final list = jsonDecode(response.body);
-    return (list as List)
+    final decoded = jsonDecode(response.body);
+    final list = decoded is List
+        ? decoded
+        : decoded is Map
+        ? decoded['results'] ?? decoded['orders'] ?? decoded['data']
+        : null;
+    if (list is! List) {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Format data riwayat pesanan dari server tidak dikenali. Coba muat ulang atau periksa endpoint API.',
+      );
+    }
+    return list
         .whereType<Map>()
         .map((e) => ShopOrder.fromJson(Map<String, dynamic>.from(e)))
         .toList(growable: false);

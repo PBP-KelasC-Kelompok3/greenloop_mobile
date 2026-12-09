@@ -336,15 +336,27 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.mode == CourierPageMode.route
-                        ? 'Rute Hari Ini'
-                        : 'Halo, $name 👋',
-                    style: const TextStyle(
-                      color: _ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.mode == CourierPageMode.route
+                              ? 'Rute Hari Ini'
+                              : 'Halo, $name',
+                          style: const TextStyle(
+                            color: _ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      _CourierFloatEmoji(
+                        emoji: widget.mode == CourierPageMode.route ? '\u{1F4CD}' : '\u{1F44B}',
+                        fontSize: 20,
+                        amplitude: 4,
+                      ),
+                    ],
                   ),
                   if (widget.mode != CourierPageMode.route) ...[
                     const SizedBox(height: 3),
@@ -423,6 +435,8 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
           Icon(Icons.circle, size: 6, color: dotColor),
           const SizedBox(width: 4),
         ],
+        Text(_courierStatusEmoji(label == 'Live' ? 'LIVE' : label)),
+        const SizedBox(width: 4),
         Text(
           label,
           style: TextStyle(
@@ -519,12 +533,10 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
                 color: _green,
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(
-                plan.isOnDuty
-                    ? Icons.power_settings_new_rounded
-                    : Icons.power_off_rounded,
-                color: Colors.white,
-                size: 20,
+              child: _CourierFloatEmoji(
+                emoji: plan.isOnDuty ? '\u{1F6B4}' : '\u{1F4A4}',
+                fontSize: 19,
+                amplitude: 2,
               ),
             ),
             const SizedBox(width: 10),
@@ -566,17 +578,26 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
   Widget _stats(int count, int done, double estimate, double weighed) => Row(
     children: [
       Expanded(
-        child: _StatCard(value: '$count', label: 'Tugas hari ini'),
+        child: _StatCard(
+          value: '$count',
+          label: 'Tugas hari ini',
+          emoji: '\u{1F4E6}',
+        ),
       ),
       const SizedBox(width: 8),
       Expanded(
-        child: _StatCard(value: '$done', label: 'Selesai'),
+        child: _StatCard(
+          value: '$done',
+          label: 'Selesai',
+          emoji: '\u{2728}',
+        ),
       ),
       const SizedBox(width: 8),
       Expanded(
         child: _StatCard(
           value: '${_kg(weighed > 0 ? weighed : estimate)} kg',
           label: weighed > 0 ? 'Berat aktual' : 'Estimasi tugas',
+          emoji: '\u{2696}',
         ),
       ),
     ],
