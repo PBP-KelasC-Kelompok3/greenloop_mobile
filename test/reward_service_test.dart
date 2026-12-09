@@ -180,6 +180,27 @@ void main() {
       },
     );
 
+    test('minimum_subtotal voucher ikut terbaca', () async {
+      final json = Map<String, dynamic>.of(_summaryJson)
+        ..['vouchers'] = [
+          {
+            'id': 9,
+            'title': 'Promo',
+            'kind': 'discount',
+            'minimum_subtotal': 50000,
+          },
+        ]
+        ..['owned_vouchers'] = [
+          {'id': 3, 'code': 'GLV-MIN00001', 'minimum_subtotal': 75000},
+        ];
+      final service = _service((_) async => _json(json));
+
+      final summary = await service.summary();
+
+      expect(summary.vouchers.single.minimumSubtotal, 50000);
+      expect(summary.ownedVouchers.single.minimumSubtotal, 75000);
+    });
+
     test('level dihitung dari lifetime_points, bukan saldo', () async {
       // Saldo tinggal 400 karena sudah tukar voucher, tetapi total poin yang
       // pernah didapat 1.200: level tetap Silver.

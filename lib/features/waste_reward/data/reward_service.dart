@@ -40,6 +40,9 @@ DateTime? _date(Object? value) =>
 List<Map<String, dynamic>> _list(Object? value) =>
     value is List ? value.whereType<Map<String, dynamic>>().toList() : const [];
 
+/// Jumlah produk minimal agar pesanan dihitung grosir B2B (sama dengan server).
+const rewardWholesaleMinItems = 24;
+
 class RewardMembership {
   const RewardMembership({
     required this.tier,
@@ -120,6 +123,7 @@ class RewardVoucherOffer {
     required this.description,
     required this.validDays,
     required this.canRedeem,
+    this.minimumSubtotal = 0,
   });
 
   final int id;
@@ -133,6 +137,9 @@ class RewardVoucherOffer {
   final String description;
   final int validDays;
   final bool canRedeem;
+
+  /// Minimal belanja (Rp) agar voucher bisa dipakai saat checkout; 0 = tanpa.
+  final int minimumSubtotal;
 
   bool get isWholesale => kind == 'wholesale';
 
@@ -153,6 +160,7 @@ class RewardVoucherOffer {
         description: json['description'] as String? ?? '',
         validDays: _int(json['valid_days'], 30),
         canRedeem: json['can_redeem'] as bool? ?? false,
+        minimumSubtotal: _int(json['minimum_subtotal']),
       );
 }
 
@@ -169,6 +177,7 @@ class OwnedRewardVoucher {
     this.expiresAt,
     this.usedAt,
     this.pending = false,
+    this.minimumSubtotal = 0,
   });
 
   /// Voucher sementara yang tampil seketika saat tombol Tukar ditekan
@@ -183,6 +192,7 @@ class OwnedRewardVoucher {
         pointsSpent: offer.pointsCost,
         available: false,
         pending: true,
+        minimumSubtotal: offer.minimumSubtotal,
       );
 
   final int id;
@@ -201,6 +211,9 @@ class OwnedRewardVoucher {
   final DateTime? expiresAt;
   final DateTime? usedAt;
 
+  /// Minimal belanja (Rp) saat checkout; 0 = tanpa syarat.
+  final int minimumSubtotal;
+
   bool get isUsed => usedAt != null;
 
   factory OwnedRewardVoucher.fromJson(Map<String, dynamic> json) =>
@@ -215,6 +228,7 @@ class OwnedRewardVoucher {
         acquiredAt: _date(json['acquired_at']),
         expiresAt: _date(json['expires_at']),
         usedAt: _date(json['used_at']),
+        minimumSubtotal: _int(json['minimum_subtotal']),
       );
 }
 

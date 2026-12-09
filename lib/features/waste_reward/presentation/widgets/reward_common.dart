@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/widgets/greenloop_widgets.dart';
+import '../../../../shared/dummy/dummy_data.dart' show formatThousands;
 import '../../../../shared/theme/greenloop_theme.dart';
+import '../../data/reward_service.dart' show rewardWholesaleMinItems;
 
 /// "26 Sep" atau "18 Des 2026".
 String formatShortDate(DateTime date, {bool withYear = false}) {
@@ -45,6 +47,17 @@ void copyVoucherCode(BuildContext context, String code) {
 
 String voucherDisplayLabel(String title, String valueLabel) =>
     title.isNotEmpty ? title : valueLabel;
+
+/// Syarat pakai voucher saat checkout, null bila tanpa syarat.
+String? voucherUsageNote({required String kind, required int minimumSubtotal}) {
+  final notes = [
+    if (kind == 'wholesale')
+      'Khusus pesanan grosir B2B (min. $rewardWholesaleMinItems produk).',
+    if (minimumSubtotal > 0)
+      'Minimal belanja Rp ${formatThousands(minimumSubtotal)}.',
+  ];
+  return notes.isEmpty ? null : notes.join(' ');
+}
 
 /// Ringkasan masa berlaku katalog dari `valid_days` tiap voucher:
 /// "Berlaku 30 hari" bila sama semua, "Berlaku 14–30 hari" bila berbeda,

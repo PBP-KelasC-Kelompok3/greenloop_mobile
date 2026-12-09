@@ -75,4 +75,16 @@ void main() {
     expect(voucherValidityLabel([30, 14, 60]), 'Berlaku 14–60 hari');
     expect(voucherValidityLabel(const []), isNull);
   });
+
+  test('syarat pakai voucher: grosir 24 produk dan minimal belanja', () {
+    expect(
+      voucherUsageNote(kind: 'wholesale', minimumSubtotal: 0),
+      'Khusus pesanan grosir B2B (min. 24 produk).',
+    );
+    expect(
+      voucherUsageNote(kind: 'discount', minimumSubtotal: 50000),
+      'Minimal belanja Rp 50.000.',
+    );
+    expect(voucherUsageNote(kind: 'discount', minimumSubtotal: 0), isNull);
+  });
 }
