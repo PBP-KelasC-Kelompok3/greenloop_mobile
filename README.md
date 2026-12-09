@@ -96,7 +96,7 @@ Layanan eksternal yang benar-benar dipanggil aplikasi:
 - **Midtrans Payment API (Sandbox)** - Memfasilitasi proses transaksi pembayaran digital secara otomatis pada modul E-Commerce (B2C & B2B) menggunakan berbagai metode seperti QRIS, Virtual Account, dan Bank Transfer.
 - **RajaOngkir Komerce API** - Menghitung ongkos kirim checkout berdasarkan tujuan, berat barang, dan kurir yang dikonfigurasi.
 
-Data polygon Kota Depok dibundel pada `courier/depok_boundary.json` dan diturunkan dari data batas administrasi WADMKK edisi September 2023 milik BIG ([sumber layanan BIG](https://geoservices.big.go.id/rbi/rest/services/Hosted/Wilayah_Administrasi_Kabupaten__Kota/FeatureServer/0)). Data pickup dan berat aktual berasal dari aktivitas mitra/kurir di aplikasi. Katalog voucher awal dibuat oleh migration `waste_reward/0001_initial.py`. Repo ini tidak mengimpor dataset sampah dari API eksternal atau menggunakan Overpass API.
+Data polygon Kota Depok dibundel pada `courier/depok_boundary.json` dan diturunkan dari data batas administrasi WADMKK edisi September 2023 milik BIG ([sumber layanan BIG](https://geoservices.big.go.id/rbi/rest/services/Hosted/Wilayah_Administrasi_Kabupaten__Kota/FeatureServer/0)). Data pickup dan berat aktual berasal dari aktivitas mitra/kurir di aplikasi. Katalog voucher disediakan oleh backend; migration `0006_remove_seeded_reward_vouchers` menghapus voucher contoh, jadi admin perlu membuat voucher aktif sebelum demo. Repo mobile ini tidak memuat kode atau migration backend, tidak mengimpor dataset sampah dari API eksternal, dan tidak menggunakan Overpass API.
 
 ### Dokumentasi/API
 
@@ -122,13 +122,9 @@ Aplikasi ini memiliki peran Konsumen/Pengunjung, Mitra B2B, Kurir, dan Admin. Ha
 
 PWS: https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id/
 
+Sebelum demo, pastikan admin sudah membuat beberapa voucher aktif melalui halaman pengelolaan voucher. Katalog kosong tidak dapat diperbaiki dari aplikasi mobile saja karena data voucher berada di backend PWS.
+
 Untuk Checkpoint 1, deployment menampilkan Django rocket page.
-
-### APK Android
-
-Build APK rilis otomatis berjalan melalui GitHub Actions setelah ada push ke `main`. Setelah workflow berhasil, APK dapat diunduh dari [rilis GreenLoop terbaru](https://github.com/PBP-KelasC-Kelompok3/greenloop_mobile/releases/latest/download/GreenLoop.apk).
-
-Workflow membutuhkan repository secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`, dan `API_URL`. `API_URL` harus berisi URL HTTPS backend Django produksi.
 
 ## 9. Figma
 
@@ -160,4 +156,34 @@ Untuk menunjang fitur cerdas di lapangan, sistem ini mengintegrasikan berbagai l
 * **OpenStreetMap, Nominatim, & OSRM API:** Dikelola untuk merender peta interaktif, melakukan geocoding titik koordinat mitra, dan menghitung rute perjalanan kurir paling optimal.
 * **Open-Meteo API:** Menyediakan data prakiraan cuaca guna mendukung efisiensi rute kurir lapangan.
 * **Midtrans & RajaOngkir API:** Diintegrasikan di sisi backend untuk menangani kalkulasi ongkos kirim logistik serta mengamankan pemrosesan transaksi pembayaran digital instan (QRIS, *Virtual Account*, dan *E-Wallet*).
+
+### APK Android
+[Unduh GreenLoop APK](https://github.com/PBP-KelasC-Kelompok3/greenloop_mobile/releases/latest/download/GreenLoop.apk)
+
+### Tautan Video GreenLoop
+https://drive.google.com/drive/folders/1rZcoQpEc8-DRzMivd2Tp9TagSOJAZfYC?usp=sharing
+
+## 11. AI Disclosure
+
+### Peran AI selama pengembangan
+
+Dalam mengembangkan GreenLoop, kami menggunakan AI generatif ChatGPT/Codex sebagai alat bantu, mirip teman diskusi saat mencari ide atau menghadapi masalah di kode. Kami menggunakannya untuk meminta penjelasan, membandingkan beberapa pendekatan, meninjau potongan kode, mencari kemungkinan penyebab error, dan mengeksplorasi perbaikan tampilan. AI membantu mempercepat proses belajar dan pemecahan masalah, tetapi tidak menggantikan pekerjaan maupun keputusan tim.
+
+Penggunaan AI dilakukan secara bertahap. Kami menjelaskan kebutuhan fitur atau masalah yang ditemukan, lalu meminta saran yang sesuai dengan struktur proyek GreenLoop. Jawaban AI kami jadikan bahan pertimbangan: kami baca, cocokkan dengan kode dan alur aplikasi, lalu menyesuaikannya sebelum diterapkan. Tidak semua saran langsung digunakan. Jika hasilnya tidak cocok dengan kebutuhan, aturan proyek, atau perilaku halaman yang sebenarnya, hasil tersebut kami ubah atau tinggalkan.
+
+### Modul yang mendapat bantuan AI
+
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan tim |
+|---|---|---|
+| **Mitra** | Membantu meninjau susunan dashboard, kartu pengajuan dan riwayat penjemputan, informasi status, reward, serta navigasi. AI juga membantu mengevaluasi ukuran teks, jarak, dan tata letak agar tampilannya tetap nyaman di berbagai ukuran layar. | Alur pengajuan pickup, aturan status, data poin, dan keputusan desain akhir mengikuti kebutuhan GreenLoop dan implementasi backend. |
+| **Konsumen** | Membantu mengevaluasi tampilan beranda, katalog, keranjang, pesanan, pelacakan, dan profil. Saran AI digunakan untuk merapikan hierarki informasi, konsistensi antarlayar, dan adaptasi tampilan pada ponsel maupun layar yang lebih lebar. | Isi katalog, harga, stok, pembayaran, dan status pesanan bersumber dari aplikasi serta API; AI tidak membuat atau mengubah data transaksi. |
+| **Admin** | Membantu meninjau dashboard dan halaman pengelolaan kurir, produk, pesanan, serta voucher. AI juga membantu menelusuri masalah pada navigasi, tampilan halaman, dan test, kemudian hasilnya dicocokkan dengan halaman yang benar-benar dipakai aplikasi. | Hak akses Admin, tindakan operasional, perubahan data, dan validasi yang dilakukan aplikasi tetap mengikuti kode serta API GreenLoop. |
+
+Selain tiga modul tersebut, AI juga membantu diskusi tentang tampilan autentikasi dan navigasi berbasis peran karena keduanya digunakan bersama oleh beberapa jenis pengguna. Beberapa contoh permintaan yang kami berikan adalah meminta saran agar tampilan tidak berantakan di layar lebar, mencari penyebab sebuah halaman tidak selesai dimuat, dan memahami mengapa test widget mengalami *timeout*.
+
+### Pemeriksaan dan batas penggunaan
+
+AI dapat memberikan jawaban yang keliru, usang, atau tidak sesuai dengan konteks proyek. Karena itu, saran dan kode yang dihasilkan tidak kami anggap benar hanya karena terlihat meyakinkan. Kami meninjaunya terhadap struktur file, alur navigasi, kontrak API, serta perilaku halaman GreenLoop. Test membantu kami memeriksa dampak perubahan; jika ada test yang gagal, penyebabnya perlu ditelusuri sebelum perubahan dianggap selesai.
+
+AI digunakan selama proses pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak memakai model AI untuk menjawab pengguna atau mengambil keputusan operasional. Persetujuan pickup, perhitungan poin, harga dan stok, status pesanan, serta konfirmasi pembayaran mengikuti aturan aplikasi dan data dari backend. Tanggung jawab atas kode, integrasi, pengujian, dan keputusan akhir tetap berada pada tim pengembang GreenLoop.
 

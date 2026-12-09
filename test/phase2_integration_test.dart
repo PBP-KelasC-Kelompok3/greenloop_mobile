@@ -376,7 +376,9 @@ void main() {
         approvedOnBackend = true;
         await tester.ensureVisible(find.text('Cek Status Persetujuan'));
         await tester.tap(find.text('Cek Status Persetujuan'));
-        await tester.pumpAndSettle();
+        // The approved courier shell opens a dashboard with a repeating
+        // animation; only wait for the navigation transition to complete.
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.byType(CourierPendingPage), findsNothing);
         expect(find.byType(GLTabBar), findsOneWidget);
@@ -432,7 +434,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(
           find.text('Akun kurir belum disetujui admin.'),
@@ -479,7 +481,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(requestCounts['/api/courier/route/data/'], 1);
         expect(requestCounts['/api/auth/profile/'], 1);
