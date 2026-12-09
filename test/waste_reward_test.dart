@@ -12,6 +12,7 @@ import 'package:greenloop_mobile/features/home/presentation/role_navigation_page
 import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/waste_reward_page.dart';
+import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/owned_voucher_card.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/voucher_check_sheet.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
@@ -792,6 +793,84 @@ void main() {
     expect(find.byKey(const Key('voucher-detail-sheet')), findsOneWidget);
     expect(find.text('Salin Kode'), findsOneWidget);
     expect(find.text('25 Des 2026'), findsOneWidget);
+  });
+
+  testWidgets('tap kartu voucher membalik kartu ke sisi kode besar', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    final back = find.byKey(const ValueKey('owned-voucher-back-7'));
+    await _scrollTo(tester, card);
+    final height = tester.getSize(card).height;
+
+    await tester.tap(card);
+    await tester.pump(OwnedVoucherCard.flipDuration ~/ 4);
+    expect(back, findsNothing, reason: 'masih setengah jalan memutar');
+    await tester.pumpAndSettle();
+
+    expect(back, findsOneWidget);
+    expect(tester.getSize(card).height, height, reason: 'tinggi tetap');
+    expect(find.byKey(const Key('voucher-detail-sheet')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('owned-voucher-detail-7')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voucher-detail-sheet')), findsOneWidget);
+
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(back, findsNothing);
+  });
+
+  testWidgets('sisi belakang kartu punya tombol salin kode', (tester) async {
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('owned-voucher-copy-7')));
+    await tester.pump();
+
+    final copy = calls.singleWhere((c) => c.method == 'Clipboard.setData');
+    expect((copy.arguments as Map)['text'], 'GLV-8FQ2ABCD');
+  });
+
+  testWidgets('animasi dikurangi: kartu langsung terbalik tanpa transisi', (
+    tester,
+  ) async {
+    final backend = _FakeRewardBackend();
+    await _pumpReward(tester, backend);
+    final card = find.byKey(const ValueKey('owned-voucher-7'));
+    await _scrollTo(tester, card);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+
+    await tester.tap(card);
+    // Satu frame tanpa jeda waktu: dengan animasi normal kartu belum terbalik.
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('owned-voucher-back-7')), findsOneWidget);
   });
 
   group('tata letak responsif', () {

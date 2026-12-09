@@ -399,10 +399,23 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
       else if (owned.isEmpty)
         const RewardEmptyNote('Tidak ada voucher milikmu yang cocok.')
       else
-        for (final voucher in owned) ...[
-          OwnedVoucherCard(voucher: voucher),
-          const SizedBox(height: 8),
-        ],
+        for (final voucher in owned)
+          // Voucher baru ("Memproses...") masuk dengan animasi; begitu kode
+          // dari server tiba, kartunya menggantikan tempat yang sama.
+          if (voucher.pending)
+            RewardEntrance(
+              key: ValueKey('owned-entrance-${voucher.id}'),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OwnedVoucherCard(voucher: voucher),
+              ),
+            )
+          else
+            Padding(
+              key: ValueKey('owned-slot-${voucher.id}'),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OwnedVoucherCard(voucher: voucher),
+            ),
     ];
   }
 
