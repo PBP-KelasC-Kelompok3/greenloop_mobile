@@ -567,9 +567,23 @@ class MitraShopService {
           'delivery_longitude': deliveryLongitude.toStringAsFixed(6),
       });
     }
-    final data = _decode(
-      await _api.postForm('/katalog/api/orders/create/', fields: fields),
+    final response = await _api.postForm(
+      '/katalog/api/orders/create/',
+      fields: fields,
     );
+    late final Map<String, dynamic> data;
+    try {
+      data = _decode(response);
+    } on ApiException catch (error) {
+      if (error.statusCode >= 500) {
+        throw ApiException(
+          statusCode: error.statusCode,
+          message:
+              'Server gagal menyelesaikan checkout (HTTP ${error.statusCode}). Pesanan mungkin sudah tercatat. Cek Riwayat Pesanan sebelum mencoba membayar lagi.',
+        );
+      }
+      rethrow;
+    }
     final token = '${data['snap_url'] ?? ''}';
     if (token.isEmpty || token == 'null') {
       throw ApiException(
@@ -599,8 +613,7 @@ class MitraShopService {
           const Duration(seconds: 8),
           onTimeout: () => throw const ApiException(
             statusCode: 0,
-            message:
-                'Riwayat pesanan tidak merespons selama 8 detik. Periksa koneksi internet dan alamat server API, lalu coba muat ulang.',
+            message: 'Riwayat pesanan tidak merespons selama 8 detik. Periksa koneksi internet dan alamat server API, lalu coba muat ulang.',
           ),
         );
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -615,8 +628,7 @@ class MitraShopService {
     if (list is! List) {
       throw const ApiException(
         statusCode: 0,
-        message:
-            'Format data riwayat pesanan dari server tidak dikenali. Coba muat ulang atau periksa endpoint API.',
+        message: 'Format data riwayat pesanan dari server tidak dikenali. Coba muat ulang atau periksa endpoint API.',
       );
     }
     return list
@@ -706,16 +718,62 @@ class MitraShopService {
       final decoded = jsonDecode(response.body);
       return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     }
-    String message = 'Permintaan gagal (${response.statusCode}).';
+    final fallback = response.statusCode == 401
+        ? 'Server tidak mengenali sesi akun untuk layanan kurir. Keluar lalu masuk kembali. Jika masih terjadi, autentikasi endpoint kurir di backend perlu diperiksa.'
+        : response.statusCode == 403
+        ? 'Sesi login tidak berlaku atau akses katalog ditolak.'
+        : response.statusCode >= 500
+        ? 'Server gagal memproses permintaan (HTTP ${response.statusCode}).'
+        : 'Permintaan gagal (${response.statusCode}).';
+    var message = fallback;
     try {
       final decoded = jsonDecode(response.body);
-      if (decoded is Map) {
-        message = '${decoded['error'] ?? decoded['detail'] ?? message}';
+      // Do not show raw server exception details for 5xx responses. They can
+      // contain internal paths, configuration, or provider credentials.
+      if (decoded is Map && response.statusCode < 500) {
+        for (final key in const ['error', 'detail', 'message']) {
+          final value = decoded[key];
+          if (value is String && value.trim().isNotEmpty) {
+            final normalized = value.trim().toLowerCase();
+            message =
+                response.statusCode == 401 &&
+                    normalized.contains(
+                      'authentication credentials were not provided',
+                    )
+                ? fallback
+                : value.trim();
+            break;
+          }
+        }
+        if (message == fallback && response.statusCode < 500) {
+          final errors = decoded['errors'] is Map
+              ? decoded['errors'] as Map
+              : decoded;
+          final details = <String>[];
+          for (final entry in errors.entries) {
+            if (const {
+              'code',
+              'status',
+              'traceback',
+            }.contains('${entry.key}')) {
+              continue;
+            }
+            final value = entry.value;
+            if (value is String && value.trim().isNotEmpty) {
+              details.add('${entry.key}: ${value.trim()}');
+            } else if (value is List) {
+              for (final item in value) {
+                if (item is String && item.trim().isNotEmpty) {
+                  details.add('${entry.key}: ${item.trim()}');
+                }
+              }
+            }
+          }
+          if (details.isNotEmpty) message = details.join('\n');
+        }
       }
     } catch (_) {
-      if (response.statusCode == 403) {
-        message = 'Sesi login tidak berlaku atau akses katalog ditolak.';
-      }
+      // Keep the safe status-specific fallback for non-JSON responses.
     }
     throw ApiException(statusCode: response.statusCode, message: message);
   }
