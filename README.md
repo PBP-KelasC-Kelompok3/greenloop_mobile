@@ -246,3 +246,30 @@ AI juga membantu menelusuri error layout dan analyzer, serta membandingkan alur 
 AI dapat keliru memahami batas layar, alur status, atau perubahan yang diminta, dan sarannya bisa menyentuh bagian di luar modul Kurir. Karena itu, saya meninjau diff dan menjalankan test yang berkaitan setelah perubahan. Pemeriksaan visual tetap diperlukan pada ukuran layar dan perangkat yang digunakan.
 
 AI hanya digunakan sebagai alat bantu selama pengembangan, bukan sebagai fitur aplikasi. Penentuan rute, izin lokasi, status pickup, pencatatan berat, dan perhitungan poin dijalankan oleh aplikasi dan backend berdasarkan data serta aturan GreenLoop. Tanggung jawab atas kode, pengujian, dan keputusan akhir tetap berada pada saya sebagai pengembang.
+
+## 16. AI Disclosure Andy Aulia Akbar
+
+### Peran AI selama pengembangan
+
+Dalam mengembangkan GreenLoop, saya menggunakan Claude (Claude Code) sebagai alat bantu pengembangan, terutama pada modul **Waste & Reward** di aplikasi mobile Flutter dan backend Django. AI saya gunakan untuk memahami kode yang sudah ada, membandingkan pilihan implementasi, menelusuri bug, menyusun dan menjalankan test, serta meninjau perubahan sebelum digabungkan ke `main`.
+
+Saya memberikan konteks berupa kebutuhan fitur, aturan poin dan voucher yang berlaku, file yang sedang dikerjakan, pesan error, serta batas scope modul saya. AI diminta memeriksa implementasi yang ada terlebih dahulu sebelum mengusulkan perubahan, dan tidak mengubah modul anggota lain; temuan di luar modul Waste & Reward saya teruskan ke anggota yang bertanggung jawab.
+
+### Modul yang mendapat bantuan AI
+
+| Modul | Bentuk bantuan AI | Bagian yang tetap ditentukan pengembang |
+|---|---|---|
+| **Waste Points & Level** | Membantu menyelaraskan perhitungan saldo poin dan total poin kumulatif antara web dan mobile, termasuk saat menyelesaikan konflik merge dengan perubahan anggota lain. | Aturan bahwa level dihitung dari total poin hasil pickup (bukan saldo) disepakati bersama tim; konversi berat ke poin mengikuti aturan backend. |
+| **Katalog & Penukaran Voucher** | Membantu meninjau alur tukar voucher, validasi nilai voucher (nominal atau persen), syarat minimal belanja, syarat grosir B2B minimal 24 produk, serta penanganan saldo yang tidak cukup. | Jenis voucher, harga poin, masa berlaku, dan syarat pemakaian ditentukan sesuai kebutuhan GreenLoop; penukaran tetap divalidasi oleh backend. |
+| **Tampilan Reward di Mobile** | Membantu merancang kartu saldo dan cincin progres level, katalog voucher berbentuk tiket, daftar "Voucher Saya", riwayat poin, cek kode voucher, tampilan offline dari cache, serta tata letak yang menyesuaikan HP dan tablet. | Susunan informasi dan keputusan visual mengikuti rancangan Figma GreenLoop serta hasil pemeriksaan langsung di perangkat. |
+| **Integrasi API & Pengujian** | Membantu menyusun serializer dan endpoint reward, penanganan error dari server, pembaruan tampilan secara optimistic dengan rollback saat gagal, serta test backend dan test widget Flutter. | Kontrak API, pesan error, dan data yang ditampilkan berasal dari backend; hasil test dan perilaku aplikasi saya periksa sendiri sebelum perubahan digabungkan. |
+
+### Contoh penggunaan AI
+
+Salah satu contoh adalah saat pull request Waste & Reward bentrok dengan perubahan anggota lain yang mengubah cara level dihitung. AI membantu membandingkan kedua versi dan menjelaskan perbedaannya; setelah saya memutuskan untuk mengikuti aturan level yang disepakati tim, AI membantu menentukan kode mana yang diubah dan memberi masukan perbaikan dan langkah yang perlu ditempuh untuk memperbaikinya.
+
+### Pemeriksaan dan batas penggunaan
+
+AI dapat salah memahami aturan bisnis, kontrak API, atau batas tanggung jawab antaranggota. Karena itu, setiap perubahan saya periksa melalui `git diff`, `flutter analyze`, test widget Flutter, dan test Django untuk modul Waste & Reward. Hasil test juga saya bandingkan dengan kondisi `main` agar kegagalan yang sudah ada sebelumnya di modul lain tidak tertukar dengan dampak perubahan saya.
+
+AI hanya digunakan sebagai alat bantu selama pengembangan, bukan sebagai fitur di dalam aplikasi. GreenLoop tidak memakai model AI untuk menghitung poin, menentukan level, menerbitkan atau memvalidasi kode voucher, maupun memproses penukaran. Seluruh proses tersebut dijalankan oleh kode aplikasi dan backend. Tanggung jawab atas kode, pengujian, dan keputusan akhir tetap berada pada saya sebagai pengembang.
