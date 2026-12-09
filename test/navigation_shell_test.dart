@@ -37,7 +37,8 @@ void main() {
     expect(find.byType(CourierDashboardPage), findsOneWidget);
 
     await tester.tap(find.text('Rute'));
-    await tester.pumpAndSettle();
+    // Courier screens include a repeating floating animation.
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(CourierDashboardPage), findsOneWidget);
     expect(find.byType(ModulePlaceholderPage), findsNothing);
@@ -52,9 +53,17 @@ void main() {
     await tester.tap(find.text('Masuk demo (tanpa backend)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kurir'));
-    await tester.pumpAndSettle();
+    // The selected courier dashboard has a repeating animation, so wait for
+    // the route transition without waiting for all animations to stop.
+    for (var frame = 0;
+        frame < 15 && find.byType(RoleNavigationPage).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-    final page = tester.widget<RoleNavigationPage>(find.byType(RoleNavigationPage));
+    final shell = find.byType(RoleNavigationPage);
+    expect(shell, findsOneWidget);
+    final page = tester.widget<RoleNavigationPage>(shell);
     expect(page.role, UserRole.courier);
   });
 

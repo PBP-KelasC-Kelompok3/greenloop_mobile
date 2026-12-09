@@ -16,6 +16,66 @@ import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+Future<AuthService> _adminAuthService({
+  List<Map<String, dynamic>> orders = const [],
+}) async {
+  final mutableOrders = orders
+      .map((order) => Map<String, dynamic>.from(order))
+      .toList();
+  final client = MockClient((request) async {
+    if (request.url.path == '/katalog/api/admin/orders/' &&
+        request.method == 'GET') {
+      return http.Response(
+        jsonEncode({'results': mutableOrders}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (request.url.path.startsWith('/katalog/api/admin/orders/') &&
+        request.method == 'POST') {
+      final orderId = request.url.path
+          .split('/')
+          .where((segment) => segment.isNotEmpty)
+          .toList()[4];
+      final order = mutableOrders.firstWhere(
+        (row) => '${row['order_id']}' == orderId,
+      );
+      order.addAll(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+        jsonEncode({'detail': 'Status pesanan diperbarui.'}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    final Object payload = switch ((request.url.path, request.method)) {
+      ('/api/auth/csrf/', _) => {'csrf_token': 'test-csrf'},
+      ('/api/auth/login/', _) => {
+        'detail': 'Login berhasil.',
+        'profile': {
+          'user': {
+            'id': 1,
+            'username': 'admin_test',
+            'email': 'admin@example.com',
+            'first_name': 'Admin',
+          },
+          'role': 'admin',
+        },
+      },
+      ('/api/admin/couriers/', _) => {'results': []},
+      ('/katalog/api/products/', _) => {'products': []},
+      _ => <String, Object>{},
+    };
+    return http.Response(
+      jsonEncode(payload),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+  final authService = AuthService(apiClient: ApiClient(client: client));
+  await authService.login(username: 'admin_test', password: 'test-password');
+  return authService;
+}
+
 Future<void> _pump(WidgetTester tester, Widget home) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -27,43 +87,102 @@ Future<void> _pump(WidgetTester tester, Widget home) {
 }
 
 void main() {
-  testWidgets('tab Admin membuka Kurir, Produk, dan Pesanan', (tester) async {
-    await _pump(tester, const RoleNavigationPage(role: UserRole.admin));
+  testWidgets('tab Admin membuka halaman yang terhubung ke API', (tester) async {
+    final authService = await _adminAuthService();
+    await _pump(
+      tester,
+      RoleNavigationPage(role: UserRole.admin, authService: authService),
+    );
 
-    await tester.tap(find.text('Kurir'));
-    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Kurir').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminCourierPage), findsOneWidget);
 
-    await tester.tap(find.text('Produk'));
-    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Produk').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminCatalogPage), findsOneWidget);
 
-    await tester.tap(find.text('Pesanan'));
-    // Emoji melayang beranimasi terus, jadi jangan pumpAndSettle.
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Pesanan').last);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AdminOrdersPage), findsOneWidget);
   });
 
-  testWidgets('M34 memajukan status pesanan dan wajib isi resi',
+  testWidgets('halaman pesanan Admin menampilkan data dari API',
       (tester) async {
-    await _pump(tester, const AdminOrdersPage());
+    final authService = await _adminAuthService(
+      orders: [
+        {
+          'order_id': 'order-1',
+          'username': 'konsumen',
+          'buyer_name': 'Konsumen GreenLoop',
+          'payment_status': 'PAID',
+          'status': 'PAID',
+          'fulfillment_method': 'courier',
+          'amount': 90000,
+          'items': [
+            {'name': 'Sabun Cair', 'quantity': 3},
+          ],
+        },
+      ],
+    );
 
-    expect(find.text('Dibayar 1'), findsOneWidget);
-    await tester.tap(find.text('Lanjut ke Sedang Disiapkan'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lanjut ke Dalam Pengiriman'), findsNWidgets(2));
+    await _pump(tester, AdminOrdersPage(authService: authService));
+    for (var frame = 0;
+        frame < 10 && find.text('Pesanan #ORDER-1').evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
-    // Tanpa resi: tetap di Sedang Disiapkan.
-    await tester.tap(find.text('Lanjut ke Dalam Pengiriman').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Isi nomor resi sebelum mengirim.'), findsOneWidget);
+    expect(find.text('Pesanan #ORDER-1'), findsOneWidget);
+    expect(find.textContaining('Sabun Cair'), findsOneWidget);
+    expect(find.text('Mulai proses'), findsOneWidget);
+  });
 
-    await tester.enterText(find.byType(TextField).first, 'JNE0001');
-    await tester.tap(find.text('Lanjut ke Dalam Pengiriman').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Resi JNE0001'), findsOneWidget);
+  // Alur perubahan status pesanan dari main dipertahankan bersama tes API di atas.
+  testWidgets('M34 memajukan status pesanan dan wajib isi resi', (tester) async {
+    final authService = await _adminAuthService(
+      orders: [
+        {
+          'order_id': 'M34-1',
+          'username': 'konsumen',
+          'buyer_name': 'Konsumen GreenLoop',
+          'payment_status': 'PAID',
+          'status': 'PAID',
+          'fulfillment_method': 'courier',
+          'amount': 90000,
+          'items': [
+            {'name': 'Sabun Cair', 'quantity': 1},
+          ],
+        },
+      ],
+    );
+    await _pump(tester, AdminOrdersPage(authService: authService));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Pesanan #M34-1'), findsOneWidget);
+    await tester.tap(find.text('Mulai proses'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Tandai sudah dikemas'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Atur pengiriman & masukkan resi'), findsOneWidget);
+    await tester.tap(find.text('Atur pengiriman & masukkan resi'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Simpan'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Resi kosong tidak memajukan status pesanan.
+    expect(find.textContaining('Sudah dikemas'), findsOneWidget);
+    expect(find.text('Atur pengiriman & masukkan resi'), findsOneWidget);
+
+    await tester.tap(find.text('Atur pengiriman & masukkan resi'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).last, 'SIM-GL-0001');
+    await tester.tap(find.text('Simpan'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Resi: SIM-GL-0001'), findsOneWidget);
+    expect(find.text('Simulasikan paket terkirim'), findsOneWidget);
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {
@@ -209,7 +328,7 @@ void main() {
 
     await enterField('Judul Voucher', 'Diskon Rp50.000');
     await enterField('Nilai (label)', 'Rp50.000');
-    await enterField('Biaya Poin', '900');
+    await enterField('Biaya Poin Mitra', '900');
     await tester.tap(find.text('Simpan Voucher'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsNothing);

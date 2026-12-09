@@ -76,26 +76,21 @@ void main() {
         ),
       );
 
-      await tester.enterText(
-        find.byKey(const Key('register-full_name')),
-        'Budi Santoso',
-      );
-      await tester.enterText(
-        find.byKey(const Key('register-username')),
-        'budi.kurir',
-      );
-      await tester.enterText(
-        find.byKey(const Key('register-email')),
-        'budi@mail.id',
-      );
-      await tester.enterText(
-        find.byKey(const Key('register-password1')),
-        'rahasia123',
-      );
-      await tester.enterText(
-        find.byKey(const Key('register-password2')),
-        'rahasia123',
-      );
+      for (final (key, value) in [
+        (const Key('register-full_name'), 'Budi Santoso'),
+        (const Key('register-username'), 'budi.kurir'),
+        (const Key('register-email'), 'budi@mail.id'),
+        (const Key('register-password1'), 'rahasia123'),
+        (const Key('register-password2'), 'rahasia123'),
+      ]) {
+        final field = find.byKey(key);
+        await tester.scrollUntilVisible(
+          field,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(field, value);
+      }
       await tester.scrollUntilVisible(
         find.byKey(const Key('register-plate_number')),
         200,

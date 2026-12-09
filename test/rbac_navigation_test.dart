@@ -115,14 +115,24 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: GreenLoopTheme.light,
-          home: const RoleNavigationPage(role: UserRole.consumer),
+          home: const RoleNavigationPage(
+            role: UserRole.consumer,
+            initialIndex: 4,
+          ),
         ),
       );
 
       expect(find.byType(GLRoleNavigationRail), findsOneWidget);
       expect(find.byType(GLTabBar), findsNothing);
-      expect(find.text('Katalog'), findsOneWidget);
-      expect(find.text('Keranjang'), findsOneWidget);
+      final rail = find.byType(GLRoleNavigationRail);
+      expect(
+        find.descendant(of: rail, matching: find.text('Katalog')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: rail, matching: find.text('Keranjang')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
