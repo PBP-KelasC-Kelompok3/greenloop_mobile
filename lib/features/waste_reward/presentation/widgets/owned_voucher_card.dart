@@ -251,10 +251,14 @@ class VoucherDetailSheet extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (voucher.kind == 'wholesale') ...[
+              if (voucherUsageNote(
+                    kind: voucher.kind,
+                    minimumSubtotal: voucher.minimumSubtotal,
+                  )
+                  case final note?) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Hanya berlaku untuk pesanan grosir B2B.',
+                  note,
                   style: rewardText(
                     11,
                     FontWeight.w500,
