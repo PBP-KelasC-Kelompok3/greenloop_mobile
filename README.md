@@ -96,7 +96,7 @@ Layanan eksternal yang benar-benar dipanggil aplikasi:
 - **Midtrans Payment API (Sandbox)** - Memfasilitasi proses transaksi pembayaran digital secara otomatis pada modul E-Commerce (B2C & B2B) menggunakan berbagai metode seperti QRIS, Virtual Account, dan Bank Transfer.
 - **RajaOngkir Komerce API** - Menghitung ongkos kirim checkout berdasarkan tujuan, berat barang, dan kurir yang dikonfigurasi.
 
-Data polygon Kota Depok dibundel pada `courier/depok_boundary.json` dan diturunkan dari data batas administrasi WADMKK edisi September 2023 milik BIG ([sumber layanan BIG](https://geoservices.big.go.id/rbi/rest/services/Hosted/Wilayah_Administrasi_Kabupaten__Kota/FeatureServer/0)). Data pickup dan berat aktual berasal dari aktivitas mitra/kurir di aplikasi. Katalog voucher disediakan oleh backend; migration `0006_remove_seeded_reward_vouchers` menghapus voucher contoh, jadi admin perlu membuat voucher aktif sebelum demo. Repo mobile ini tidak memuat kode atau migration backend, tidak mengimpor dataset sampah dari API eksternal, dan tidak menggunakan Overpass API.
+Data polygon Kota Depok dibundel pada `courier/depok_boundary.json` dan diturunkan dari data batas administrasi WADMKK edisi September 2023 milik BIG ([sumber layanan BIG](https://geoservices.big.go.id/rbi/rest/services/Hosted/Wilayah_Administrasi_Kabupaten__Kota/FeatureServer/0)). Data pickup dan berat aktual berasal dari aktivitas mitra/kurir di aplikasi. Katalog voucher awal dibuat oleh migration `waste_reward/0001_initial.py`. Repo ini tidak mengimpor dataset sampah dari API eksternal atau menggunakan Overpass API.
 
 ### Dokumentasi/API
 
@@ -120,14 +120,10 @@ Aplikasi ini memiliki peran Konsumen/Pengunjung, Mitra B2B, Kurir, dan Admin. Ha
 
 ## 8. Deployment
 
+
 PWS: https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id/
 
-Sebelum demo, pastikan admin sudah membuat beberapa voucher aktif melalui halaman pengelolaan voucher. Katalog kosong tidak dapat diperbaiki dari aplikasi mobile saja karena data voucher berada di backend PWS.
-
-Untuk Checkpoint 1, deployment menampilkan Django rocket page.
-
 ## 9. Figma
-
 Figma: https://www.figma.com/design/tN9rzbc7idULMRxVfqeJ7v/GreenLoop-Mobile-App?node-id=2-17&t=tdtTamFeKdA5jiMn-1
 
 ## 10. Arsitektur dan Alur Integrasi Sistem (Mobile App & Web Backend)
@@ -157,13 +153,13 @@ Untuk menunjang fitur cerdas di lapangan, sistem ini mengintegrasikan berbagai l
 * **Open-Meteo API:** Menyediakan data prakiraan cuaca guna mendukung efisiensi rute kurir lapangan.
 * **Midtrans & RajaOngkir API:** Diintegrasikan di sisi backend untuk menangani kalkulasi ongkos kirim logistik serta mengamankan pemrosesan transaksi pembayaran digital instan (QRIS, *Virtual Account*, dan *E-Wallet*).
 
-### APK Android
+## 11. APK Android
 [Unduh GreenLoop APK](https://github.com/PBP-KelasC-Kelompok3/greenloop_mobile/releases/latest/download/GreenLoop.apk)
 
-### Tautan Video GreenLoop
+## 12. Tautan Video GreenLoop
 https://drive.google.com/drive/folders/1rZcoQpEc8-DRzMivd2Tp9TagSOJAZfYC?usp=sharing
 
-## 11. AI Disclosure
+## 13. AI Disclosure
 
 ### Peran AI selama pengembangan
 
@@ -179,7 +175,7 @@ Penggunaan AI dilakukan secara bertahap. Kami menjelaskan kebutuhan fitur atau m
 | **Konsumen** | Membantu mengevaluasi tampilan beranda, katalog, keranjang, pesanan, pelacakan, dan profil. Saran AI digunakan untuk merapikan hierarki informasi, konsistensi antarlayar, dan adaptasi tampilan pada ponsel maupun layar yang lebih lebar. | Isi katalog, harga, stok, pembayaran, dan status pesanan bersumber dari aplikasi serta API; AI tidak membuat atau mengubah data transaksi. |
 | **Admin** | Membantu meninjau dashboard dan halaman pengelolaan kurir, produk, pesanan, serta voucher. AI juga membantu menelusuri masalah pada navigasi, tampilan halaman, dan test, kemudian hasilnya dicocokkan dengan halaman yang benar-benar dipakai aplikasi. | Hak akses Admin, tindakan operasional, perubahan data, dan validasi yang dilakukan aplikasi tetap mengikuti kode serta API GreenLoop. |
 
-Selain tiga modul tersebut, AI juga membantu diskusi tentang tampilan autentikasi dan navigasi berbasis peran karena keduanya digunakan bersama oleh beberapa jenis pengguna. Beberapa contoh permintaan yang kami berikan adalah meminta saran agar tampilan tidak berantakan di layar lebar, mencari penyebab sebuah halaman tidak selesai dimuat, dan memahami mengapa test widget mengalami *timeout*.
+Beberapa contoh permintaan yang kami berikan adalah meminta saran agar tampilan tidak berantakan di layar lebar, mencari penyebab sebuah halaman tidak selesai dimuat, dan memahami mengapa test widget mengalami *timeout*.
 
 ### Pemeriksaan dan batas penggunaan
 
