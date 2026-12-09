@@ -156,7 +156,10 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
             Expanded(
               // Transisi halus antara skeleton, error, dan data.
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
+                duration: rewardMotion(
+                  context,
+                  const Duration(milliseconds: 300),
+                ),
                 switchInCurve: Curves.easeOut,
                 child: summary != null
                     ? RefreshIndicator(

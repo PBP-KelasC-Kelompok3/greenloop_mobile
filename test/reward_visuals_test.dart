@@ -87,4 +87,65 @@ void main() {
     );
     expect(voucherUsageNote(kind: 'discount', minimumSubtotal: 0), isNull);
   });
+
+  group('aksesibilitas', () {
+    testWidgets('pembaca layar membaca nilai akhir poin dan progres level', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedPoints(value: 2430),
+              LevelProgressRing(progress: 72),
+            ],
+          ),
+        ),
+      );
+      // Belum selesai beranimasi, tapi label sudah nilai akhir.
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.bySemanticsLabel('2.430 poin'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Progres level')),
+        matchesSemantics(label: 'Progres level', value: '72 persen'),
+      );
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+
+    testWidgets('kurangi animasi: angka langsung ke nilai akhir', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(_wrap(const AnimatedPoints(value: 0)));
+      await tester.pumpWidget(_wrap(const AnimatedPoints(value: 1000)));
+      await tester.pump();
+
+      expect(find.text('1.000'), findsOneWidget);
+    });
+
+    testWidgets('kurangi animasi: skeleton tidak berkilau terus-menerus', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: RewardSkeleton())),
+      );
+      await tester.pump();
+
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(find.bySemanticsLabel('Memuat data reward'), findsOneWidget);
+    });
+  });
 }
