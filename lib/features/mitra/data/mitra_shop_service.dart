@@ -411,7 +411,11 @@ class ShopReview {
 }
 
 class MitraShopService {
-  MitraShopService(AuthService authService) : _api = authService.apiClient;
+  MitraShopService(AuthService authService)
+    : authService = authService,
+      _api = authService.apiClient;
+
+  final AuthService authService;
   final ApiClient _api;
   String get baseUrl => _api.baseUrl;
 
@@ -485,6 +489,28 @@ class MitraShopService {
           (item) => ShopDestination.fromJson(Map<String, dynamic>.from(item)),
         )
         .toList(growable: false);
+  }
+
+  /// Resolves a map-derived address from its most specific region toward the
+  /// city. Carrier destination databases often do not index neighborhoods,
+  /// while the map reverse geocoder includes them in [regionQuery].
+  Future<List<ShopDestination>> searchDestinationsForRegion(
+    String regionQuery,
+  ) async {
+    final parts = regionQuery
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList(growable: false);
+    if (parts.length < 2) return searchDestinations(regionQuery);
+
+    for (var start = 0; start < parts.length - 1; start++) {
+      final results = await searchDestinations(parts.skip(start).join(', '));
+      if (results.isNotEmpty) return results;
+    }
+    final cityResults = await searchDestinations(parts[parts.length - 2]);
+    if (cityResults.isNotEmpty) return cityResults;
+    return const [];
   }
 
   Future<List<ShopShippingOption>> shippingOptions(String destinationId) async {
@@ -719,7 +745,7 @@ class MitraShopService {
       return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     }
     final fallback = response.statusCode == 401
-        ? 'Server tidak mengenali sesi akun untuk layanan kurir. Keluar lalu masuk kembali. Jika masih terjadi, autentikasi endpoint kurir di backend perlu diperiksa.'
+        ? 'Sesi akun sudah tidak berlaku. Masuk kembali sebelum melanjutkan checkout.'
         : response.statusCode == 403
         ? 'Sesi login tidak berlaku atau akses katalog ditolak.'
         : response.statusCode >= 500
@@ -735,13 +761,14 @@ class MitraShopService {
           final value = decoded[key];
           if (value is String && value.trim().isNotEmpty) {
             final normalized = value.trim().toLowerCase();
+            final missingCredentials = normalized.contains(
+              'authentication credentials were not provided',
+            );
             message =
-                response.statusCode == 401 &&
-                    normalized.contains(
-                      'authentication credentials were not provided',
-                    )
-                ? fallback
-                : value.trim();
+                (response.statusCode == 401 ||
+                        response.statusCode == 403 && missingCredentials)
+                    ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi checkout.'
+                    : value.trim();
             break;
           }
         }

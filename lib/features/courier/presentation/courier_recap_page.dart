@@ -47,12 +47,13 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
         });
       }
     } on ApiException catch (error) {
+      final message = await widget.service.userFacingError(error);
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = message;
         });
-        _show(error.message);
+        _show(message);
       }
     } catch (_) {
       if (mounted) {

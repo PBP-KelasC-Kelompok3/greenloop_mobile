@@ -75,7 +75,13 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     super.initState();
     final api = widget.authService?.apiClient;
     final courierProfile = widget.authService?.currentUser?.courierProfile;
-    _service = api == null ? null : CourierService(api, courierProfile);
+    _service = api == null
+        ? null
+        : CourierService(
+            api,
+            courierProfile,
+            authService: widget.authService,
+          );
     if (widget.mode == CourierPageMode.dashboard ||
         widget.mode == CourierPageMode.route) {
       _load();
@@ -129,9 +135,15 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           }
           _plan = plan;
           _locationNote = plan.locationNote;
+          _error = null;
         });
       }
-    } catch (_) {
+    } catch (error) {
+      if (error is ApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        final message = await _service.userFacingError(error);
+        if (mounted) setState(() => _error = message);
+      }
       // Keep the last valid route visible when the network briefly drops.
     }
   }
@@ -142,8 +154,13 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     try {
       final data = await _service.fetchDashboard(range: _dashboardRange);
       if (mounted) setState(() => _dashboard = data);
-    } catch (_) {
+    } catch (error) {
       // Dashboard route stats remain available if analytics are temporarily offline.
+      if (error is ApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        final message = await _service.userFacingError(error);
+        if (mounted) setState(() => _error = message);
+      }
     }
   }
 
@@ -171,20 +188,14 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       // Route tab, so the in-memory GPS position from the previous visit is
       // gone. Read it again after the route data is ready to restore distance
       // and proximity verification without requiring a manual map refresh.
-      if (widget.mode == CourierPageMode.route) {
+      if (widget.mode == CourierPageMode.route && _hasOpenPickup(plan)) {
         unawaited(_refreshFromLocation());
       }
     } on ApiException catch (error) {
-      if (error.statusCode == 403 && widget.authService != null) {
-        try {
-          await widget.authService!.fetchProfile();
-        } catch (_) {
-          // Preserve the route request's original 403 message below.
-        }
-      }
+      final message = await _service.userFacingError(error);
       if (!mounted) return;
       setState(() {
-        _error = error.message;
+        _error = message;
         _loading = false;
       });
     } catch (_) {
@@ -201,6 +212,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_refreshingLocation) return;
     if (_service == null) {
       _message('Layanan kurir belum tersedia. Coba buka ulang halaman rute.');
+      return;
+    }
+    final plan = _plan;
+    if (plan != null && !_hasOpenPickup(plan)) {
+      _message('Belum ada pickup aktif yang perlu dihitung ulang.');
       return;
     }
     setState(() => _refreshingLocation = true);
@@ -264,17 +280,28 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         });
       }
 
-      final plan = await _service.fetchPlan(
+      final updatedPlan = await _service.fetchPlan(
         latitude: position.latitude,
         longitude: position.longitude,
       );
-      if (mounted) setState(() => _plan = plan);
+      if (mounted) {
+        setState(() {
+          _plan = updatedPlan;
+          _error = null;
+        });
+      }
+    } on ApiException catch (error) {
+      final message = await _service.userFacingError(error);
+      if (mounted) _message(message);
     } catch (error) {
       if (mounted) _message('Lokasi/rute gagal diperbarui: $error');
     } finally {
       if (mounted) setState(() => _refreshingLocation = false);
     }
   }
+
+  bool _hasOpenPickup(CourierPlan plan) =>
+      plan.targetId != null || plan.stops.any((stop) => !stop.isDone);
 
   // Beri jalan pintas ke pengaturan jika izin lokasi ditolak permanen.
   void _showLocationSettingsPrompt() {

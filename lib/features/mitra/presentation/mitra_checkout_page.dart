@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../data/mitra_shop_service.dart';
+import 'mitra_orders_page.dart';
 
 class MitraCheckoutPage extends StatefulWidget {
   const MitraCheckoutPage({
@@ -32,6 +34,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   final _address = TextEditingController();
   final _destinationSearch = TextEditingController();
   Timer? _searchDebounce;
+  int _destinationSearchGeneration = 0;
   String _mapAddressQuery = '';
   String _method = 'courier';
   DateTime? _pickupDate;
@@ -45,6 +48,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   bool _quoting = false;
   bool _checkingVoucher = false;
   bool _submitting = false;
+  bool _checkoutOutcomeUncertain = false;
   String? _error;
   String? _voucherError;
 
@@ -70,13 +74,21 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     bool quoteUniqueResult = false,
   }) {
     _searchDebounce?.cancel();
-    _destination = null;
-    if (!preservePin) _shippingPoint = null;
-    _options = const [];
-    _selectedOption = null;
-    _voucherPreview = null;
+    final generation = ++_destinationSearchGeneration;
+    setState(() {
+      _destination = null;
+      if (!preservePin) _shippingPoint = null;
+      _options = const [];
+      _selectedOption = null;
+      _voucherPreview = null;
+      _quoting = false;
+      _error = null;
+    });
     if (value.trim().length < 2) {
-      setState(() => _destinations = const []);
+      setState(() {
+        _destinations = const [];
+        _searching = false;
+      });
       return;
     }
     _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
@@ -85,12 +97,26 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         _error = null;
       });
       try {
-        final results = await widget.service.searchDestinations(value.trim());
-        if (!mounted) return;
-        if (quoteUniqueResult && results.length == 1) {
+        final results = quoteUniqueResult
+            ? await widget.service.searchDestinationsForRegion(value.trim())
+            : await widget.service.searchDestinations(value.trim());
+        if (!mounted || generation != _destinationSearchGeneration) return;
+        final exactMatches = results
+            .where(
+              (destination) =>
+                  destination.label.trim().toLowerCase() ==
+                  value.trim().toLowerCase(),
+            )
+            .toList(growable: false);
+        final matchedDestination = exactMatches.length == 1
+            ? exactMatches.single
+            : quoteUniqueResult && results.length == 1
+            ? results.single
+            : null;
+        if (matchedDestination != null) {
           setState(() {
-            _destination = results.single;
-            _destinationSearch.text = results.single.label;
+            _destination = matchedDestination;
+            _destinationSearch.text = matchedDestination.label;
             _destinations = const [];
           });
           await _getQuotes();
@@ -98,14 +124,17 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
           setState(() => _destinations = results);
         }
       } catch (error) {
-        if (mounted) {
+        await _refreshSessionIfRejected(error);
+        if (mounted && generation == _destinationSearchGeneration) {
           setState(() {
             _destinations = const [];
             _error = '$error';
           });
         }
       } finally {
-        if (mounted) setState(() => _searching = false);
+        if (mounted && generation == _destinationSearchGeneration) {
+          setState(() => _searching = false);
+        }
       }
     });
   }
@@ -132,6 +161,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
 
   Future<void> _getQuotes() async {
     if (_destination == null) return;
+    final requestedDestinationId = _destination!.id;
     setState(() {
       _quoting = true;
       _error = null;
@@ -140,17 +170,31 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       _voucherPreview = null;
     });
     try {
-      final options = await widget.service.shippingOptions(_destination!.id);
-      if (mounted) {
+      final options = await widget.service.shippingOptions(
+        requestedDestinationId,
+      );
+      if (mounted && _destination?.id == requestedDestinationId) {
         setState(() {
           _options = options;
           if (options.isEmpty) _error = 'Belum ada layanan ekspedisi untuk alamat ini. Periksa konfigurasi RajaOngkir.';
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      await _refreshSessionIfRejected(error);
+      if (mounted && _destination?.id == requestedDestinationId) {
+        setState(() => _error = '$error');
+      }
     } finally {
-      if (mounted) setState(() => _quoting = false);
+      if (mounted && _destination?.id == requestedDestinationId) {
+        setState(() => _quoting = false);
+      }
+    }
+  }
+
+  Future<void> _refreshSessionIfRejected(Object error) async {
+    if (error is ApiException &&
+        (error.statusCode == 401 || error.statusCode == 403)) {
+      await widget.service.authService.checkSession(force: true);
     }
   }
 
@@ -208,6 +252,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   }
 
   Future<void> _submit() async {
+    if (_checkoutOutcomeUncertain) return;
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
       setState(
         () => _error = 'Isi nama penerima dan nomor WhatsApp terlebih dahulu.',
@@ -221,15 +266,31 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       );
       return;
     }
-    if (_method == 'courier' &&
-        (_destination == null ||
-            _address.text.trim().isEmpty ||
-            _shippingPoint == null ||
-            _selectedOption == null)) {
-      setState(
-        () => _error = 'Pilih wilayah tujuan di Indonesia, pastikan pin peta, lalu pilih layanan pengiriman.',
-      );
-      return;
+    if (_method == 'courier') {
+      if (_destination == null) {
+        setState(
+          () => _error =
+              'Pilih wilayah tujuan dari hasil pencarian agar ongkir RajaOngkir bisa dihitung.',
+        );
+        return;
+      }
+      if (_address.text.trim().isEmpty) {
+        setState(
+          () => _error = 'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
+        );
+        return;
+      }
+      if (_shippingPoint == null) {
+        setState(() => _error = 'Tentukan dan konfirmasi titik alamat di peta.');
+        return;
+      }
+      if (_selectedOption == null) {
+        setState(
+          () => _error =
+              'Pilih layanan kurir dari daftar RajaOngkir sebelum membuat pesanan.',
+        );
+        return;
+      }
     }
     if (_method == 'self_pickup' && _pickupDate == null) {
       setState(() => _error = 'Pilih tanggal rencana pengambilan di pabrik.');
@@ -305,9 +366,30 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        setState(() {
+          _error = '$error';
+          _checkoutOutcomeUncertain =
+              error is ApiException && error.statusCode >= 500;
+        });
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _checkOrdersBeforeRetry() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MitraOrdersPage(service: widget.service),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _checkoutOutcomeUncertain = false;
+        _error = null;
+      });
     }
   }
 
@@ -519,6 +601,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                             style: const TextStyle(fontSize: 12),
                           ),
                           onTap: () {
+                            _searchDebounce?.cancel();
+                            _destinationSearchGeneration++;
                             setState(() {
                               _destination = d;
                               _destinationSearch.text = d.label;
@@ -526,6 +610,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                                 _mapAddressQuery = d.label;
                               }
                               _destinations = const [];
+                              _searching = false;
                             });
                             _getQuotes();
                           },
@@ -752,16 +837,35 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
             Expanded(
               flex: 2,
               child: ElevatedButton.icon(
-                onPressed: _submitting ? null : _submit,
-                icon: _submitting
+                onPressed: _submitting ||
+                        _method == 'courier' && (_searching || _quoting)
+                    ? null
+                    : _checkoutOutcomeUncertain
+                    ? _checkOrdersBeforeRetry
+                    : _submit,
+                icon: _submitting ||
+                        _method == 'courier' && (_searching || _quoting)
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.lock_outline, size: 16),
+                    : Icon(
+                        _checkoutOutcomeUncertain
+                            ? Icons.receipt_long_outlined
+                            : Icons.lock_outline,
+                        size: 16,
+                      ),
                 label: Text(
-                  _submitting ? 'Memproses...' : 'Buat pesanan & bayar',
+                  _searching && _method == 'courier'
+                      ? 'Mencari wilayah...'
+                      : _quoting && _method == 'courier'
+                      ? 'Menghitung ongkir...'
+                      : _submitting
+                      ? 'Memproses...'
+                      : _checkoutOutcomeUncertain
+                      ? 'Cek Riwayat Pesanan'
+                      : 'Buat pesanan & bayar',
                   style: const TextStyle(fontSize: 11),
                 ),
               ),

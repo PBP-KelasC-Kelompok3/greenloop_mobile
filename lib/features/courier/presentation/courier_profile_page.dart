@@ -59,12 +59,13 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
         });
       }
     } on ApiException catch (error) {
+      final message = await widget.service.userFacingError(error);
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = message;
         });
-        _message(error.message);
+        _message(message);
       }
     } catch (_) {
       if (mounted) {
@@ -228,7 +229,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       await _load();
     } catch (e) {
       if (mounted) setState(() => _saving = false);
-      _message(e.toString());
+      _message(await widget.service.userFacingError(e));
     }
   }
 
@@ -251,7 +252,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       _message('Kata sandi berhasil diganti.');
     } catch (e) {
       if (mounted) setState(() => _saving = false);
-      _message(e.toString());
+      _message(await widget.service.userFacingError(e));
     }
   }
 
@@ -273,7 +274,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
         );
       }
     } catch (e) {
-      _message(e.toString());
+      _message(await widget.service.userFacingError(e));
     }
   }
 

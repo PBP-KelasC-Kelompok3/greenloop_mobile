@@ -60,7 +60,15 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
   Future<void> _edit([AdminProduct? product]) async {
     final result = await Navigator.of(context).push<_ProductFormResult>(
       MaterialPageRoute(
-        builder: (_) => _ProductForm(product: product),
+        builder: (_) => _ProductForm(
+          product: product,
+          onSave: (draft) => _service.saveProduct(
+            id: product?.id,
+            fields: draft.fields,
+            imageBytes: draft.imageBytes,
+            filename: draft.filename,
+          ),
+        ),
       ),
     );
     if (result == null) return;
@@ -68,27 +76,17 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
       await _delete(product);
       return;
     }
-    try {
-      await _service.saveProduct(
-        id: product?.id,
-        fields: result.fields,
-        imageBytes: result.imageBytes,
-        filename: result.filename,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            product == null
-                ? 'Produk berhasil ditambahkan.'
-                : 'Perubahan produk berhasil disimpan.',
-          ),
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          product == null
+              ? 'Produk berhasil ditambahkan.'
+              : 'Perubahan produk berhasil disimpan.',
         ),
-      );
-      await _load();
-    } catch (error) {
-      if (mounted) _showMessage('$error');
-    }
+      ),
+    );
+    await _load();
   }
 
   Future<void> _delete(AdminProduct product) async {
@@ -519,9 +517,10 @@ class _ProductFormResult {
 }
 
 class _ProductForm extends StatefulWidget {
-  const _ProductForm({this.product});
+  const _ProductForm({required this.onSave, this.product});
 
   final AdminProduct? product;
+  final Future<void> Function(_ProductFormResult draft) onSave;
 
   @override
   State<_ProductForm> createState() => _ProductFormState();
@@ -555,6 +554,8 @@ class _ProductFormState extends State<_ProductForm> {
   }
   List<int>? _imageBytes;
   String? _filename;
+  bool _saving = false;
+  String? _saveError;
 
   @override
   void dispose() {
@@ -591,26 +592,41 @@ class _ProductFormState extends State<_ProductForm> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    Navigator.pop(
-      context,
-      _ProductFormResult(
-        fields: {
-          'name': _name.text.trim(),
-          'category': _category == 'Lainnya'
-              ? _otherCategory.text.trim()
-              : _category,
-          'description': _description.text.trim(),
-          'price_b2c': _priceB2c.text.trim(),
-          'price_b2b': _priceB2b.text.trim(),
-          'stock': _stock.text.trim(),
-          'weight_grams': _weight.text.trim(),
-        },
-        imageBytes: _imageBytes,
-        filename: _filename,
-      ),
+    final draft = _ProductFormResult(
+      fields: {
+        'name': _name.text.trim(),
+        'category': _category == 'Lainnya'
+            ? _otherCategory.text.trim()
+            : _category,
+        'description': _description.text.trim(),
+        'price_b2c': _priceB2c.text.trim(),
+        'price_b2b': _priceB2b.text.trim(),
+        'stock': _stock.text.trim(),
+        'weight_grams': _weight.text.trim(),
+      },
+      imageBytes: _imageBytes,
+      filename: _filename,
     );
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await widget.onSave(draft);
+      if (mounted) Navigator.pop(context, draft);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _saveError = '$error');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   void _delete() => Navigator.pop(
@@ -650,7 +666,7 @@ class _ProductFormState extends State<_ProductForm> {
                 Text('JPG/PNG, maks. 2 MB', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
               ])),
               TextButton.icon(
-                onPressed: _pickImage,
+                onPressed: _saving ? null : _pickImage,
                 style: TextButton.styleFrom(backgroundColor: GreenLoopColors.green100, foregroundColor: GreenLoopColors.forest2, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7)),
                 icon: const Icon(Icons.upload_outlined, size: 13),
                 label: Text(_filename == null ? 'Ganti Foto' : 'Dipilih', style: const TextStyle(fontSize: 10)),
@@ -694,6 +710,21 @@ class _ProductFormState extends State<_ProductForm> {
           ]),
           const Padding(padding: EdgeInsets.only(top: 5, left: 1), child: Text('Berat dipakai untuk menghitung ongkir RajaOngkir.', style: TextStyle(fontSize: 8, color: GreenLoopColors.muted))),
           const SizedBox(height: 8),
+          if (_saveError != null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: GreenLoopColors.red100,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _saveError!,
+                style: const TextStyle(
+                  color: GreenLoopColors.red,
+                  fontSize: 11,
+                ),
+              ),
+            ),
         ],
       ),
     ),
@@ -704,7 +735,7 @@ class _ProductFormState extends State<_ProductForm> {
         child: Row(children: [
           if (widget.product != null) ...[
             Expanded(flex: 2, child: OutlinedButton.icon(
-              onPressed: _delete,
+              onPressed: _saving ? null : _delete,
               style: OutlinedButton.styleFrom(backgroundColor: GreenLoopColors.red100, foregroundColor: GreenLoopColors.red, side: BorderSide.none, padding: const EdgeInsets.symmetric(vertical: 12)),
               icon: const Icon(Icons.delete_outline, size: 14),
               label: const Text('Hapus', style: TextStyle(fontSize: 12)),
@@ -712,9 +743,15 @@ class _ProductFormState extends State<_ProductForm> {
             const SizedBox(width: 7),
           ],
           Expanded(flex: 4, child: FilledButton(
-            onPressed: _save,
+            onPressed: _saving ? null : _save,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-            child: Text(widget.product == null ? 'Simpan Produk' : 'Simpan Perubahan', style: const TextStyle(fontSize: 12)),
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(widget.product == null ? 'Simpan Produk' : 'Simpan Perubahan', style: const TextStyle(fontSize: 12)),
           )),
         ]),
       ),
