@@ -182,14 +182,13 @@ class AdminManagementService {
         ? '/katalog/api/products/add/'
         : '/katalog/api/products/edit/$id/';
     final response = imageBytes == null
-        ? await _api.postForm(path, fields: payload, requireCsrf: false)
+        ? await _api.postForm(path, fields: payload)
         : await _api.postMultipart(
             path,
             fields: payload,
             fileField: 'image',
             fileBytes: imageBytes,
             filename: filename ?? 'product.jpg',
-            requireCsrf: false,
           );
     _decodeMap(response);
   }

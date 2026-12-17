@@ -107,6 +107,33 @@ class GreenLoopTypography {
   );
 }
 
+/// Keeps small mobile labels readable without overriding the user's system
+/// text enlargement. Desktop and tablet layouts keep their existing scale.
+class GreenLoopMobileTextScaler extends TextScaler {
+  const GreenLoopMobileTextScaler(
+    this.systemScaler, {
+    this.minimumFontSize = 12,
+  });
+
+  final TextScaler systemScaler;
+  final double minimumFontSize;
+
+  @override
+  double scale(double fontSize) {
+    final systemSize = systemScaler.scale(fontSize);
+    return systemSize < minimumFontSize ? minimumFontSize : systemSize;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GreenLoopMobileTextScaler &&
+      other.systemScaler == systemScaler &&
+      other.minimumFontSize == minimumFontSize;
+
+  @override
+  int get hashCode => Object.hash(systemScaler, minimumFontSize);
+}
+
 class GreenLoopTheme {
   GreenLoopTheme._();
 

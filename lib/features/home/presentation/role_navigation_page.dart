@@ -183,6 +183,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
           service: CourierService(
             authService.apiClient,
             authService.currentUser?.courierProfile,
+            authService: authService,
           ),
         );
       case (GLTabRole.kurir, 'Profil'):

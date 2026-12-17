@@ -15,6 +15,16 @@ class GreenLoopApp extends StatelessWidget {
       title: 'GreenLoop',
       debugShowCheckedModeBanner: false,
       theme: GreenLoopTheme.light,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        if (media.size.shortestSide >= 600) return child ?? const SizedBox();
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: GreenLoopMobileTextScaler(media.textScaler),
+          ),
+          child: child ?? const SizedBox(),
+        );
+      },
       home: IntroSplashPage(authService: authService),
     );
   }

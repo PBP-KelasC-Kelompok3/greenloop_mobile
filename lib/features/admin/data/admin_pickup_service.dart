@@ -46,7 +46,10 @@ class AdminPickupItem {
 
   String get code => 'PK-${id.toString().padLeft(4, '0')}';
 
-  factory AdminPickupItem.fromJson(Map<String, dynamic> json) =>
+  factory AdminPickupItem.fromJson(
+    Map<String, dynamic> json, {
+    required String baseUrl,
+  }) =>
       AdminPickupItem(
         id: json['id'] as int,
         mitraName: json['mitra_name'] as String? ?? 'Mitra',
@@ -62,7 +65,7 @@ class AdminPickupItem {
         notes: json['notes'] as String? ?? '',
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
-        photoUrl: json['photo_url'] as String?,
+        photoUrl: _resolveMediaUrl(json['photo_url'] as String?, baseUrl),
         courierName: json['courier_name'] as String?,
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
@@ -81,7 +84,12 @@ class AdminPickupService {
       final rows = payload['results'] as List<dynamic>? ?? const [];
       return rows
           .cast<Map<String, dynamic>>()
-          .map(AdminPickupItem.fromJson)
+          .map(
+            (row) => AdminPickupItem.fromJson(
+              row,
+              baseUrl: _authService.apiClient.baseUrl,
+            ),
+          )
           .toList(growable: false);
     }
     throw ApiException.fromResponse(response);
@@ -98,4 +106,30 @@ class AdminPickupService {
     }
     throw ApiException.fromResponse(response);
   }
+}
+
+String? _resolveMediaUrl(String? rawUrl, String baseUrl) {
+  final value = rawUrl?.trim() ?? '';
+  if (value.isEmpty) return null;
+
+  final mediaUri = Uri.tryParse(value);
+  final apiUri = Uri.tryParse(baseUrl);
+  if (mediaUri == null || apiUri == null) return null;
+  if (!mediaUri.hasScheme) return apiUri.resolveUri(mediaUri).toString();
+
+  final mediaHost = mediaUri.host.toLowerCase();
+  final isLoopback = const {'localhost', '127.0.0.1', '0.0.0.0'}
+      .contains(mediaHost);
+  final isSameHostWithDifferentScheme =
+      mediaHost == apiUri.host.toLowerCase() && mediaUri.scheme != apiUri.scheme;
+  if (isLoopback || isSameHostWithDifferentScheme) {
+    return apiUri
+        .replace(
+          path: mediaUri.path,
+          query: mediaUri.hasQuery ? mediaUri.query : null,
+          fragment: mediaUri.hasFragment ? mediaUri.fragment : null,
+        )
+        .toString();
+  }
+  return mediaUri.toString();
 }

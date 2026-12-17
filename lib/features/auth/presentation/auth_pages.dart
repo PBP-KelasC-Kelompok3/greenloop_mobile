@@ -1265,7 +1265,8 @@ class _LoginPageState extends State<LoginPage> {
       final isDesktop = constraints.maxWidth >= GLResponsiveBreakpoints.desktop;
       final isTablet =
           constraints.maxWidth >= GLResponsiveBreakpoints.tablet && !isDesktop;
-      final form = Center(
+      final form = Align(
+        alignment: isTablet ? Alignment.topCenter : Alignment.center,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: isDesktop
@@ -1292,14 +1293,6 @@ class _LoginPageState extends State<LoginPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (isTablet) ...[
-                  const _WebsiteAuthBrandPanel(
-                    compact: true,
-                    title: 'Selamat datang kembali',
-                    description: 'Satu akun untuk belanja produk, mengelola penjemputan, dan menjalankan rute GreenLoop.',
-                  ),
-                  const SizedBox(height: 24),
-                ],
                 if (!isTablet) ...[
                   const GreenLoopLogo(width: 163),
                   const SizedBox(height: 18),
@@ -1490,6 +1483,7 @@ class _RoleDestinationCard extends StatelessWidget {
   const _RoleDestinationCard();
 
   static const _rows = [
+    (LucideIcons.shield, 'Admin', 'Kelola katalog dan operasional'),
     (LucideIcons.building2, 'Mitra B2B', 'Dashboard Mitra & penjemputan'),
     (LucideIcons.truck, 'Kurir', 'Dashboard Kurir (perlu verifikasi admin)'),
     (LucideIcons.shoppingCart, 'Konsumen', 'Katalog & pesanan'),

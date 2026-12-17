@@ -42,12 +42,13 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
         });
       }
     } on ApiException catch (error) {
+      final message = await widget.service.userFacingError(error);
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = message;
         });
-        _message(error.message);
+        _message(message);
       }
     } catch (_) {
       if (mounted) {

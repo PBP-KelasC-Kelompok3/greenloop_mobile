@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
 import '../../mitra/data/mitra_shop_service.dart';
+import '../../mitra/presentation/mitra_orders_page.dart';
 
 class ConsumerDashboardPage extends StatefulWidget {
   const ConsumerDashboardPage({
@@ -1417,6 +1419,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   final _address = TextEditingController();
   final _destinationQuery = TextEditingController();
   Timer? _timer;
+  int _destinationSearchGeneration = 0;
   String _mapAddressQuery = '';
   List<ShopDestination> _destinations = const [];
   ShopDestination? _destination;
@@ -1430,6 +1433,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   String _fulfillmentMethod = 'courier';
   DateTime? _pickupDate;
   bool _searching = false, _quoting = false, _submitting = false;
+  bool _checkoutOutcomeUncertain = false;
   String? _error;
 
   int get _totalDue {
@@ -1513,14 +1517,20 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     bool quoteUniqueResult = false,
   }) {
     _timer?.cancel();
+    final generation = ++_destinationSearchGeneration;
     setState(() {
       _destination = null;
       if (!preservePin) _shippingPoint = null;
       _options = const [];
       _selected = null;
+      _quoting = false;
+      _error = null;
     });
     if (query.trim().length < 2) {
-      setState(() => _destinations = const []);
+      setState(() {
+        _destinations = const [];
+        _searching = false;
+      });
       return;
     }
     _timer = Timer(const Duration(milliseconds: 350), () async {
@@ -1529,12 +1539,26 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         _error = null;
       });
       try {
-        final found = await widget.service.searchDestinations(query.trim());
-        if (!mounted) return;
-        if (quoteUniqueResult && found.length == 1) {
+        final found = quoteUniqueResult
+            ? await widget.service.searchDestinationsForRegion(query.trim())
+            : await widget.service.searchDestinations(query.trim());
+        if (!mounted || generation != _destinationSearchGeneration) return;
+        final exactMatches = found
+            .where(
+              (destination) =>
+                  destination.label.trim().toLowerCase() ==
+                  query.trim().toLowerCase(),
+            )
+            .toList(growable: false);
+        final matchedDestination = exactMatches.length == 1
+            ? exactMatches.single
+            : quoteUniqueResult && found.length == 1
+            ? found.single
+            : null;
+        if (matchedDestination != null) {
           setState(() {
-            _destination = found.single;
-            _destinationQuery.text = found.single.label;
+            _destination = matchedDestination;
+            _destinationQuery.text = matchedDestination.label;
             _destinations = const [];
           });
           await _quote();
@@ -1542,14 +1566,17 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
           setState(() => _destinations = found);
         }
       } catch (e) {
-        if (mounted) {
+        await _refreshSessionIfRejected(e);
+        if (mounted && generation == _destinationSearchGeneration) {
           setState(() {
             _destinations = const [];
             _error = '$e';
           });
         }
       } finally {
-        if (mounted) setState(() => _searching = false);
+        if (mounted && generation == _destinationSearchGeneration) {
+          setState(() => _searching = false);
+        }
       }
     });
   }
@@ -1576,6 +1603,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   Future<void> _quote() async {
     if (_destination == null) return;
+    final requestedDestinationId = _destination!.id;
     setState(() {
       _quoting = true;
       _error = null;
@@ -1584,9 +1612,9 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     });
     try {
       final options = widget.mitraCheckout
-          ? await widget.service.shippingOptions(_destination!.id)
-          : await widget.service.allShippingOptions(_destination!.id);
-      if (mounted) {
+          ? await widget.service.shippingOptions(requestedDestinationId)
+          : await widget.service.allShippingOptions(requestedDestinationId);
+      if (mounted && _destination?.id == requestedDestinationId) {
         setState(() {
           _options = options;
           if (options.isEmpty) {
@@ -1595,9 +1623,21 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      await _refreshSessionIfRejected(e);
+      if (mounted && _destination?.id == requestedDestinationId) {
+        setState(() => _error = '$e');
+      }
     } finally {
-      if (mounted) setState(() => _quoting = false);
+      if (mounted && _destination?.id == requestedDestinationId) {
+        setState(() => _quoting = false);
+      }
+    }
+  }
+
+  Future<void> _refreshSessionIfRejected(Object error) async {
+    if (error is ApiException &&
+        (error.statusCode == 401 || error.statusCode == 403)) {
+      await widget.service.authService.checkSession(force: true);
     }
   }
 
@@ -1637,6 +1677,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   Future<void> _submit() async {
+    if (_checkoutOutcomeUncertain) return;
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
       setState(() => _error = 'Lengkapi nama penerima dan nomor WhatsApp.');
       return;
@@ -1659,16 +1700,31 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       );
       return;
     }
-    if (_fulfillmentMethod == 'courier' &&
-        (_address.text.trim().isEmpty ||
-            _destination == null ||
-            _shippingPoint == null ||
-            _selected == null)) {
-      setState(
-        () => _error =
-            'Lengkapi alamat, pastikan pin peta, dan pilih layanan kurir.',
-      );
-      return;
+    if (_fulfillmentMethod == 'courier') {
+      if (_destination == null) {
+        setState(
+          () => _error =
+              'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
+        );
+        return;
+      }
+      if (_address.text.trim().isEmpty) {
+        setState(
+          () => _error = 'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
+        );
+        return;
+      }
+      if (_shippingPoint == null) {
+        setState(() => _error = 'Tentukan dan konfirmasi titik alamat di peta.');
+        return;
+      }
+      if (_selected == null) {
+        setState(
+          () => _error =
+              'Pilih layanan kurir dari daftar ongkir sebelum membuat pesanan.',
+        );
+        return;
+      }
     }
     setState(() {
       _submitting = true;
@@ -1741,9 +1797,32 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _checkoutOutcomeUncertain =
+              e is ApiException && e.statusCode >= 500;
+        });
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _checkOrdersBeforeRetry() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => widget.mitraCheckout
+            ? MitraOrdersPage(service: widget.service)
+            : ConsumerOrdersPage(authService: widget.service.authService),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _checkoutOutcomeUncertain = false;
+        _error = null;
+      });
     }
   }
 
@@ -1869,6 +1948,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                               style: const TextStyle(fontSize: 12),
                             ),
                             onTap: () {
+                              _timer?.cancel();
+                              _destinationSearchGeneration++;
                               setState(() {
                                 _destination = d;
                                 _destinationQuery.text = d.label;
@@ -1876,6 +1957,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                                   _mapAddressQuery = d.label;
                                 }
                                 _destinations = const [];
+                                _searching = false;
                               });
                               _quote();
                             },
@@ -2171,16 +2253,37 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             Expanded(
               flex: 2,
               child: FilledButton.icon(
-                onPressed: _submitting ? null : _submit,
-                icon: _submitting
+                onPressed: _submitting ||
+                        _fulfillmentMethod == 'courier' &&
+                            (_searching || _quoting)
+                    ? null
+                    : _checkoutOutcomeUncertain
+                    ? _checkOrdersBeforeRetry
+                    : _submit,
+                icon: _submitting ||
+                        _fulfillmentMethod == 'courier' &&
+                            (_searching || _quoting)
                     ? const SizedBox(
                         width: 15,
                         height: 15,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.lock_outline, size: 16),
+                    : Icon(
+                        _checkoutOutcomeUncertain
+                            ? Icons.receipt_long_outlined
+                            : Icons.lock_outline,
+                        size: 16,
+                      ),
                 label: Text(
-                  _submitting ? 'Memproses...' : 'Bayar via Midtrans',
+                  _searching && _fulfillmentMethod == 'courier'
+                      ? 'Mencari wilayah...'
+                      : _quoting && _fulfillmentMethod == 'courier'
+                      ? 'Menghitung ongkir...'
+                      : _submitting
+                      ? 'Memproses...'
+                      : _checkoutOutcomeUncertain
+                      ? 'Cek Riwayat Pesanan'
+                      : 'Bayar via Midtrans',
                   style: const TextStyle(fontSize: 11),
                 ),
               ),

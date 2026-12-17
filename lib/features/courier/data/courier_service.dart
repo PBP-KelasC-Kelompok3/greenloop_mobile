@@ -4,15 +4,104 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
 import '../../auth/data/auth_models.dart';
+import '../../auth/services/auth_service.dart';
 
 /// Data access for courier routes. The plan and pickup records are always read
 /// from Django; this service does not create demo route stops.
 class CourierService {
-  CourierService(this._api, this._courierProfile);
+  CourierService(this._api, this._courierProfile, {AuthService? authService})
+    : _authService = authService;
 
   final ApiClient _api;
   final CourierProfileData? _courierProfile;
+  final AuthService? _authService;
+  Future<SessionCheckResult>? _sessionRecheck;
   bool? _dutyOverride;
+
+  /// Reconciles an API authentication failure with the app's shared session.
+  /// A valid session plus a denied courier endpoint points to server-side role
+  /// permissions; it must not be hidden by inventing empty route/recap data.
+  Future<String> userFacingError(Object error) async {
+    if (error is! ApiException) return '$error';
+    final message = error.message.toLowerCase();
+    final missingCredentials =
+        error.statusCode == 401 ||
+        (error.statusCode == 403 &&
+            message.contains('authentication credentials were not provided'));
+    if (!missingCredentials) return error.message;
+
+    final authService = _authService;
+    if (authService == null) {
+      return 'Sesi Kurir tidak dikenali. Masuk kembali untuk memuat tugas.';
+    }
+
+    final result = await _recheckSession(authService);
+    return switch (result.status) {
+      SessionCheckStatus.unauthenticated =>
+        'Sesi login berakhir. Masuk kembali untuk membuka fitur Kurir.',
+      SessionCheckStatus.storageCleanupFailed =>
+        'Sesi login berakhir, tetapi data sesi lama gagal dibersihkan. Masuk kembali untuk melanjutkan.',
+      SessionCheckStatus.unavailable =>
+        'Sesi login belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
+      SessionCheckStatus.authenticated =>
+        'Akun masih login, tetapi server menolak akses endpoint Kurir. Periksa izin autentikasi endpoint Kurir di backend.',
+    };
+  }
+
+  Future<SessionCheckResult> _recheckSession(AuthService authService) async {
+    final existing = _sessionRecheck;
+    if (existing != null) return existing;
+
+    final check = authService.checkSession(force: true);
+    _sessionRecheck = check;
+    try {
+      return await check;
+    } finally {
+      if (identical(_sessionRecheck, check)) _sessionRecheck = null;
+    }
+  }
+
+  /// Safe one-time retry for reads after reconciling the shared login session.
+  /// Courier GET endpoints must not silently turn auth failures into empty data.
+  Future<http.Response> _get(String path) async {
+    final response = await _api.get(path);
+    if (!_isMissingCredentials(response) || _authService == null) {
+      return response;
+    }
+
+    final session = await _recheckSession(_authService!);
+    if (!session.isAuthenticated) {
+      final message = switch (session.status) {
+        SessionCheckStatus.unauthenticated =>
+          'Sesi login berakhir. Masuk kembali untuk membuka fitur Kurir.',
+        SessionCheckStatus.storageCleanupFailed =>
+          'Sesi login berakhir, tetapi data sesi lama gagal dibersihkan. Masuk kembali untuk melanjutkan.',
+        SessionCheckStatus.unavailable =>
+          'Sesi login belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
+        SessionCheckStatus.authenticated => throw StateError(
+          'Session status unexpectedly reported authenticated.',
+        ),
+      };
+      throw ApiException(statusCode: response.statusCode, message: message);
+    }
+
+    final retry = await _api.get(path);
+    if (_isMissingCredentials(retry)) {
+      throw ApiException(
+        statusCode: retry.statusCode,
+        message:
+            'Akun masih login, tetapi server menolak akses endpoint Kurir. Periksa izin autentikasi endpoint Kurir di backend.',
+      );
+    }
+    return retry;
+  }
+
+  bool _isMissingCredentials(http.Response response) =>
+      response.statusCode == 401 ||
+      (response.statusCode == 403 &&
+          response.body.toLowerCase().contains(
+            'authentication credentials were not provided',
+          ));
 
   // Ambil tugas dan petunjuk rute; koordinat opsional untuk hitung ulang.
   Future<CourierPlan> fetchPlan({
@@ -29,7 +118,7 @@ class CourierService {
       path: '/api/courier/route/data/',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
-    final response = await _api.get(path);
+    final response = await _get(path);
     return _planFromResponse(
       response,
       dutyOverride: dutyOverride ?? _dutyOverride,
@@ -54,7 +143,7 @@ class CourierService {
         if (end.isNotEmpty) 'end': end,
       },
     );
-    return _decodeMap(await _api.get(uri.toString()));
+    return _decodeMap(await _get(uri.toString()));
   }
 
   // Muat KPI dan grafik dashboard untuk jumlah hari yang diminta.
@@ -63,7 +152,7 @@ class CourierService {
       path: '/api/courier/dashboard/',
       queryParameters: {'periode': range},
     );
-    return _decodeMap(await _api.get(uri.toString()));
+    return _decodeMap(await _get(uri.toString()));
   }
 
   // Ambil riwayat pickup dengan filter status dan tanggal opsional.
@@ -75,12 +164,12 @@ class CourierService {
       path: '/api/courier/history/',
       queryParameters: {'filter': filter, if (date.isNotEmpty) 'tanggal': date},
     );
-    return _decodeMap(await _api.get(uri.toString()));
+    return _decodeMap(await _get(uri.toString()));
   }
 
   // Profil diambil terpisah dari data rute agar halaman profil tetap ringan.
   Future<Map<String, dynamic>> fetchCourierProfile() async =>
-      _decodeMap(await _api.get('/api/courier/profile/'));
+      _decodeMap(await _get('/api/courier/profile/'));
 
   // Kirim hanya payload profil yang sudah disiapkan halaman edit.
   Future<Map<String, dynamic>> updateCourierProfile(
