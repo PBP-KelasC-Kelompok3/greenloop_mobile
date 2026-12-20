@@ -68,16 +68,12 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     super.dispose();
   }
 
-  void _search(
-    String value, {
-    bool preservePin = false,
-    bool quoteUniqueResult = false,
-  }) {
+  void _search(String value) {
     _searchDebounce?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
       _destination = null;
-      if (!preservePin) _shippingPoint = null;
+      _shippingPoint = null;
       _options = const [];
       _selectedOption = null;
       _voucherPreview = null;
@@ -97,32 +93,9 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         _error = null;
       });
       try {
-        final results = quoteUniqueResult
-            ? await widget.service.searchDestinationsForRegion(value.trim())
-            : await widget.service.searchDestinations(value.trim());
+        final results = await widget.service.searchDestinations(value.trim());
         if (!mounted || generation != _destinationSearchGeneration) return;
-        final exactMatches = results
-            .where(
-              (destination) =>
-                  destination.label.trim().toLowerCase() ==
-                  value.trim().toLowerCase(),
-            )
-            .toList(growable: false);
-        final matchedDestination = exactMatches.length == 1
-            ? exactMatches.single
-            : quoteUniqueResult && results.length == 1
-            ? results.single
-            : null;
-        if (matchedDestination != null) {
-          setState(() {
-            _destination = matchedDestination;
-            _destinationSearch.text = matchedDestination.label;
-            _destinations = const [];
-          });
-          await _getQuotes();
-        } else {
-          setState(() => _destinations = results);
-        }
+        setState(() => _destinations = results);
       } catch (error) {
         await _refreshSessionIfRejected(error);
         if (mounted && generation == _destinationSearchGeneration) {
@@ -140,18 +113,13 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
   }
 
   void _onShippingPointChanged(DeliveryAddressSelection? point) {
-    setState(() => _shippingPoint = point);
-    if (point == null) return;
-    // Keep the already selected nationwide RajaOngkir area and tariff when
-    // the buyer confirms a more precise pin inside that area.
-    if (_destination != null) {
-      if (_options.isEmpty && !_quoting) _getQuotes();
-      return;
-    }
-    final regionQuery = point.regionQuery.trim();
-    if (regionQuery.length < 2) return;
-    _destinationSearch.text = regionQuery;
-    _search(regionQuery, preservePin: true, quoteUniqueResult: true);
+    setState(() {
+      _shippingPoint = point;
+      _error = null;
+    });
+    // Match Django checkout: confirming a pin only saves precise coordinates.
+    // The RajaOngkir destination and quote come from the explicit first-field
+    // selection, so changing the pin must not issue another destination lookup.
   }
 
   void _onDestinationInput(String query) {

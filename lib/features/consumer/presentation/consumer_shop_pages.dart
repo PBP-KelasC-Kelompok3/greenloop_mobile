@@ -1511,16 +1511,12 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     super.dispose();
   }
 
-  void _search(
-    String query, {
-    bool preservePin = false,
-    bool quoteUniqueResult = false,
-  }) {
+  void _search(String query) {
     _timer?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
       _destination = null;
-      if (!preservePin) _shippingPoint = null;
+      _shippingPoint = null;
       _options = const [];
       _selected = null;
       _quoting = false;
@@ -1539,32 +1535,9 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         _error = null;
       });
       try {
-        final found = quoteUniqueResult
-            ? await widget.service.searchDestinationsForRegion(query.trim())
-            : await widget.service.searchDestinations(query.trim());
+        final found = await widget.service.searchDestinations(query.trim());
         if (!mounted || generation != _destinationSearchGeneration) return;
-        final exactMatches = found
-            .where(
-              (destination) =>
-                  destination.label.trim().toLowerCase() ==
-                  query.trim().toLowerCase(),
-            )
-            .toList(growable: false);
-        final matchedDestination = exactMatches.length == 1
-            ? exactMatches.single
-            : quoteUniqueResult && found.length == 1
-            ? found.single
-            : null;
-        if (matchedDestination != null) {
-          setState(() {
-            _destination = matchedDestination;
-            _destinationQuery.text = matchedDestination.label;
-            _destinations = const [];
-          });
-          await _quote();
-        } else {
-          setState(() => _destinations = found);
-        }
+        setState(() => _destinations = found);
       } catch (e) {
         await _refreshSessionIfRejected(e);
         if (mounted && generation == _destinationSearchGeneration) {
@@ -1582,18 +1555,13 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _onShippingPointChanged(DeliveryAddressSelection? point) {
-    setState(() => _shippingPoint = point);
-    if (point == null) return;
-    // The selected RajaOngkir destination is the price area. Confirming the
-    // precise pin must not replace that destination or clear its live quote.
-    if (_destination != null) {
-      if (_options.isEmpty && !_quoting) _quote();
-      return;
-    }
-    final regionQuery = point.regionQuery.trim();
-    if (regionQuery.length < 2) return;
-    _destinationQuery.text = regionQuery;
-    _search(regionQuery, preservePin: true, quoteUniqueResult: true);
+    setState(() {
+      _shippingPoint = point;
+      _error = null;
+    });
+    // Match Django checkout: confirming a pin only saves precise coordinates.
+    // The RajaOngkir destination and quote come from the explicit first-field
+    // selection, so changing the pin must not issue another destination lookup.
   }
 
   void _onDestinationInput(String query) {
