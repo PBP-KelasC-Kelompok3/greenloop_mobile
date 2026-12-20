@@ -1008,7 +1008,7 @@ class _SoapPackage extends StatelessWidget {
             color: GreenLoopColors.green700,
             borderRadius: BorderRadius.circular(3),
           ),
-          padding: const EdgeInsets.only(top: 6.7),
+          padding: const EdgeInsets.only(top: 5.7),
           child: Column(
             children: [
               Container(
