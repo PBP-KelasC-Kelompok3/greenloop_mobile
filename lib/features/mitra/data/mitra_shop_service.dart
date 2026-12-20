@@ -491,6 +491,39 @@ class MitraShopService {
         .toList(growable: false);
   }
 
+  /// Uses the same Django geocoding endpoint as the website checkout map.
+  /// Try the selected delivery region first, then the pilot area, then the
+  /// original query, matching `findMapLocation` in catalog_checkout.js.
+  Future<List<Map<String, dynamic>>> searchMapLocations(
+    String query, {
+    String region = '',
+  }) async {
+    final cleanQuery = query.trim();
+    if (cleanQuery.length < 3) return const [];
+    final cleanRegion = region.trim();
+    final candidates = <String>[
+      if (cleanRegion.isNotEmpty &&
+          cleanRegion.toLowerCase() != cleanQuery.toLowerCase())
+        '$cleanQuery, $cleanRegion',
+      '$cleanQuery, Depok, Jawa Barat',
+      cleanQuery,
+    ].toSet();
+
+    for (final candidate in candidates) {
+      final uri = Uri(
+        path: '/katalog/api/shipping/geocode/',
+        queryParameters: {'q': candidate},
+      );
+      final data = _decode(await _api.get(uri.toString()));
+      final results = (data['results'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+      if (results.isNotEmpty) return results;
+    }
+    return const [];
+  }
+
   /// Resolves a map-derived address from its most specific region toward the
   /// city. Carrier destination databases often do not index neighborhoods,
   /// while the map reverse geocoder includes them in [regionQuery].
