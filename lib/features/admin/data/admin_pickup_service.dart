@@ -65,7 +65,19 @@ class AdminPickupItem {
         notes: json['notes'] as String? ?? '',
         status: json['status'] as String? ?? 'PENDING',
         statusLabel: json['status_label'] as String? ?? 'Menunggu Verifikasi',
-        photoUrl: _resolveMediaUrl(json['photo_url'] as String?, baseUrl),
+        // Older API versions expose the upload under different serializer
+        // names. Accept each known form so the admin can still review photos
+        // while the backend response is being standardized.
+        photoUrl: _resolveMediaUrl(
+          _firstNonEmptyString(json, const [
+            'photo_url',
+            'waste_photo_url',
+            'waste_photo',
+            'photo',
+            'image_url',
+          ]),
+          baseUrl,
+        ),
         courierName: json['courier_name'] as String?,
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
@@ -76,6 +88,28 @@ class AdminPickupService {
   AdminPickupService(this._authService);
 
   final AuthService _authService;
+
+  Future<List<int>> pickupPhoto(String photoUrl) async {
+    final photoUri = Uri.tryParse(photoUrl);
+    final apiUri = Uri.tryParse(_authService.apiClient.baseUrl);
+    if (photoUri == null ||
+        apiUri == null ||
+        photoUri.scheme != apiUri.scheme ||
+        photoUri.host != apiUri.host ||
+        photoUri.port != apiUri.port) {
+      throw const FormatException('Alamat foto tidak cocok dengan server.');
+    }
+    final path =
+        '${photoUri.path}${photoUri.hasQuery ? '?${photoUri.query}' : ''}';
+    final response = await _authService.apiClient.get(
+      path,
+      headers: const {'Accept': 'image/*'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException.fromResponse(response);
+    }
+    return response.bodyBytes;
+  }
 
   Future<List<AdminPickupItem>> list() async {
     final response = await _authService.apiClient.get('/api/admin/pickups/');
@@ -106,6 +140,17 @@ class AdminPickupService {
     }
     throw ApiException.fromResponse(response);
   }
+}
+
+String? _firstNonEmptyString(
+  Map<String, dynamic> json,
+  List<String> keys,
+) {
+  for (final key in keys) {
+    final value = json[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  return null;
 }
 
 String? _resolveMediaUrl(String? rawUrl, String baseUrl) {

@@ -1671,7 +1671,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   bool _isWithinFactoryPickupHours(DateTime time) {
     final minuteOfDay = time.hour * 60 + time.minute;
-    return minuteOfDay >= 8 * 60 && minuteOfDay < 17 * 60;
+    return minuteOfDay >= 8 * 60 && minuteOfDay <= 17 * 60;
   }
 
   DateTime _firstAvailablePickupDate(DateTime now) {
@@ -1941,7 +1941,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Jam pengambilan pabrik 08.00–17.00 WIB. Di luar jam tersebut, pilih tanggal lain.',
+                  'Pengambilan hanya dilayani pukul 08.00–17.00 WIB. Di luar jam tersebut, pilih tanggal lain.',
                   style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
                 ),
               ],
