@@ -1601,7 +1601,9 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   Future<void> _refreshSessionIfRejected(Object error) async {
     if (error is ApiException &&
-        (error.statusCode == 401 || error.statusCode == 403)) {
+        (error.statusCode == 401 ||
+            error.statusCode == 403 ||
+            error.isLoginRedirect)) {
       await widget.service.authService.checkSession(force: true);
     }
   }

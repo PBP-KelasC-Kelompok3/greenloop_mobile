@@ -156,6 +156,7 @@ class AuthService {
 
   bool _isUnauthenticated(ApiException error) =>
       error.statusCode == 401 ||
+      error.isLoginRedirect ||
       (error.statusCode == 403 &&
           error.detail?.toLowerCase().contains(
                 'authentication credentials were not provided',

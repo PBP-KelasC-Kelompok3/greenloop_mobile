@@ -22,12 +22,20 @@ class ApiException implements Exception {
     required this.message,
     this.errors,
     this.detail,
+    this.redirectLocation,
   });
 
   final int statusCode;
   final String message;
   final Map<String, dynamic>? errors;
   final String? detail;
+  final String? redirectLocation;
+
+  bool get isLoginRedirect {
+    if (statusCode != 302 || redirectLocation == null) return false;
+    final path = Uri.tryParse(redirectLocation!)?.path.toLowerCase() ?? '';
+    return path.endsWith('/accounts/login/') || path == '/login/';
+  }
 
   factory ApiException.fromResponse(http.Response response) {
     final statusCode = response.statusCode;
@@ -38,8 +46,8 @@ class ApiException implements Exception {
         statusCode: statusCode,
         message:
             'Backend API mengembalikan redirect HTTP $statusCode.$locationText '
-            'Redirect tidak diikuti. Pastikan API_BASE_URL langsung menunjuk '
-            'ke URL final backend (HTTPS dan host canonical).',
+            'Redirect tidak diikuti.',
+        redirectLocation: location,
       );
     }
 

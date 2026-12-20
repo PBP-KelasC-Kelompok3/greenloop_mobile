@@ -509,17 +509,24 @@ class MitraShopService {
       cleanQuery,
     ].toSet();
 
-    for (final candidate in candidates) {
-      final uri = Uri(
-        path: '/katalog/api/shipping/geocode/',
-        queryParameters: {'q': candidate},
-      );
-      final data = _decode(await _api.get(uri.toString()));
-      final results = (data['results'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList(growable: false);
-      if (results.isNotEmpty) return results;
+    try {
+      for (final candidate in candidates) {
+        final uri = Uri(
+          path: '/katalog/api/shipping/geocode/',
+          queryParameters: {'q': candidate},
+        );
+        final data = _decode(await _api.get(uri.toString()));
+        final results = (data['results'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList(growable: false);
+        if (results.isNotEmpty) return results;
+      }
+    } on ApiException catch (error) {
+      if (error.isLoginRedirect) {
+        await authService.checkSession(force: true);
+      }
+      rethrow;
     }
     return const [];
   }

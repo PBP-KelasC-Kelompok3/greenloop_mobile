@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../network/api_client.dart';
 import '../../shared/theme/greenloop_theme.dart';
 
 /// The selected map point and its human-readable OpenStreetMap address.
@@ -155,7 +156,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
       if (mounted &&
           revision == _locationQueryRevision &&
           widget.addressToLocate.trim() == query) {
-        setState(() => _error = 'Pencarian lokasi gagal: $error');
+        setState(() => _error = _locationErrorMessage(error));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -206,7 +207,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Pencarian lokasi gagal: $error');
+      if (mounted) setState(() => _error = _locationErrorMessage(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -238,6 +239,11 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
 
   String _resultLabel(Map<String, dynamic> row) =>
       '${row['label'] ?? row['display_name'] ?? 'Alamat ditemukan'}';
+
+  String _locationErrorMessage(Object error) => error is ApiException &&
+          error.isLoginRedirect
+      ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi pencarian.'
+      : 'Pencarian lokasi gagal: $error';
 
   void _chooseSearchResult(Map<String, dynamic> row) {
     _externalSearchTimer?.cancel();
