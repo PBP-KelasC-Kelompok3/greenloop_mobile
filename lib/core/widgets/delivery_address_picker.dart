@@ -474,12 +474,17 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        // The OSM Foundation tile endpoint returns 403 for this
+                        // app. ArcGIS tile paths are ordered z/y/x.
+                        urlTemplate:
+                            'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
                         userAgentPackageName: 'com.example.greenloop_mobile',
                       ),
                       RichAttributionWidget(
                         attributions: [
-                          TextSourceAttribution('© OpenStreetMap contributors'),
+                          TextSourceAttribution(
+                            'Sources: Esri, DeLorme, HERE, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), MapmyIndia, TomTom',
+                          ),
                         ],
                       ),
                     ],
