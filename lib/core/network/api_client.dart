@@ -46,7 +46,7 @@ class ApiException implements Exception {
         statusCode: statusCode,
         message:
             'Backend API mengembalikan redirect HTTP $statusCode.$locationText '
-            'Redirect tidak diikuti.',
+            'Redirect tidak diikuti. Periksa API_BASE_URL dan status sesi login.',
         redirectLocation: location,
       );
     }
