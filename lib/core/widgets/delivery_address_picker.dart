@@ -40,6 +40,7 @@ class DeliveryAddressPicker extends StatefulWidget {
   const DeliveryAddressPicker({
     required this.initialPoint,
     required this.onChanged,
+    required this.searchLocations,
     this.addressToLocate = '',
     this.enabled = true,
     super.key,
@@ -47,6 +48,7 @@ class DeliveryAddressPicker extends StatefulWidget {
 
   final LatLng initialPoint;
   final ValueChanged<DeliveryAddressSelection?> onChanged;
+  final Future<List<Map<String, dynamic>>> Function(String query) searchLocations;
   final String addressToLocate;
   final bool enabled;
 
@@ -125,23 +127,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
       _searchResults = const [];
     });
     try {
-      await _respectRateLimit();
-      final response = await http.get(
-        Uri.https('nominatim.openstreetmap.org', '/search', {
-          'format': 'jsonv2',
-          'limit': '5',
-          'addressdetails': '1',
-          'accept-language': 'id',
-          'countrycodes': 'id',
-          'q': query,
-        }),
-        headers: _headers,
-      );
-      if (response.statusCode != 200) throw const FormatException();
-      final rows = (jsonDecode(response.body) as List<dynamic>)
-          .whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList(growable: false);
+      final rows = await widget.searchLocations(query);
       if (!mounted ||
           revision != _locationQueryRevision ||
           widget.addressToLocate.trim() != query) {
@@ -151,43 +137,25 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
         setState(() => _error = 'Wilayah belum ditemukan di peta. Tambahkan nama kota/provinsi atau geser pin secara manual.');
         return;
       }
-      final matchingRows = rows
-          .map((row) => (row, _addressMatchScore(query, row)))
-          .where((entry) => entry.$2 > 0)
-          .toList()
-        ..sort((a, b) => b.$2.compareTo(a.$2));
-      final queryTokenCount = query
-          .toLowerCase()
-          .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-          .split(RegExp(r'\s+'))
-          .where((token) => token.length >= 4)
-          .length;
-      final minMatchCount = queryTokenCount >= 2 ? 2 : 1;
-      if (matchingRows.isEmpty || matchingRows.first.$2 < minMatchCount) {
-        setState(() {
-          _error = 'Hasil peta tidak cocok dengan wilayah tujuan. Tambahkan nama kota/provinsi atau cari alamat langsung di kolom peta.';
-        });
-        return;
-      }
-      final row = matchingRows.first.$1;
+      final row = rows.first;
       final point = LatLng(
         double.parse('${row['lat']}'),
         double.parse('${row['lon']}'),
       );
       setState(() {
         _center = point;
-        _label = '${row['display_name'] ?? ''}';
+        _label = _resultLabel(row);
         _regionQuery = _regionQueryFrom(row);
         _confirmed = false;
         _error = null;
       });
       widget.onChanged(null);
       _map.move(point, 15);
-    } catch (_) {
+    } catch (error) {
       if (mounted &&
           revision == _locationQueryRevision &&
           widget.addressToLocate.trim() == query) {
-        setState(() => _error = 'Lokasi belum dapat dicari di peta. Coba nama kecamatan, kota, dan provinsi.');
+        setState(() => _error = 'Pencarian lokasi gagal: $error');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -221,23 +189,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
       _error = null;
     });
     try {
-      await _respectRateLimit();
-      final response = await http.get(
-        Uri.https('nominatim.openstreetmap.org', '/search', {
-          'format': 'jsonv2',
-          'limit': '5',
-          'addressdetails': '1',
-          'accept-language': 'id',
-          'countrycodes': 'id',
-          'q': query,
-        }),
-        headers: _headers,
-      );
-      if (response.statusCode != 200) throw const FormatException();
-      final rows = (jsonDecode(response.body) as List<dynamic>)
-          .whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList(growable: false);
+      final rows = await widget.searchLocations(query);
       if (rows.isEmpty) {
         if (mounted) {
           setState(() {
@@ -253,8 +205,8 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
           _error = null;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Peta tidak dapat mencari alamat. Periksa koneksi internet.');
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Pencarian lokasi gagal: $error');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -262,7 +214,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
 
   String _regionQueryFrom(Map<String, dynamic> row) {
     final address = row['address'];
-    if (address is! Map) return '${row['display_name'] ?? ''}';
+    if (address is! Map) return _resultLabel(row);
     final parts = <String?>[
       address['city_district']?.toString(),
       address['suburb']?.toString(),
@@ -280,35 +232,12 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
       }
     }
     return uniqueParts.isEmpty
-        ? '${row['display_name'] ?? ''}'
+        ? _resultLabel(row)
         : uniqueParts.join(', ');
   }
 
-  int _addressMatchScore(String query, Map<String, dynamic> row) {
-    final address = row['address'];
-    final addressText = address is Map ? address.values.join(' ') : '';
-    final resultText =
-        '${row['display_name'] ?? ''} $addressText'.toLowerCase();
-    const ignoredTokens = {
-      'jalan',
-      'indonesia',
-      'kecamatan',
-      'kelurahan',
-      'kabupaten',
-      'provinsi',
-      'province',
-      'district',
-      'subdistrict',
-    };
-    final tokens = query
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-        .split(RegExp(r'\s+'))
-        .where((token) => token.length >= 4 && !ignoredTokens.contains(token))
-        .toSet();
-    if (tokens.isEmpty) return 0;
-    return tokens.where((token) => resultText.contains(token)).length;
-  }
+  String _resultLabel(Map<String, dynamic> row) =>
+      '${row['label'] ?? row['display_name'] ?? 'Alamat ditemukan'}';
 
   void _chooseSearchResult(Map<String, dynamic> row) {
     _externalSearchTimer?.cancel();
@@ -319,7 +248,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
     );
     setState(() {
       _center = point;
-      _label = '${row['display_name'] ?? ''}';
+      _label = _resultLabel(row);
       _regionQuery = _regionQueryFrom(row);
       _searchResults = const [];
       _confirmed = true;
@@ -438,7 +367,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
                         dense: true,
                         leading: const Icon(Icons.location_on_outlined),
                         title: Text(
-                          '${row['display_name'] ?? 'Alamat ditemukan'}',
+                          _resultLabel(row),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12),

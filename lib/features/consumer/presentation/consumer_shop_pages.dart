@@ -1555,10 +1555,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _onShippingPointChanged(DeliveryAddressSelection? point) {
-    setState(() {
-      _shippingPoint = point;
-      _error = null;
-    });
+    setState(() => _shippingPoint = point);
     // Match Django checkout: confirming a pin only saves precise coordinates.
     // The RajaOngkir destination and quote come from the explicit first-field
     // selection, so changing the pin must not issue another destination lookup.
@@ -2006,6 +2003,11 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                   key: const ValueKey('consumer-delivery-address-picker'),
                   initialPoint: _mapStart,
                   addressToLocate: _mapAddressQuery,
+                  searchLocations: (query) =>
+                      widget.service.searchMapLocations(
+                        query,
+                        region: _destination?.label ?? '',
+                      ),
                   onChanged: _onShippingPointChanged,
                 ),
                 if (_shippingPoint != null)
