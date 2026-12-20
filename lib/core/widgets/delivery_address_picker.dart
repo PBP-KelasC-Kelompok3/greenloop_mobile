@@ -475,7 +475,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
                     children: [
                       TileLayer(
                         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'id.greenloop.mobile',
+                        userAgentPackageName: 'com.example.greenloop_mobile',
                       ),
                       RichAttributionWidget(
                         attributions: [
