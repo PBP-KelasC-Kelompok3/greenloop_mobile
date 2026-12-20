@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 
@@ -306,6 +308,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _PickupCard(
                     item: item,
+                    service: _service,
                     onTap: () => _showDetails(item),
                   ),
                 ),
@@ -323,6 +326,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       showDragHandle: true,
       builder: (context) => _PickupDetailsSheet(
         item: item,
+        service: _service,
         onApprove: item.status == 'PENDING'
             ? () {
                 Navigator.pop(context);
@@ -394,9 +398,14 @@ class _CountCard extends StatelessWidget {
 }
 
 class _PickupCard extends StatelessWidget {
-  const _PickupCard({required this.item, required this.onTap});
+  const _PickupCard({
+    required this.item,
+    required this.service,
+    required this.onTap,
+  });
 
   final AdminPickupItem item;
+  final AdminPickupService service;
   final VoidCallback onTap;
 
   @override
@@ -465,12 +474,11 @@ class _PickupCard extends StatelessWidget {
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  item.photoUrl!,
+                child: _AuthenticatedPickupPhoto(
+                  service: service,
+                  photoUrl: item.photoUrl!,
                   width: double.infinity,
                   height: 132,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const _NoPhoto(),
                 ),
               ),
             ],
@@ -513,11 +521,13 @@ class _PickupCard extends StatelessWidget {
 class _PickupDetailsSheet extends StatelessWidget {
   const _PickupDetailsSheet({
     required this.item,
+    required this.service,
     this.onApprove,
     this.onReject,
   });
 
   final AdminPickupItem item;
+  final AdminPickupService service;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
 
@@ -553,11 +563,11 @@ class _PickupDetailsSheet extends StatelessWidget {
           if (item.photoUrl != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: Image.network(
-                item.photoUrl!,
+              child: _AuthenticatedPickupPhoto(
+                service: service,
+                photoUrl: item.photoUrl!,
+                width: double.infinity,
                 height: 210,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const _NoPhoto(),
               ),
             )
           else
@@ -723,6 +733,68 @@ class _MessageCard extends StatelessWidget {
           OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
         ],
       ],
+    ),
+  );
+}
+
+class _AuthenticatedPickupPhoto extends StatefulWidget {
+  const _AuthenticatedPickupPhoto({
+    required this.service,
+    required this.photoUrl,
+    required this.height,
+    required this.width,
+  });
+
+  final AdminPickupService service;
+  final String photoUrl;
+  final double height;
+  final double width;
+
+  @override
+  State<_AuthenticatedPickupPhoto> createState() =>
+      _AuthenticatedPickupPhotoState();
+}
+
+class _AuthenticatedPickupPhotoState extends State<_AuthenticatedPickupPhoto> {
+  late Future<List<int>> _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = widget.service.pickupPhoto(widget.photoUrl);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AuthenticatedPickupPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoUrl != widget.photoUrl ||
+        oldWidget.service != widget.service) {
+      _photo = widget.service.pickupPhoto(widget.photoUrl);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: widget.width,
+    height: widget.height,
+    child: FutureBuilder<List<int>>(
+      future: _photo,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final bytes = snapshot.data;
+        if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+          return const _NoPhoto();
+        }
+        return Image.memory(
+          Uint8List.fromList(bytes),
+          width: widget.width,
+          height: widget.height,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _NoPhoto(),
+        );
+      },
     ),
   );
 }

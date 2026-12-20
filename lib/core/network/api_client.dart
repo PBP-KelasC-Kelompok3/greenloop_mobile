@@ -138,7 +138,7 @@ class ApiClient {
       baseUrl ??
       const String.fromEnvironment(
         'API_BASE_URL',
-        defaultValue: 'http://localhost:8000',
+        defaultValue: 'https://muhammad-fayadh51-greenloop.pws.cs.ui.ac.id',
       );
 
   final String baseUrl;
