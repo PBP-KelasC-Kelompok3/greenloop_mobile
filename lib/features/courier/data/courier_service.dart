@@ -65,6 +65,13 @@ class CourierService {
   /// Courier GET endpoints must not silently turn auth failures into empty data.
   Future<http.Response> _get(String path) async {
     final response = await _api.get(path);
+    if (response.statusCode == 403 && !_isMissingCredentials(response)) {
+      // A role-specific denial can be stale during an approval/session change.
+      // Reconcile once, but preserve the endpoint's original explanation even
+      // when the profile request itself is unavailable.
+      if (_authService != null) await _recheckSession(_authService!);
+      return response;
+    }
     if (!_isMissingCredentials(response) || _authService == null) {
       return response;
     }
