@@ -265,6 +265,7 @@ class AuthService {
   }
 
   Future<UserProfile> _performSessionBootstrap(UserProfile profile) async {
+    late final UserProfile verifiedProfile;
     try {
       // A successful login response may have supplied cookies whose secure
       // storage write failed. Retry it before and after CSRF bootstrap so that
@@ -273,6 +274,19 @@ class AuthService {
       // Login and registration rotate Django's CSRF secret.
       await _apiClient.fetchCsrfToken(force: true);
       await _apiClient.persistSessionCookies();
+
+      // The CSRF endpoint is intentionally public, so a successful response
+      // alone does not prove Django accepted the new session cookie. Confirm
+      // authentication through the protected profile endpoint before exposing
+      // the account as signed in to checkout and other protected APIs.
+      final sessionResponse = await _apiClient.get('/api/auth/profile/');
+      if (sessionResponse.statusCode < 200 ||
+          sessionResponse.statusCode >= 300) {
+        throw ApiException.fromResponse(sessionResponse);
+      }
+      verifiedProfile = UserProfile.fromJson(
+        jsonDecode(sessionResponse.body) as Map<String, dynamic>,
+      );
     } catch (error) {
       throw SessionBootstrapException(error);
     }
@@ -285,14 +299,14 @@ class AuthService {
       );
     }
     _pendingBootstrapProfile = null;
-    _setCurrentUser(profile);
+    _setCurrentUser(verifiedProfile);
     _sessionCheckFuture = Future.value(
       SessionCheckResult(
         status: SessionCheckStatus.authenticated,
-        profile: profile,
+        profile: verifiedProfile,
       ),
     );
-    return profile;
+    return verifiedProfile;
   }
 
   /// Retry only CSRF setup after the server already accepted authentication.
