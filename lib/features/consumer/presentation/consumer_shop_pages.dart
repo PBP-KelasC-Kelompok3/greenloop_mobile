@@ -1642,17 +1642,20 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   Future<void> _choosePickupDate() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final selectedDate = _pickupDate ?? today;
-    final initialDate = selectedDate.weekday == DateTime.sunday
-        ? selectedDate.add(const Duration(days: 1))
+    final now = DateTime.now();
+    final firstAvailableDate = _firstAvailablePickupDate(now);
+    final selectedDate = _pickupDate;
+    final initialDate = selectedDate == null ||
+            selectedDate.isBefore(firstAvailableDate) ||
+            selectedDate.weekday == DateTime.sunday
+        ? firstAvailableDate
         : selectedDate;
     final picked = await showDatePicker(
       context: context,
       useRootNavigator: false,
       initialDate: initialDate,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
+      firstDate: firstAvailableDate,
+      lastDate: firstAvailableDate.add(const Duration(days: 365)),
       selectableDayPredicate: (date) => date.weekday != DateTime.sunday,
       builder: (context, child) {
         final width = (MediaQuery.sizeOf(context).width - 32)
@@ -1664,6 +1667,23 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       },
     );
     if (picked != null && mounted) setState(() => _pickupDate = picked);
+  }
+
+  bool _isWithinFactoryPickupHours(DateTime time) {
+    final minuteOfDay = time.hour * 60 + time.minute;
+    return minuteOfDay >= 8 * 60 && minuteOfDay < 17 * 60;
+  }
+
+  DateTime _firstAvailablePickupDate(DateTime now) {
+    var date = DateUtils.dateOnly(now);
+    if (date.weekday == DateTime.sunday ||
+        !_isWithinFactoryPickupHours(now)) {
+      date = date.add(const Duration(days: 1));
+    }
+    while (date.weekday == DateTime.sunday) {
+      date = date.add(const Duration(days: 1));
+    }
+    return date;
   }
 
   void _setFulfillmentMethod(String method) {
@@ -1697,6 +1717,15 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         _pickupDate!.weekday == DateTime.sunday) {
       setState(
         () => _error = 'Pengambilan di toko tidak tersedia hari Minggu.',
+      );
+      return;
+    }
+    if (_fulfillmentMethod == 'self_pickup' &&
+        DateUtils.isSameDay(_pickupDate, DateTime.now()) &&
+        !_isWithinFactoryPickupHours(DateTime.now())) {
+      setState(
+        () => _error =
+            'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
       );
       return;
     }
@@ -1895,17 +1924,27 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         if (_fulfillmentMethod == 'self_pickup')
           _section(
             'Jadwal pengambilan',
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _choosePickupDate,
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: Text(
-                  _pickupDate == null
-                      ? 'Pilih tanggal pengambilan'
-                      : 'Tanggal ${_date(_pickupDate!.toIso8601String())}',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _choosePickupDate,
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(
+                      _pickupDate == null
+                          ? 'Pilih tanggal pengambilan'
+                          : 'Tanggal ${_date(_pickupDate!.toIso8601String())}',
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Jam pengambilan pabrik 08.00–17.00 WIB. Di luar jam tersebut, pilih tanggal lain.',
+                  style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+                ),
+              ],
             ),
           )
         else ...[

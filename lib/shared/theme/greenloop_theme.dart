@@ -125,6 +125,9 @@ class GreenLoopMobileTextScaler extends TextScaler {
   }
 
   @override
+  double get textScaleFactor => systemScaler.textScaleFactor;
+
+  @override
   bool operator ==(Object other) =>
       other is GreenLoopMobileTextScaler &&
       other.systemScaler == systemScaler &&

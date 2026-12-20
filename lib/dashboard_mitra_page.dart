@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
+import 'features/mitra/data/mitra_pickup_service.dart';
 import 'features/waste_reward/data/reward_service.dart';
 import 'shared/theme/greenloop_theme.dart';
 
@@ -29,6 +30,7 @@ class DashboardMitraPage extends StatefulWidget {
 class _DashboardMitraPageState extends State<DashboardMitraPage> {
   late final MitraDashboardService _service;
   MitraDashboardSummary? _summary;
+  List<double> _weeklyWeights = List<double>.filled(8, 0);
   MitraActivePickup? _displayPickup;
   int? _dismissedPickupId;
   bool _dismissalLoaded = false;
@@ -76,8 +78,23 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
     try {
       final summary = await _service.fetch();
       MitraActivePickup? latestPickup;
+      var weeklyWeights = List<double>.filled(8, 0);
       try {
-        latestPickup = await _service.latestPickup();
+        final pickups = await MitraPickupService(_auth).history();
+        if (pickups.isNotEmpty) {
+          final latest = pickups.reduce((a, b) => a.id >= b.id ? a : b);
+          latestPickup = MitraActivePickup.fromHistory(latest);
+        }
+        final today = DateUtils.dateOnly(DateTime.now());
+        final monday = today.subtract(Duration(days: today.weekday - DateTime.monday));
+        for (final pickup in pickups) {
+          if (pickup.status != 'COMPLETED' || pickup.actualWeight == null) continue;
+          final date = DateUtils.dateOnly(pickup.pickupDate);
+          final daysSinceCurrentWeek = monday.difference(date).inDays;
+          if (daysSinceCurrentWeek < 0) continue;
+          final weeksAgo = (daysSinceCurrentWeek ~/ 7) + 1;
+          if (weeksAgo <= 8) weeklyWeights[8 - weeksAgo] += pickup.actualWeight!;
+        }
       } catch (_) {
         // Keep dashboard data usable if the pickup-history request fails.
       }
@@ -90,6 +107,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
           : latestPickup;
       setState(() {
         _summary = summary;
+        _weeklyWeights = weeklyWeights;
         // Keep the latest pickup card populated after completion. A newer
         // active request from the dashboard API replaces the previous one.
         _displayPickup = displayedPickup;
@@ -332,6 +350,8 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               loading: _loading,
               onTap: widget.onShowHistory,
             ),
+            const SizedBox(height: 18),
+            _WeeklyWasteChart(weights: _weeklyWeights, loading: _loading),
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -714,6 +734,83 @@ class _QuickAction extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _WeeklyWasteChart extends StatelessWidget {
+  const _WeeklyWasteChart({required this.weights, required this.loading});
+
+  final List<double> weights;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxWeight = weights.fold<double>(0, (max, value) => value > max ? value : max);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: GreenLoopColors.border),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(color: Color(0x08183B28), blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: const Color(0xFFE8F4E9), borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.bar_chart_rounded, color: GreenLoopColors.circleGreen, size: 20),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Setoran 8 Minggu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              SizedBox(height: 2),
+              Text('Berat aktual pickup selesai · Senin–Minggu', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
+            ])),
+            const Icon(Icons.eco_outlined, size: 18, color: Color(0xFF85B68D)),
+          ]),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 122,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: List.generate(8, (index) {
+                final value = weights[index];
+                final ratio = maxWeight == 0 ? 0.0 : (value / maxWeight).clamp(0.0, 1.0);
+                final current = index == 7;
+                return Expanded(child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(loading ? '·' : _formatNumber(value), style: TextStyle(fontSize: 8, color: current ? GreenLoopColors.circleGreen : GreenLoopColors.muted, fontWeight: current ? FontWeight.w700 : FontWeight.w500)),
+                    const SizedBox(height: 5),
+                    Expanded(child: Align(alignment: Alignment.bottomCenter, child: Container(
+                      width: 14,
+                      height: 82 * (loading ? 0.04 : (ratio == 0 ? 0.035 : ratio)),
+                      decoration: BoxDecoration(
+                        color: current ? GreenLoopColors.circleGreen : const Color(0xFFA8D4AE),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ))),
+                    const SizedBox(height: 7),
+                    Text('M${index + 1}', style: TextStyle(fontSize: 9, color: current ? GreenLoopColors.circleGreen : GreenLoopColors.muted, fontWeight: current ? FontWeight.w700 : FontWeight.w500)),
+                  ]),
+                ));
+              }),
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('7 minggu lalu', style: TextStyle(fontSize: 9, color: GreenLoopColors.muted)),
+            Text('Minggu ini', style: TextStyle(fontSize: 9, color: GreenLoopColors.circleGreen, fontWeight: FontWeight.w600)),
+          ]),
+        ],
+      ),
+    );
+  }
 }
 
 class _ImpactCard extends StatelessWidget {
