@@ -18,6 +18,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
   String _end = '';
   final TextEditingController _searchController = TextEditingController();
   int _page = 1;
+  int _requestGeneration = 0;
 
   @override
   void initState() {
@@ -27,6 +28,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
 
   // Ambil rekap sesuai filter yang sedang dipilih.
   Future<void> _load() async {
+    final requestGeneration = ++_requestGeneration;
     setState(() {
       _loading = true;
       _error = null;
@@ -39,7 +41,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
         start: _start,
         end: _end,
       );
-      if (mounted) {
+      if (mounted && requestGeneration == _requestGeneration) {
         setState(() {
           _data = data;
           _loading = false;
@@ -48,7 +50,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
       }
     } on ApiException catch (error) {
       final message = await widget.service.userFacingError(error);
-      if (mounted) {
+      if (mounted && requestGeneration == _requestGeneration) {
         setState(() {
           _loading = false;
           _error = message;
@@ -56,7 +58,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
         _show(message);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && requestGeneration == _requestGeneration) {
         const message =
             'Rekap timbangan gagal dimuat. Periksa koneksi lalu coba lagi.';
         setState(() {
@@ -332,18 +334,46 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
 
   // Label tanggal pada kartu ringkasan mengikuti filter periode aktif.
   String get _periodLabel {
-    if (_period != 'month') {
-      return '${_data?['period_label'] ?? 'Periode ini'}';
-    }
     final today = DateTime.now();
-    final lastDay = DateTime(today.year, today.month + 1, 0);
     const monthNames = [
       'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
       'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
     ];
     String format(DateTime date) =>
         '${date.day} ${monthNames[date.month - 1]} ${date.year}';
-    return '${format(DateTime(today.year, today.month, 1))} – ${format(lastDay)}';
+    final responseFilters = _data?['filters'];
+    if (responseFilters is Map && responseFilters['period'] == _period) {
+      final label = _data?['period_label']?.toString().trim();
+      if (label != null && label.isNotEmpty) return label;
+    }
+    switch (_period) {
+      case 'today':
+        return format(DateTime(today.year, today.month, today.day));
+      case 'week':
+        final start = DateTime(
+          today.year,
+          today.month,
+          today.day,
+        ).subtract(Duration(days: today.weekday - DateTime.monday));
+        return '${format(start)} – ${format(start.add(const Duration(days: 6)))}';
+      case 'month':
+        final start = DateTime(today.year, today.month, 1);
+        final end = DateTime(today.year, today.month + 1, 0);
+        return '${format(start)} – ${format(end)}';
+      case 'all':
+        return 'Semua periode';
+      case 'custom':
+        final start = DateTime.tryParse(_start);
+        final end = DateTime.tryParse(_end);
+        if (start != null && end != null) {
+          return '${format(start)} – ${format(end)}';
+        }
+        if (start != null) return 'Mulai ${format(start)}';
+        if (end != null) return 'Sampai ${format(end)}';
+        return 'Pilih tanggal';
+      default:
+        return 'Periode ini';
+    }
   }
 
   // Tombol ini menampilkan dan membuka pemilih tanggal kustom.
