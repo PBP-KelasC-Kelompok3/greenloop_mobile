@@ -29,6 +29,8 @@ const Color _muted = GreenLoopColors.darkGreen;
 const Color _page = GreenLoopColors.mint;
 const Color _line = Color(0xFFC0CCBB);
 const Color _routeGreen = GreenLoopColors.forest2;
+const String _outsideDepokNote =
+    'Lokasi kurir harus berada di Kota Depok untuk menampilkan posisinya.';
 
 // Mengatur halaman kurir yang ditampilkan di dalam navigasi utama.
 enum CourierPageMode { dashboard, route, recap, profile }
@@ -77,11 +79,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     final courierProfile = widget.authService?.currentUser?.courierProfile;
     _service = api == null
         ? null
-        : CourierService(
-            api,
-            courierProfile,
-            authService: widget.authService,
-          );
+        : CourierService(api, courierProfile, authService: widget.authService);
     if (widget.mode == CourierPageMode.dashboard ||
         widget.mode == CourierPageMode.route) {
       _load();
@@ -105,8 +103,14 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   Future<void> _onRoutePosition(Position position) async {
     if (_service == null || !mounted) return;
     final previous = _lastRoutePosition;
+    final insideDepok = _isInsideDepok(position.latitude, position.longitude);
+    final previousInsideDepok =
+        previous != null &&
+        _isInsideDepok(previous.latitude, previous.longitude);
     _lastRoutePosition = position;
-    setState(() {});
+    setState(() {
+      _locationNote = insideDepok ? null : _outsideDepokNote;
+    });
     final elapsed = _lastRouteFetchAt == null
         ? const Duration(days: 1)
         : DateTime.now().difference(_lastRouteFetchAt!);
@@ -119,6 +123,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
             position.longitude,
           );
     if (previous != null &&
+        previousInsideDepok == insideDepok &&
         (moved <= 150 || elapsed <= const Duration(seconds: 20))) {
       return;
     }
@@ -134,7 +139,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
             _selectedDirectionIndex = null;
           }
           _plan = plan;
-          _locationNote = plan.locationNote;
+          _locationNote =
+              plan.locationNote ?? (insideDepok ? null : _outsideDepokNote);
           _error = null;
         });
       }
@@ -182,13 +188,14 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       if (!mounted) return;
       setState(() {
         _plan = plan;
+        _locationNote = plan.locationNote;
         _loading = false;
       });
       // The role shell rebuilds this page when the courier returns to the
       // Route tab, so the in-memory GPS position from the previous visit is
       // gone. Read it again after the route data is ready to restore distance
       // and proximity verification without requiring a manual map refresh.
-      if (widget.mode == CourierPageMode.route && _hasOpenPickup(plan)) {
+      if (widget.mode == CourierPageMode.route) {
         unawaited(_refreshFromLocation());
       }
     } on ApiException catch (error) {
@@ -212,11 +219,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_refreshingLocation) return;
     if (_service == null) {
       _message('Layanan kurir belum tersedia. Coba buka ulang halaman rute.');
-      return;
-    }
-    final plan = _plan;
-    if (plan != null && !_hasOpenPickup(plan)) {
-      _message('Belum ada pickup aktif yang perlu dihitung ulang.');
       return;
     }
     setState(() => _refreshingLocation = true);
@@ -263,21 +265,26 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           distanceFilter: 150,
         ),
       ).listen(_onRoutePosition);
+      final insideDepok = _isInsideDepok(position.latitude, position.longitude);
       _lastRoutePosition = position;
       _lastRouteFetchAt = DateTime.now();
       if (mounted) {
-        setState(() => _locationNote = null);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          try {
-            _routeMapController.move(
-              LatLng(position.latitude, position.longitude),
-              14,
-            );
-          } catch (_) {
-            // Map controller can still be attaching on the first frame.
-          }
+        setState(() {
+          _locationNote = insideDepok ? null : _outsideDepokNote;
         });
+        if (insideDepok) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            try {
+              _routeMapController.move(
+                LatLng(position.latitude, position.longitude),
+                14,
+              );
+            } catch (_) {
+              // Map controller can still be attaching on the first frame.
+            }
+          });
+        }
       }
 
       final updatedPlan = await _service.fetchPlan(
@@ -287,6 +294,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       if (mounted) {
         setState(() {
           _plan = updatedPlan;
+          _locationNote =
+              updatedPlan.locationNote ??
+              (insideDepok ? null : _outsideDepokNote);
           _error = null;
         });
       }
@@ -300,8 +310,25 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
-  bool _hasOpenPickup(CourierPlan plan) =>
-      plan.targetId != null || plan.stops.any((stop) => !stop.isDone);
+  bool _isInsideDepok(double latitude, double longitude) {
+    final points = _plan?.boundary ?? const <List<double>>[];
+    if (points.length < 3) return false;
+    var inside = false;
+    for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
+      final current = points[i];
+      final previous = points[j];
+      if (current.length < 2 || previous.length < 2) continue;
+      final crosses =
+          (current[1] > longitude) != (previous[1] > longitude) &&
+          latitude <
+              (previous[0] - current[0]) *
+                      (longitude - current[1]) /
+                      (previous[1] - current[1]) +
+                  current[0];
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  }
 
   // Beri jalan pintas ke pengaturan jika izin lokasi ditolak permanen.
   void _showLocationSettingsPrompt() {
@@ -436,10 +463,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
       final cachedPosition = _lastRoutePosition;
       final cachedAt = _lastRouteFetchAt;
-      final position = cachedPosition != null &&
+      final position =
+          cachedPosition != null &&
               cachedAt != null &&
-              DateTime.now().difference(cachedAt) <=
-                  const Duration(seconds: 60)
+              DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
           ? cachedPosition
           : await Geolocator.getCurrentPosition(
               locationSettings: const LocationSettings(

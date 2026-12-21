@@ -423,7 +423,30 @@ extension _CourierRouteSections on _CourierDashboardPageState {
         ),
       );
     }
-    if (plan.origin case final origin? when origin.length >= 2) {
+    final currentPosition = _lastRoutePosition;
+    final origin = plan.origin;
+    if (currentPosition != null &&
+        _isInsideDepok(currentPosition.latitude, currentPosition.longitude)) {
+      markers.add(
+        Marker(
+          point: LatLng(currentPosition.latitude, currentPosition.longitude),
+          width: 24,
+          height: 24,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF4285F4),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [
+                BoxShadow(color: Color(0x44000000), blurRadius: 5),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else if (currentPosition == null &&
+        origin != null &&
+        origin.length >= 2) {
       markers.add(
         Marker(
           point: LatLng(origin[0], origin[1]),
