@@ -501,13 +501,13 @@ class MitraShopService {
     final cleanQuery = query.trim();
     if (cleanQuery.length < 3) return const [];
     final cleanRegion = region.trim();
-    final candidates = <String>[
+    final candidates = <String>{
       if (cleanRegion.isNotEmpty &&
           cleanRegion.toLowerCase() != cleanQuery.toLowerCase())
         '$cleanQuery, $cleanRegion',
       '$cleanQuery, Depok, Jawa Barat',
       cleanQuery,
-    ].toSet();
+    };
 
     try {
       for (final candidate in candidates) {

@@ -9,8 +9,7 @@ import '../../auth/services/auth_service.dart';
 /// Data access for courier routes. The plan and pickup records are always read
 /// from Django; this service does not create demo route stops.
 class CourierService {
-  CourierService(this._api, this._courierProfile, {AuthService? authService})
-    : _authService = authService;
+  CourierService(this._api, this._courierProfile, {this._authService});
 
   final ApiClient _api;
   final CourierProfileData? _courierProfile;
@@ -69,14 +68,15 @@ class CourierService {
       // A role-specific denial can be stale during an approval/session change.
       // Reconcile once, but preserve the endpoint's original explanation even
       // when the profile request itself is unavailable.
-      if (_authService != null) await _recheckSession(_authService!);
+      final authService = _authService;
+      if (authService != null) await _recheckSession(authService);
       return response;
     }
     if (!_isMissingCredentials(response) || _authService == null) {
       return response;
     }
 
-    final session = await _recheckSession(_authService!);
+    final session = await _recheckSession(_authService);
     if (!session.isAuthenticated) {
       final message = switch (session.status) {
         SessionCheckStatus.unauthenticated =>
