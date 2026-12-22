@@ -810,6 +810,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   String _category = 'Semua';
   String _sort = 'popular';
   bool _favoritesOnly = false;
+  final Set<int> _favoriteUpdates = <int>{};
 
   @override
   void initState() {
@@ -878,11 +879,32 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           .showSnackBar(SnackBar(content: Text(value)));
 
   Future<void> _toggleFavorite(ShopProduct product) async {
+    if (_favoriteUpdates.contains(product.id)) return;
+    setState(() => _favoriteUpdates.add(product.id));
     try {
-      await _service.toggleFavorite(product.id);
-      await _load();
+      final response = await _service.toggleFavorite(product.id);
+      if (!mounted) return;
+      final current = _products.indexWhere((item) => item.id == product.id);
+      if (current < 0) return;
+      final favorited =
+          response['is_favorited'] as bool? ??
+          response['favorited'] as bool? ??
+          !product.isFavorited;
+      final count = response['favorite_count'];
+      setState(() {
+        _products[current] = _products[current].copyWith(
+          isFavorited: favorited,
+          favoriteCount: count is num
+              ? count.toInt()
+              : (_products[current].favoriteCount + (favorited ? 1 : -1))
+                    .clamp(0, 1 << 31)
+                    .toInt(),
+        );
+      });
     } catch (e) {
       if (mounted) _message('$e');
+    } finally {
+      if (mounted) setState(() => _favoriteUpdates.remove(product.id));
     }
   }
 
@@ -1612,7 +1634,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     final now = DateTime.now();
     final firstAvailableDate = _firstAvailablePickupDate(now);
     final selectedDate = _pickupDate;
-    final initialDate = selectedDate == null ||
+    final initialDate =
+        selectedDate == null ||
             selectedDate.isBefore(firstAvailableDate) ||
             selectedDate.weekday == DateTime.sunday
         ? firstAvailableDate
@@ -1643,8 +1666,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   DateTime _firstAvailablePickupDate(DateTime now) {
     var date = DateUtils.dateOnly(now);
-    if (date.weekday == DateTime.sunday ||
-        !_isWithinFactoryPickupHours(now)) {
+    if (date.weekday == DateTime.sunday || !_isWithinFactoryPickupHours(now)) {
       date = date.add(const Duration(days: 1));
     }
     while (date.weekday == DateTime.sunday) {
@@ -1691,27 +1713,28 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         DateUtils.isSameDay(_pickupDate, DateTime.now()) &&
         !_isWithinFactoryPickupHours(DateTime.now())) {
       setState(
-        () => _error =
-            'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
+        () => _error = 'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
       );
       return;
     }
     if (_fulfillmentMethod == 'courier') {
       if (_destination == null) {
         setState(
-          () => _error =
-              'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
+          () => _error = 'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
         );
         return;
       }
       if (_address.text.trim().isEmpty) {
         setState(
-          () => _error = 'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
+          () => _error =
+              'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
         );
         return;
       }
       if (_shippingPoint == null) {
-        setState(() => _error = 'Tentukan dan konfirmasi titik alamat di peta.');
+        setState(
+          () => _error = 'Tentukan dan konfirmasi titik alamat di peta.',
+        );
         return;
       }
       if (_selected == null) {
@@ -1796,8 +1819,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       if (mounted) {
         setState(() {
           _error = '$e';
-          _checkoutOutcomeUncertain =
-              e is ApiException && e.statusCode >= 500;
+          _checkoutOutcomeUncertain = e is ApiException && e.statusCode >= 500;
         });
       }
     } finally {
@@ -2005,11 +2027,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                   key: const ValueKey('consumer-delivery-address-picker'),
                   initialPoint: _mapStart,
                   addressToLocate: _mapAddressQuery,
-                  searchLocations: (query) =>
-                      widget.service.searchMapLocations(
-                        query,
-                        region: _destination?.label ?? '',
-                      ),
+                  searchLocations: (query) => widget.service.searchMapLocations(
+                    query,
+                    region: _destination?.label ?? '',
+                  ),
                   onChanged: _onShippingPointChanged,
                 ),
                 if (_shippingPoint != null)
@@ -2264,14 +2285,16 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             Expanded(
               flex: 2,
               child: FilledButton.icon(
-                onPressed: _submitting ||
+                onPressed:
+                    _submitting ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? null
                     : _checkoutOutcomeUncertain
                     ? _checkOrdersBeforeRetry
                     : _submit,
-                icon: _submitting ||
+                icon:
+                    _submitting ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? const SizedBox(
