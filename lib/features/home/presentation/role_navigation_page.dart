@@ -72,6 +72,25 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
   void _selectTabLabel(String label) =>
       _selectTab(_tabs.indexWhere((tab) => tab.label == label));
 
+  void _closeMitraHistory() => setState(() {
+    _showMitraHistory = false;
+    if (_tabs[_selectedIndex].label == 'Jemput') {
+      _selectedIndex = 0;
+    }
+  });
+
+  /// Tombol Kembali Android mengikuti panah kembali di halaman; dari tab lain
+  /// ia ke tab pertama dulu, dan baru dari sana keluar aplikasi.
+  void _handleSystemBack() {
+    if (_showMitraHistory) {
+      _closeMitraHistory();
+    } else if (_showAdminProfile) {
+      setState(() => _showAdminProfile = false);
+    } else {
+      _selectTab(0);
+    }
+  }
+
   Widget _selectedPage() {
     if (_tabRole == GLTabRole.kurir &&
         widget.authService != null &&
@@ -97,12 +116,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
     if (_tabRole == GLTabRole.mitra && _showMitraHistory) {
       return MitraPickupHistoryPage(
         authService: widget.authService,
-        onBack: () => setState(() {
-          _showMitraHistory = false;
-          if (_tabs[_selectedIndex].label == 'Jemput') {
-            _selectedIndex = 0;
-          }
-        }),
+        onBack: _closeMitraHistory,
         onCreatePickup: () => setState(() {
           _showMitraHistory = false;
           _selectedIndex = _tabs.indexWhere((t) => t.label == 'Jemput');
@@ -268,6 +282,17 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       );
     }
 
+    return PopScope(
+      canPop:
+          _selectedIndex == 0 && !_showMitraHistory && !_showAdminProfile,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleSystemBack();
+      },
+      child: _buildTabs(),
+    );
+  }
+
+  Widget _buildTabs() {
     // Ajukan Penjemputan dan Riwayat (halaman Filza) punya tombol kembali
     // sendiri dan tampil tanpa tab bar, seperti di main.
     if (_tabRole == GLTabRole.mitra &&
