@@ -439,46 +439,50 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
 
     setState(() => _saving = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _saving = false;
-            _locationDeniedForever = true;
-          });
-          _showLocationSettingsPrompt();
+      var position = _lastRoutePosition;
+      // Pickup demo tidak perlu verifikasi lokasi.
+      if (!stop.isDemo) {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
         }
-        return;
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.deniedForever) {
+          if (mounted) {
+            setState(() {
+              _saving = false;
+              _locationDeniedForever = true;
+            });
+            _showLocationSettingsPrompt();
+          }
+          return;
+        }
+        if (permission == LocationPermission.denied) {
+          throw Exception(
+            'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
+          );
+        }
+        final cachedPosition = _lastRoutePosition;
+        final cachedAt = _lastRouteFetchAt;
+        position =
+            cachedPosition != null &&
+                cachedAt != null &&
+                DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
+            ? cachedPosition
+            : await Geolocator.getCurrentPosition(
+                locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  timeLimit: Duration(seconds: 25),
+                ),
+              );
       }
-      if (permission == LocationPermission.denied) {
-        throw Exception(
-          'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
-        );
-      }
-      final cachedPosition = _lastRoutePosition;
-      final cachedAt = _lastRouteFetchAt;
-      final position =
-          cachedPosition != null &&
-              cachedAt != null &&
-              DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
-          ? cachedPosition
-          : await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                timeLimit: Duration(seconds: 25),
-              ),
-            );
       final plan = await _service!.finishPickup(
         id: stop.id,
         weightKg: weight.replaceAll(',', '.'),
-        latitude: position.latitude,
-        longitude: position.longitude,
+        latitude: position?.latitude,
+        longitude: position?.longitude,
       );
       if (!mounted) return;
       setState(() {

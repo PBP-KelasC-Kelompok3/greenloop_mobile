@@ -1,0 +1,133 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:greenloop_mobile/core/network/api_client.dart';
+import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
+import 'package:greenloop_mobile/features/auth/services/auth_service.dart';
+import 'package:greenloop_mobile/features/courier/data/courier_service.dart';
+import 'package:greenloop_mobile/features/courier/presentation/courier_page.dart';
+import 'package:greenloop_mobile/features/mitra/data/mitra_pickup_service.dart';
+import 'package:greenloop_mobile/features/mitra/presentation/mitra_edit_pickup_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'courier_test_support.dart';
+import 'test_helpers.dart';
+
+/// Server rute dengan satu pickup yang sudah dimulai; GPS tidak tersedia di tes.
+AuthService _courierAuth({required bool demo, List<http.Request>? requests}) {
+  final plan = jsonDecode(jsonEncode(testCourierPlanJson)) as Map<String, dynamic>;
+  plan['directions'] = const <Map<String, dynamic>>[];
+  final stop = (plan['stops'] as List).first as Map<String, dynamic>;
+  stop['status'] = 'active';
+  stop['isDemo'] = demo;
+  return AuthService(
+    apiClient: ApiClient(
+      client: MockClient((request) async {
+        requests?.add(request);
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({'ok': true, 'csrf_token': 'token', 'plan': plan}),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    ),
+  );
+}
+
+FilledButton _finishButton(WidgetTester tester) => tester.widget<FilledButton>(
+  find.ancestor(
+    of: find.text('Selesai Pikap'),
+    matching: find.bySubtype<FilledButton>(),
+  ),
+);
+
+Future<void> _openRoute(WidgetTester tester, AuthService auth) async {
+  tester.view.physicalSize = const Size(1000, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: CourierDashboardPage(
+        authService: auth,
+        mode: CourierPageMode.route,
+      ),
+    ),
+  );
+  await pumpFrames(tester, count: 12);
+}
+
+void main() {
+  test('penanda demo dibaca dari server dan mati bila tidak dikirim', () {
+    final json = {
+      'user': {'id': 1, 'username': 'mitra02'},
+      'role': 'mitra',
+    };
+    expect(UserProfile.fromJson(json).isDemo, isFalse);
+    expect(UserProfile.fromJson({...json, 'is_demo': true}).isDemo, isTrue);
+    expect(CourierStop.fromJson(const {'id': 1}).isDemo, isFalse);
+  });
+
+  testWidgets('pickup biasa tetap terkunci tanpa verifikasi lokasi', (
+    tester,
+  ) async {
+    await _openRoute(tester, _courierAuth(demo: false));
+    expect(_finishButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('pickup demo bisa diselesaikan tanpa GPS', (tester) async {
+    final requests = <http.Request>[];
+    await _openRoute(tester, _courierAuth(demo: true, requests: requests));
+    expect(find.textContaining('Mode demo'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '9,5');
+    await pumpFrames(tester);
+    _finishButton(tester).onPressed!();
+    await pumpFrames(tester, count: 12);
+
+    final finish = requests.singleWhere((r) => r.url.path.endsWith('/finish/'));
+    expect(finish.bodyFields, {'weight_kg': '9.5'});
+  });
+
+  testWidgets('slot yang sudah lewat hanya terbuka untuk akun demo', (
+    tester,
+  ) async {
+    // Tanggal kemarin membuat semua slot sudah lewat, jam berapa pun tes berjalan.
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    for (final demo in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MitraEditPickupPage(
+            key: ValueKey(demo),
+            isDemo: demo,
+            service: MitraPickupService(_courierAuth(demo: demo)),
+            item: MitraPickupItem(
+              id: 1,
+              wasteType: 'MIXED_ORGANIC',
+              wasteTypeLabel: 'Organik Campuran',
+              estimatedWeight: 10,
+              pickupDate: yesterday,
+              timeSlot: '08:00 - 10:00 WIB',
+              vehicle: 'Motor Box',
+              status: 'PENDING',
+              statusLabel: 'Menunggu',
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester);
+      final slot = tester.widget<InkWell>(
+        find
+            .ancestor(
+              of: find.text('10:00 - 12:00'),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(slot.onTap != null, demo);
+    }
+  });
+}

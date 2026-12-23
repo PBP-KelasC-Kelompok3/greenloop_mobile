@@ -231,12 +231,16 @@ class UserProfile {
   const UserProfile({
     required this.user,
     required this.role,
+    this.isDemo = false,
     this.mitraProfile,
     this.courierProfile,
   });
 
   final UserAccount user;
   final UserRole role;
+
+  /// Akun demo dari server: slot pickup hari ini boleh dipilih kapan saja.
+  final bool isDemo;
   final MitraProfileData? mitraProfile;
   final CourierProfileData? courierProfile;
 
@@ -259,6 +263,7 @@ class UserProfile {
     return UserProfile(
       user: UserAccount.fromJson(userMap),
       role: role,
+      isDemo: json['is_demo'] as bool? ?? false,
       mitraProfile:
           mitraMap != null ? MitraProfileData.fromJson(mitraMap) : null,
       courierProfile:
@@ -269,6 +274,7 @@ class UserProfile {
   Map<String, dynamic> toJson() => {
         'user': user.toJson(),
         'role': role.backendValue,
+        'is_demo': isDemo,
         'mitra_profile': ?mitraProfile?.toJson(),
         'courier_profile': ?courierProfile?.toJson(),
       };
@@ -276,12 +282,14 @@ class UserProfile {
   UserProfile copyWith({
     UserAccount? user,
     UserRole? role,
+    bool? isDemo,
     MitraProfileData? mitraProfile,
     CourierProfileData? courierProfile,
   }) =>
       UserProfile(
         user: user ?? this.user,
         role: role ?? this.role,
+        isDemo: isDemo ?? this.isDemo,
         mitraProfile: mitraProfile ?? this.mitraProfile,
         courierProfile: courierProfile ?? this.courierProfile,
       );

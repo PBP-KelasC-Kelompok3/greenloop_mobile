@@ -65,6 +65,23 @@ Suggested walkthrough:
 
 For the courier walkthrough, prepare assigned pickups in the development database beforehand. Do not use production data for the demo.
 
+## Show the full pickup flow at any time
+
+Normally a courier can only start and finish a pickup inside its booked slot, and only within 100 m of the mitra. Demo mode lifts those rules for named accounts only. Every other account keeps the normal rules.
+
+1. Before `runserver`, list one mitra and one courier. The names below come from `python manage.py seed_initial_data`:
+
+   ```powershell
+   $env:DEMO_ACCOUNTS = 'mitra02,kurir02'
+   ```
+
+2. Sign in as the mitra and book a pickup for **today**. Every slot is open, even ones that have passed.
+3. Sign in as the admin and approve it. It is assigned to the demo courier, who must be approved and on duty.
+4. Sign in as the courier, start the pickup, enter a weight, and finish it. GPS is not checked, and the screen says "Mode demo".
+5. Sign in as the mitra again to show the new points.
+
+You can repeat the flow as often as you like. Demo couriers never receive pickups from other mitras while the setting is on. Finished demo pickups still award real points and count in Live Impact. Leave `DEMO_ACCOUNTS` empty to turn demo mode off.
+
 ## Test scope note
 
 The Flutter Phase 2 integration tests use a mocked HTTP client. They check UI and service behavior against scripted responses; they are not live Django end-to-end tests. `api_client_test.dart` also uses a local HTTP server for client transport checks, but that server does not run Django.

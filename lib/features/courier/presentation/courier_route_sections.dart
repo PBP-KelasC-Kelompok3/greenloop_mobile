@@ -907,7 +907,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     final weightController = _weightInputFor(stop);
     final distance = _distanceToStop(stop);
     final canStart = !_saving && !stop.isActive;
-    final canFinish = stop.isActive && distance != null && distance <= 100;
+    final canFinish =
+        stop.isActive &&
+        (stop.isDemo || (distance != null && distance <= 100));
     const finishLabel = 'Selesai Pikap';
 
     return Container(
@@ -1019,7 +1021,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             ),
             const SizedBox(height: 8),
             Text(
-              distance == null
+              stop.isDemo
+                  ? 'Mode demo: pickup bisa diselesaikan tanpa verifikasi lokasi.'
+                  : distance == null
                   ? 'Aktifkan lokasi agar kedatangan di lokasi mitra bisa diverifikasi.'
                   : 'Selesaikan pickup setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
               style: const TextStyle(color: _ink, fontSize: 12, height: 1.4),

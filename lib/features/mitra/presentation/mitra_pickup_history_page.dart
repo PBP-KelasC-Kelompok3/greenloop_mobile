@@ -126,6 +126,9 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
         builder: (_) => MitraEditPickupPage(
           item: item,
           service: _pickupService,
+          isDemo:
+              (widget.authService ?? defaultAuthService).currentUser?.isDemo ??
+              false,
         ),
       ),
     );
