@@ -35,6 +35,7 @@ class UserAccount {
     required this.email,
     this.firstName = '',
     this.lastName = '',
+    this.dateJoined,
   });
 
   final int id;
@@ -42,6 +43,9 @@ class UserAccount {
   final String email;
   final String firstName;
   final String lastName;
+
+  /// Null when the backend does not send `date_joined`.
+  final DateTime? dateJoined;
 
   String get displayName {
     final full = '$firstName $lastName'.trim();
@@ -54,6 +58,8 @@ class UserAccount {
         email: json['email'] as String? ?? '',
         firstName: json['first_name'] as String? ?? '',
         lastName: json['last_name'] as String? ?? '',
+        dateJoined:
+            DateTime.tryParse('${json['date_joined'] ?? ''}')?.toLocal(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +68,7 @@ class UserAccount {
         'email': email,
         'first_name': firstName,
         'last_name': lastName,
+        'date_joined': ?dateJoined?.toUtc().toIso8601String(),
       };
 
   UserAccount copyWith({
@@ -70,6 +77,7 @@ class UserAccount {
     String? email,
     String? firstName,
     String? lastName,
+    DateTime? dateJoined,
   }) =>
       UserAccount(
         id: id ?? this.id,
@@ -77,6 +85,7 @@ class UserAccount {
         email: email ?? this.email,
         firstName: firstName ?? this.firstName,
         lastName: lastName ?? this.lastName,
+        dateJoined: dateJoined ?? this.dateJoined,
       );
 }
 

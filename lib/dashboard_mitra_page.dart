@@ -7,6 +7,28 @@ import 'features/mitra/data/mitra_pickup_service.dart';
 import 'features/waste_reward/data/reward_service.dart';
 import 'shared/theme/greenloop_theme.dart';
 
+/// Berat aktual pickup selesai per minggu kalender (Senin–Minggu) selama
+/// 8 minggu terakhir. Indeks 7 adalah minggu ini, indeks 0 tujuh minggu lalu.
+List<double> weeklyPickupWeights(
+  Iterable<MitraPickupItem> pickups,
+  DateTime now,
+) {
+  // Tanggal UTC menjaga selisih hari tetap bulat di zona waktu mana pun.
+  DateTime mondayOf(DateTime date) =>
+      DateTime.utc(date.year, date.month, date.day - (date.weekday - 1));
+
+  final weights = List<double>.filled(8, 0);
+  final currentMonday = mondayOf(now);
+  for (final pickup in pickups) {
+    final weight = pickup.actualWeight;
+    if (pickup.status != 'COMPLETED' || weight == null) continue;
+    final weeksAgo =
+        currentMonday.difference(mondayOf(pickup.pickupDate)).inDays ~/ 7;
+    if (weeksAgo >= 0 && weeksAgo < 8) weights[7 - weeksAgo] += weight;
+  }
+  return weights;
+}
+
 class DashboardMitraPage extends StatefulWidget {
   const DashboardMitraPage({
     this.authService,
@@ -85,16 +107,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
           final latest = pickups.reduce((a, b) => a.id >= b.id ? a : b);
           latestPickup = MitraActivePickup.fromHistory(latest);
         }
-        final today = DateUtils.dateOnly(DateTime.now());
-        final monday = today.subtract(Duration(days: today.weekday - DateTime.monday));
-        for (final pickup in pickups) {
-          if (pickup.status != 'COMPLETED' || pickup.actualWeight == null) continue;
-          final date = DateUtils.dateOnly(pickup.pickupDate);
-          final daysSinceCurrentWeek = monday.difference(date).inDays;
-          if (daysSinceCurrentWeek < 0) continue;
-          final weeksAgo = (daysSinceCurrentWeek ~/ 7) + 1;
-          if (weeksAgo <= 8) weeklyWeights[8 - weeksAgo] += pickup.actualWeight!;
-        }
+        weeklyWeights = weeklyPickupWeights(pickups, DateTime.now());
       } catch (_) {
         // Keep dashboard data usable if the pickup-history request fails.
       }
@@ -949,7 +962,7 @@ class _ActivePickupCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
+                  '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot.replaceAll(' WIB', '')} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
                   style: const TextStyle(
                     color: GreenLoopColors.muted,
                     fontSize: 11,

@@ -54,4 +54,42 @@ void main() {
     expect(find.text('Cari nama mitra'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('kartu rekap menampilkan data timbangan dari API', (
+    tester,
+  ) async {
+    final service = FakeCourierService(
+      recapData: {
+        'ok': true,
+        'summary': {'total_kg': 15.0, 'count': 1, 'points': 75},
+        'period_label': 'Bulan ini',
+        'filters': {'period': 'month'},
+        // Bentuk item sama dengan _weight_item di courier/api_views.py.
+        'items': [
+          {
+            'id': 1,
+            'partner_name': 'Kafe Uji',
+            'collected_at': '2026-12-09',
+            'weight_kg': 15.0,
+            'notes': 'Pikap GL-0001',
+            'points': 75,
+          },
+        ],
+        'pagination': {'pages': 1},
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: CourierRecapPage(service: service)),
+    );
+    await pumpFrames(tester);
+
+    expect(find.text('Kafe Uji'), findsOneWidget);
+    expect(find.text('09-12-2026'), findsOneWidget);
+    expect(find.text('15.0 kg aktual'), findsOneWidget);
+    expect(find.text('75 poin'), findsOneWidget);
+    expect(find.text('Catatan: Pikap GL-0001'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
+    expect(find.textContaining('null'), findsNothing);
+  });
 }
