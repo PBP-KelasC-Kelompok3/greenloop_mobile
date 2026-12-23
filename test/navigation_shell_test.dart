@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:greenloop_mobile/core/widgets/gl_components.dart';
+import 'package:greenloop_mobile/features/mitra/presentation/mitra_pickup_history_page.dart';
+import 'package:greenloop_mobile/dashboard_mitra_page.dart';
 import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
 import 'package:greenloop_mobile/features/courier/presentation/courier_page.dart';
 import 'package:greenloop_mobile/features/home/presentation/demo_login.dart';
@@ -106,6 +108,41 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(exits, hasLength(1));
+  });
+
+  testWidgets('tab bar Mitra tetap tampil di Jemput dan Riwayat', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: GreenLoopTheme.light,
+      home: const RoleNavigationPage(role: UserRole.mitra),
+    ));
+    GLTabBar tabBar() => tester.widget<GLTabBar>(find.byType(GLTabBar));
+    final jemput = glTabsByRole[GLTabRole.mitra]!
+        .indexWhere((tab) => tab.label == 'Jemput');
+
+    tabBar().onTap(jemput);
+    await tester.pump();
+    expect(find.byType(MitraPickupPage), findsOneWidget);
+    expect(tabBar().currentIndex, jemput);
+    // Form dan tombol kirimnya berhenti tepat di atas tab bar.
+    expect(
+      tester.getBottomLeft(find.byType(MitraPickupPage)).dy,
+      tester.getTopLeft(find.byType(GLTabBar)).dy,
+    );
+
+    tabBar().onTap(0);
+    await tester.pump();
+    tester
+        .widget<DashboardMitraPage>(find.byType(DashboardMitraPage))
+        .onShowHistory!();
+    await tester.pump();
+    expect(find.byType(MitraPickupHistoryPage), findsOneWidget);
+
+    tabBar().onTap(jemput);
+    await tester.pump();
+    expect(find.byType(MitraPickupHistoryPage), findsNothing);
+    expect(find.byType(MitraPickupPage), findsOneWidget);
   });
 
   test('format angka dummy', () {

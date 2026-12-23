@@ -66,6 +66,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   void _selectTab(int index) => setState(() {
     _selectedIndex = index;
+    _showMitraHistory = false;
     _showAdminProfile = false;
   });
 
@@ -112,7 +113,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       );
     }
 
-    // Riwayat penjemputan Mitra (halaman Filza) tampil penuh tanpa tab bar.
+    // Riwayat penjemputan Mitra (halaman Filza) menggantikan isi tab aktif.
     if (_tabRole == GLTabRole.mitra && _showMitraHistory) {
       return MitraPickupHistoryPage(
         authService: widget.authService,
@@ -293,31 +294,6 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
   }
 
   Widget _buildTabs() {
-    // Ajukan Penjemputan dan Riwayat (halaman Filza) punya tombol kembali
-    // sendiri dan tampil tanpa tab bar, seperti di main.
-    if (_tabRole == GLTabRole.mitra &&
-        (_showMitraHistory || _tabs[_selectedIndex].label == 'Jemput')) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final page = _selectedPage();
-          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
-            return page;
-          }
-          return ColoredBox(
-            color: GreenLoopColors.background,
-            child: SizedBox.expand(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: page,
-                ),
-              ),
-            ),
-          );
-        },
-      );
-    }
     if (_tabRole == GLTabRole.kurir &&
         widget.authService != null &&
         widget.authService?.currentUser?.courierProfile?.isApproved != true) {
