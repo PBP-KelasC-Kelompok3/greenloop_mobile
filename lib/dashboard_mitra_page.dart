@@ -1030,100 +1030,98 @@ class _DashboardPickupProgress extends StatelessWidget {
         color: const Color(0xFFF5F8F3),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: SizedBox(
-        height: 43,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final lineInset = constraints.maxWidth / 8 + 10;
-            return Stack(
-              children: [
-                Positioned(
-                  left: lineInset,
-                  right: lineInset,
-                  top: 9,
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < labels.length - 1; index++)
-                        Expanded(
-                          child: Container(
-                            height: 2,
-                            color: index < completed
-                                ? GreenLoopColors.circleGreen
-                                : GreenLoopColors.border,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      // Tinggi mengikuti label: di ponsel teks minimal 12 px dan bisa dua baris.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final lineInset = constraints.maxWidth / 8 + 10;
+          return Stack(
+            children: [
+              Positioned(
+                left: lineInset,
+                right: lineInset,
+                top: 9,
+                child: Row(
                   children: [
-                    for (var index = 0; index < labels.length; index++)
+                    for (var index = 0; index < labels.length - 1; index++)
                       Expanded(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: _stopped && index == 0
-                                    ? GreenLoopColors.red100
-                                    : index < completed
-                                    ? GreenLoopColors.circleGreen
-                                    : index == completed && !_stopped
-                                    ? const Color(0xFFDCEFE0)
-                                    : Colors.white,
-                                border: index == completed && !_stopped
-                                    ? Border.all(
-                                        color: GreenLoopColors.circleGreen,
-                                        width: 1.4,
-                                      )
-                                    : null,
-                              ),
-                              child: Icon(
-                                _stopped && index == 0
-                                    ? Icons.close
-                                    : index < completed
-                                    ? Icons.check
-                                    : icons[index],
-                                size: 11,
-                                color: _stopped && index == 0
-                                    ? GreenLoopColors.red
-                                    : index < completed
-                                    ? Colors.white
-                                    : index == completed
-                                    ? GreenLoopColors.circleGreen
-                                    : GreenLoopColors.muted,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              labels[index],
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: TextStyle(
-                                fontSize: 7,
-                                height: 1.15,
-                                fontWeight: index == completed && !_stopped
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: index < completed
-                                    ? GreenLoopColors.forest2
-                                    : index == completed && !_stopped
-                                    ? GreenLoopColors.circleGreen
-                                    : GreenLoopColors.muted,
-                              ),
-                            ),
-                          ],
+                        child: Container(
+                          height: 2,
+                          color: index < completed
+                              ? GreenLoopColors.circleGreen
+                              : GreenLoopColors.border,
                         ),
                       ),
                   ],
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var index = 0; index < labels.length; index++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _stopped && index == 0
+                                  ? GreenLoopColors.red100
+                                  : index < completed
+                                  ? GreenLoopColors.circleGreen
+                                  : index == completed && !_stopped
+                                  ? const Color(0xFFDCEFE0)
+                                  : Colors.white,
+                              border: index == completed && !_stopped
+                                  ? Border.all(
+                                      color: GreenLoopColors.circleGreen,
+                                      width: 1.4,
+                                    )
+                                  : null,
+                            ),
+                            child: Icon(
+                              _stopped && index == 0
+                                  ? Icons.close
+                                  : index < completed
+                                  ? Icons.check
+                                  : icons[index],
+                              size: 11,
+                              color: _stopped && index == 0
+                                  ? GreenLoopColors.red
+                                  : index < completed
+                                  ? Colors.white
+                                  : index == completed
+                                  ? GreenLoopColors.circleGreen
+                                  : GreenLoopColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            labels[index],
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: TextStyle(
+                              fontSize: 7,
+                              height: 1.15,
+                              fontWeight: index == completed && !_stopped
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: index < completed
+                                  ? GreenLoopColors.forest2
+                                  : index == completed && !_stopped
+                                  ? GreenLoopColors.circleGreen
+                                  : GreenLoopColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
