@@ -112,6 +112,26 @@ class RewardMembership {
       : RewardMembership.fromBalance(lifetimePoints);
 }
 
+/// Benefit satu level dari server: syarat total poin dan tarif poin per kg.
+class RewardTierBenefit {
+  const RewardTierBenefit({
+    required this.tier,
+    required this.threshold,
+    required this.pointsPerKg,
+  });
+
+  final String tier;
+  final int threshold;
+  final int pointsPerKg;
+
+  factory RewardTierBenefit.fromJson(Map<String, dynamic> json) =>
+      RewardTierBenefit(
+        tier: json['tier'] as String? ?? 'Bronze',
+        threshold: _int(json['threshold']),
+        pointsPerKg: _int(json['points_per_kg'], 5),
+      );
+}
+
 class RewardVoucherOffer {
   const RewardVoucherOffer({
     required this.id,
@@ -124,6 +144,8 @@ class RewardVoucherOffer {
     required this.validDays,
     required this.canRedeem,
     this.minimumSubtotal = 0,
+    this.minTier = 'Bronze',
+    this.tierLocked = false,
   });
 
   final int id;
@@ -140,6 +162,19 @@ class RewardVoucherOffer {
 
   /// Minimal belanja (Rp) agar voucher bisa dipakai saat checkout; 0 = tanpa.
   final int minimumSubtotal;
+
+  /// Level minimal Mitra untuk menukar; `Bronze` = semua level.
+  final String minTier;
+
+  /// true bila level Mitra belum mencapai [minTier].
+  final bool tierLocked;
+
+  /// null bila voucher terbuka untuk semua level.
+  String? get tierLabel => switch (minTier) {
+    'Bronze' => null,
+    'Platinum' => 'Khusus Platinum',
+    _ => '$minTier ke atas',
+  };
 
   bool get isWholesale => kind == 'wholesale';
 
@@ -161,6 +196,8 @@ class RewardVoucherOffer {
         validDays: _int(json['valid_days'], 30),
         canRedeem: json['can_redeem'] as bool? ?? false,
         minimumSubtotal: _int(json['minimum_subtotal']),
+        minTier: json['min_tier'] as String? ?? 'Bronze',
+        tierLocked: json['tier_locked'] as bool? ?? false,
       );
 }
 
@@ -276,6 +313,7 @@ class RewardSummary {
     required this.vouchers,
     required this.ownedVouchers,
     required this.transactions,
+    this.tierBenefits = const [],
     this.transactionsCount,
     this.transactionsNextPage,
   });
@@ -284,7 +322,11 @@ class RewardSummary {
 
   /// Total poin yang pernah didapat; tidak berkurang saat voucher ditukar.
   final int lifetimePoints;
+  /// Tarif poin per kilogram untuk level Mitra saat ini.
   final int pointsPerKg;
+
+  /// Benefit semua level; kosong bila server belum mengirimnya.
+  final List<RewardTierBenefit> tierBenefits;
   final RewardMembership membership;
   final List<RewardVoucherOffer> vouchers;
   final List<OwnedRewardVoucher> ownedVouchers;
@@ -308,6 +350,7 @@ class RewardSummary {
     balance: balance ?? this.balance,
     lifetimePoints: lifetimePoints ?? this.lifetimePoints,
     pointsPerKg: pointsPerKg,
+    tierBenefits: tierBenefits,
     membership: membership ?? this.membership,
     vouchers: vouchers,
     ownedVouchers: ownedVouchers ?? this.ownedVouchers,
@@ -336,6 +379,9 @@ class RewardSummary {
       balance: balance,
       lifetimePoints: lifetimePoints,
       pointsPerKg: _int(json['points_per_kg'], 5),
+      tierBenefits: _list(json['tier_benefits'])
+          .map(RewardTierBenefit.fromJson)
+          .toList(),
       // Server sudah menghitung level dari total poin kumulatif; hitung lokal
       // (dari total poin, bukan saldo) hanya bila server belum mengirimnya.
       membership: RewardMembership.from(json['membership'], lifetimePoints),
