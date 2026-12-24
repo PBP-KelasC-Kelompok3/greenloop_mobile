@@ -254,6 +254,26 @@ void main() {
       );
     });
 
+    test('sends the session cookie when the address has a query', () async {
+      final origin = Uri.parse('https://api.greenloop.test');
+      final store = MemorySessionCookieStore();
+      await store.write(origin, SessionCookieName.sessionId, 'saved-session');
+      final cookies = <String?>[];
+      final client = ApiClient(
+        baseUrl: origin.toString(),
+        cookieStore: store,
+        client: MockClient((request) async {
+          cookies.add(request.headers['cookie']);
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await client.get('/api/courier/profile/');
+      await client.get('/api/courier/history/?filter=all');
+
+      expect(cookies, ['sessionid=saved-session', 'sessionid=saved-session']);
+    });
+
     test('does not send the saved cookie to a different origin', () async {
       final store = MemorySessionCookieStore();
       final origin = Uri.parse('https://api.greenloop.test');
