@@ -238,15 +238,17 @@ class CourierService {
   Future<CourierPlan> finishPickup({
     required int id,
     required String weightKg,
-    required double latitude,
-    required double longitude,
+    double? latitude,
+    double? longitude,
   }) async {
     final response = await _api.postForm(
       '/api/courier/route/$id/finish/',
       fields: {
         'weight_kg': weightKg,
-        'lat': latitude.toString(),
-        'lng': longitude.toString(),
+        if (latitude != null && longitude != null) ...{
+          'lat': latitude.toString(),
+          'lng': longitude.toString(),
+        },
       },
     );
     return _planFromResponse(response, dutyOverride: _dutyOverride);
@@ -446,6 +448,7 @@ class CourierStop {
     this.photoUrl,
     this.latitude,
     this.longitude,
+    this.isDemo = false,
   });
 
   final int id;
@@ -461,6 +464,9 @@ class CourierStop {
   final String? photoUrl;
   final double? latitude;
   final double? longitude;
+
+  /// Pickup demo bisa diselesaikan tanpa verifikasi lokasi.
+  final bool isDemo;
 
   bool get isDone => status == 'done';
   bool get isActive => status == 'active';
@@ -480,6 +486,7 @@ class CourierStop {
     photoUrl: _asNullableString(json['photoUrl']),
     latitude: json['lat'] == null ? null : _asDouble(json['lat']),
     longitude: json['lng'] == null ? null : _asDouble(json['lng']),
+    isDemo: json['isDemo'] as bool? ?? false,
   );
 }
 

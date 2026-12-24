@@ -59,6 +59,9 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     );
   }
 
+  bool get _isDemo =>
+      (widget.authService ?? defaultAuthService).currentUser?.isDemo ?? false;
+
   double get _weight => double.tryParse(_weightController.text) ?? 0;
   String get _recommendedVehicle => _weight <= 20 ? 'Motor Box' : 'Pickup Bak';
   @override
@@ -72,7 +75,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     var initialDate = _date ?? today;
-    if (initialDate.weekday == DateTime.sunday) {
+    if (!_isDemo && initialDate.weekday == DateTime.sunday) {
       initialDate = initialDate.add(const Duration(days: 1));
     }
     final selected = await showDatePicker(
@@ -80,7 +83,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
       initialDate: initialDate,
       firstDate: today,
       lastDate: DateTime(now.year + 1),
-      selectableDayPredicate: (day) => day.weekday != DateTime.sunday,
+      selectableDayPredicate: (day) =>
+          _isDemo || day.weekday != DateTime.sunday,
       helpText: 'Pilih tanggal penjemputan',
     );
     if (selected == null) return;
@@ -91,6 +95,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   }
 
   bool _isSlotAvailable(DateTime date, String slot) {
+    // Pemilih tanggal sudah menolak hari yang lewat.
+    if (_isDemo) return true;
     final parts = slot.substring(0, 5).split(':');
     final startsAt = DateTime(
       date.year,
