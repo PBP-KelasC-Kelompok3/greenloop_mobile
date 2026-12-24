@@ -630,93 +630,91 @@ class _PickupProgress extends StatelessWidget {
       Icons.task_alt_rounded,
     ];
     final completedSteps = _completedSteps;
-    return SizedBox(
-      height: 43,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final lineInset = constraints.maxWidth / 8 + 10.5;
-          return Stack(
-            children: [
-              Positioned(
-                left: lineInset,
-                right: lineInset,
-                top: 11.5,
-                child: Row(
-                  children: [
-                    for (var index = 0; index < labels.length - 1; index++)
-                      Expanded(
-                        child: Container(
-                          height: 2,
-                          color: index < completedSteps
-                              ? GreenLoopColors.circleGreen
-                              : const Color(0xFFE3EAE2),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    // Tinggi mengikuti label: di ponsel teks minimal 12 px dan bisa dua baris.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final lineInset = constraints.maxWidth / 8 + 10.5;
+        return Stack(
+          children: [
+            Positioned(
+              left: lineInset,
+              right: lineInset,
+              top: 11.5,
+              child: Row(
                 children: [
-                  for (var index = 0; index < labels.length; index++)
+                  for (var index = 0; index < labels.length - 1; index++)
                     Expanded(
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 25,
-                            height: 25,
-                            decoration: BoxDecoration(
-                              color: _isStopped && index == 0
-                                  ? GreenLoopColors.red100
-                                  : index < completedSteps
-                                  ? GreenLoopColors.circleGreen
-                                  : index == completedSteps && !_isStopped
-                                  ? const Color(0xFFDCEFE0)
-                                  : const Color(0xFFF0F3EF),
-                              borderRadius: BorderRadius.circular(9),
-                              border: index == completedSteps && !_isStopped
-                                  ? Border.all(
-                                      color: GreenLoopColors.circleGreen,
-                                      width: 1.5,
-                                    )
-                                  : null,
-                            ),
-                            child: _PickupStatusIcon(
-                              icon: _isStopped && index == 0
-                                  ? Icons.close_rounded
-                                  : icons[index],
-                              active: index == completedSteps && !_isStopped,
-                              stopped: _isStopped && index == 0,
-                              completed: index < completedSteps,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            labels[index],
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: TextStyle(
-                              fontSize: 7,
-                              height: 1.15,
-                              fontWeight: index == completedSteps && !_isStopped
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: index < completedSteps
-                                  ? GreenLoopColors.forest2
-                                  : index == completedSteps && !_isStopped
-                                  ? GreenLoopColors.circleGreen
-                                  : GreenLoopColors.muted,
-                            ),
-                          ),
-                        ],
+                      child: Container(
+                        height: 2,
+                        color: index < completedSteps
+                            ? GreenLoopColors.circleGreen
+                            : const Color(0xFFE3EAE2),
                       ),
                     ),
                 ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var index = 0; index < labels.length; index++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 25,
+                          height: 25,
+                          decoration: BoxDecoration(
+                            color: _isStopped && index == 0
+                                ? GreenLoopColors.red100
+                                : index < completedSteps
+                                ? GreenLoopColors.circleGreen
+                                : index == completedSteps && !_isStopped
+                                ? const Color(0xFFDCEFE0)
+                                : const Color(0xFFF0F3EF),
+                            borderRadius: BorderRadius.circular(9),
+                            border: index == completedSteps && !_isStopped
+                                ? Border.all(
+                                    color: GreenLoopColors.circleGreen,
+                                    width: 1.5,
+                                  )
+                                : null,
+                          ),
+                          child: _PickupStatusIcon(
+                            icon: _isStopped && index == 0
+                                ? Icons.close_rounded
+                                : icons[index],
+                            active: index == completedSteps && !_isStopped,
+                            stopped: _isStopped && index == 0,
+                            completed: index < completedSteps,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          labels[index],
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: 7,
+                            height: 1.15,
+                            fontWeight: index == completedSteps && !_isStopped
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: index < completedSteps
+                                ? GreenLoopColors.forest2
+                                : index == completedSteps && !_isStopped
+                                ? GreenLoopColors.circleGreen
+                                : GreenLoopColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -850,12 +850,10 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       decoration: BoxDecoration(
         color: active ? const Color(0xFFEAF5EC) : Colors.white,
         borderRadius: BorderRadius.circular(13),
-        border: Border(
-          bottom: BorderSide(color: const Color(0xFFE8F0E8)),
-          left: active
-              ? const BorderSide(color: _accent, width: 3)
-              : BorderSide.none,
-        ),
+        // Satu warna saja: Flutter menolak borderRadius pada border beda warna.
+        border: active
+            ? const Border(left: BorderSide(color: _accent, width: 3))
+            : const Border(bottom: BorderSide(color: Color(0xFFE8F0E8))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

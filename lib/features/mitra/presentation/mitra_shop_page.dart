@@ -188,30 +188,69 @@ class _MitraShopPageState extends State<MitraShopPage> {
               message: 'Pilih jenis sabun lain atau lihat semua produk.',
             )
           else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: visibleProducts.length,
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 250,
-                mainAxisExtent: 220,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-              ),
-              itemBuilder: (context, index) {
-                final product = visibleProducts[index];
-                return _ProductCard(
-                  product: product,
-                  adding: _adding == product.id,
-                  onAdd: () => _add(product),
-                );
-              },
+            _ProductGrid(
+              products: visibleProducts,
+              adding: _adding,
+              onAdd: _add,
             ),
         ],
       ),
     ),
   );
   }
+}
+
+/// Kartu dalam satu baris sama tinggi dan mengikuti isinya, sehingga nama dua
+/// baris atau ukuran teks sistem yang besar tidak memotong tombol keranjang.
+class _ProductGrid extends StatelessWidget {
+  const _ProductGrid({
+    required this.products,
+    required this.adding,
+    required this.onAdd,
+  });
+
+  static const _maxCardWidth = 250.0;
+  static const _spacing = 10.0;
+
+  final List<ShopProduct> products;
+  final int? adding;
+  final ValueChanged<ShopProduct> onAdd;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = (constraints.maxWidth / (_maxCardWidth + _spacing))
+          .ceil();
+      return Column(
+        children: [
+          for (var start = 0; start < products.length; start += columns) ...[
+            if (start > 0) const SizedBox(height: _spacing),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var column = 0; column < columns; column++) ...[
+                    if (column > 0) const SizedBox(width: _spacing),
+                    Expanded(
+                      child: start + column < products.length
+                          ? _card(products[start + column])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _card(ShopProduct product) => _ProductCard(
+    product: product,
+    adding: adding == product.id,
+    onAdd: () => onAdd(product),
+  );
 }
 
 class _ProductCard extends StatelessWidget {
@@ -245,86 +284,89 @@ class _ProductCard extends StatelessWidget {
           )
         else
           const _ProductImagePlaceholder(),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (product.category.isNotEmpty) ...[
-                const SizedBox(height: 3),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  product.category,
-                  maxLines: 1,
+                  product.name,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 10,
-                    color: GreenLoopColors.muted,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _rupiah(product.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: GreenLoopColors.forest2,
-                      ),
-                    ),
-                  ),
+                if (product.category.isNotEmpty) ...[
+                  const SizedBox(height: 3),
                   Text(
-                    'Stok ${product.stock}',
-                    style: TextStyle(
+                    product.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
                       fontSize: 10,
-                      color: product.stock > 0
-                          ? GreenLoopColors.muted
-                          : Colors.red.shade700,
+                      color: GreenLoopColors.muted,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: product.stock < 1 || adding ? null : onAdd,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: adding
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add_shopping_cart, size: 15),
-                  label: Text(
-                    product.stock < 1 ? 'Stok habis' : 'Tambah ke keranjang',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _rupiah(product.price),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: GreenLoopColors.forest2,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Stok ${product.stock}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: product.stock > 0
+                            ? GreenLoopColors.muted
+                            : Colors.red.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: product.stock < 1 || adding ? null : onAdd,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: adding
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add_shopping_cart, size: 15),
+                    label: Text(
+                      product.stock < 1 ? 'Stok habis' : 'Tambah ke keranjang',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
