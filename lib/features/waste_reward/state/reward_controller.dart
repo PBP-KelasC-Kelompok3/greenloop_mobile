@@ -200,13 +200,14 @@ class RewardController extends ChangeNotifier {
     _notify();
   }
 
-  /// Tombol "Tukar" aktif: data ada, online, tidak sedang menukar, dan poin
-  /// cukup.
+  /// Tombol "Tukar" aktif: data ada, online, tidak sedang menukar, level
+  /// memenuhi syarat, dan poin cukup.
   bool canRedeem(RewardVoucherOffer voucher) {
     final summary = _summary;
     return summary != null &&
         !_offline &&
         !isRedeeming &&
+        !voucher.tierLocked &&
         summary.balance >= voucher.pointsCost;
   }
 

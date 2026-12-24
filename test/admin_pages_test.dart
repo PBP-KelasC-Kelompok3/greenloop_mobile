@@ -282,6 +282,7 @@ void main() {
           'code': createdPayload!['code'],
           'title': createdPayload!['title'],
           'kind': createdPayload!['kind'],
+          'min_tier': createdPayload!['min_tier'],
           'value_label': createdPayload!['value_label'],
           'points_cost': createdPayload!['points_cost'],
           'description': createdPayload!['description'],
@@ -329,6 +330,10 @@ void main() {
     await enterField('Judul Voucher', 'Diskon Rp50.000');
     await enterField('Nilai (label)', 'Rp50.000');
     await enterField('Biaya Poin Mitra', '900');
+    await tester.ensureVisible(find.text('Gold+'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gold+'));
+    await tester.pump();
     await tester.tap(find.text('Simpan Voucher'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsNothing);
@@ -336,9 +341,10 @@ void main() {
     expect(createdPayload, containsPair('code', 'diskon-50k'));
     expect(createdPayload, containsPair('value_label', 'Rp50.000'));
     expect(createdPayload, containsPair('points_cost', 900));
+    expect(createdPayload, containsPair('min_tier', 'Gold'));
 
     expect(find.text('5 aktif · 1 diarsipkan'), findsOneWidget);
     expect(find.text('Diskon Rp50.000'), findsOneWidget);
-    expect(find.text('Diskon · Khusus Mitra · 900 poin · 30 hari'), findsOneWidget);
+    expect(find.text('Diskon · Khusus Mitra · Level Gold+ · 900 poin · 30 hari'), findsOneWidget);
   });
 }

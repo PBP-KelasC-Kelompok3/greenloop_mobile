@@ -442,6 +442,7 @@ class CourierStop {
     required this.slot,
     required this.estimatedKg,
     required this.actualKg,
+    this.pointsPerKg = 5,
     required this.vehicle,
     required this.status,
     required this.photoNote,
@@ -458,6 +459,10 @@ class CourierStop {
   final String slot;
   final double estimatedKg;
   final double? actualKg;
+
+  /// Tarif poin per kilogram sesuai level Mitra di titik ini.
+  final int pointsPerKg;
+
   final String vehicle;
   final String status;
   final String photoNote;
@@ -480,6 +485,7 @@ class CourierStop {
     slot: _asString(json['slot']),
     estimatedKg: _asDouble(json['estKg']),
     actualKg: json['actualKg'] == null ? null : _asDouble(json['actualKg']),
+    pointsPerKg: _asNullableInt(json['pointsPerKg']) ?? 5,
     vehicle: _asString(json['vehicle']),
     status: _asString(json['status'], fallback: 'next'),
     photoNote: _asString(json['photoNote']),

@@ -39,8 +39,14 @@ class VoucherOfferCard extends StatelessWidget {
         width: width ?? 170,
         // Bentuk tiket (digambar sendiri): potongan setengah lingkaran di
         // batas bagian atas dan tombol tukar.
-        decoration: const ShapeDecoration(
-          color: Colors.white,
+        // Warna bagian atas mengisi seluruh kartu, jadi kartu yang ditinggikan
+        // mengikuti tetangganya tidak punya celah di atas garis putus-putus.
+        decoration: ShapeDecoration(
+          color: premium ? GreenLoopColors.green900 : GreenLoopColors.green100,
+          shape: const TicketShapeBorder(notchFromBottom: _footerHeight),
+        ),
+        // Garis tepi di depan supaya tidak tertutup bagian bawah yang putih.
+        foregroundDecoration: const ShapeDecoration(
           shape: TicketShapeBorder(
             notchFromBottom: _footerHeight,
             side: BorderSide(color: GreenLoopColors.cardBorder),
@@ -51,10 +57,7 @@ class VoucherOfferCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              color: premium
-                  ? GreenLoopColors.green900
-                  : GreenLoopColors.green100,
+            Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,6 +87,32 @@ class VoucherOfferCard extends StatelessWidget {
                       height: 1.3,
                     ),
                   ),
+                  if (voucher.tierLabel case final tierLabel?) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          voucher.tierLocked
+                              ? LucideIcons.lock
+                              : LucideIcons.star,
+                          size: 11,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            tierLabel,
+                            overflow: TextOverflow.ellipsis,
+                            style: rewardText(
+                              10,
+                              FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (voucher.description.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -103,62 +132,75 @@ class VoucherOfferCard extends StatelessWidget {
                 ],
               ),
             ),
-            const DashedDivider(),
-            Container(
-              height: _footerHeight,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
-              child: Row(
+            ColoredBox(
+              color: Colors.white,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      '${formatThousands(voucher.pointsCost)} poin',
-                      style: rewardText(12, FontWeight.w700),
-                    ),
-                  ),
-                  Semantics(
-                    button: true,
-                    enabled: enabled,
-                    label: loading
-                        ? 'Sedang menukar ${voucher.valueLabel}'
-                        : 'Tukar ${voucher.valueLabel} seharga '
-                              '${formatThousands(voucher.pointsCost)} poin',
-                    excludeSemantics: true,
-                    child: Material(
-                      color: active
-                          ? GreenLoopColors.green700
-                          : GreenLoopColors.cardBorder,
-                      borderRadius: BorderRadius.circular(8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: enabled ? onRedeem : null,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                  const DashedDivider(),
+                  Container(
+                    height: _footerHeight,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${formatThousands(voucher.pointsCost)} poin',
+                            style: rewardText(12, FontWeight.w700),
                           ),
-                          child: loading
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  'Tukar',
-                                  style: rewardText(
-                                    11,
-                                    FontWeight.w600,
-                                    color: active
-                                        ? Colors.white
-                                        : GreenLoopColors.textMuted,
-                                    height: 1.4,
-                                  ),
-                                ),
                         ),
-                      ),
+                        Semantics(
+                          button: true,
+                          enabled: enabled,
+                          label: loading
+                              ? 'Sedang menukar ${voucher.valueLabel}'
+                              : voucher.tierLocked
+                              ? '${voucher.valueLabel} terkunci, terbuka di level '
+                                    '${voucher.minTier}'
+                              : 'Tukar ${voucher.valueLabel} seharga '
+                                    '${formatThousands(voucher.pointsCost)} poin',
+                          excludeSemantics: true,
+                          child: Material(
+                            color: active
+                                ? GreenLoopColors.green700
+                                : GreenLoopColors.cardBorder,
+                            borderRadius: BorderRadius.circular(8),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: enabled ? onRedeem : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: loading
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Text(
+                                        voucher.tierLocked
+                                            ? 'Terkunci'
+                                            : 'Tukar',
+                                        style: rewardText(
+                                          11,
+                                          FontWeight.w600,
+                                          color: active
+                                              ? Colors.white
+                                              : GreenLoopColors.textMuted,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
