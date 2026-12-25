@@ -249,6 +249,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       });
       _newPasswordController.clear();
       _confirmPasswordController.clear();
+      // Kolom yang baru dikosongkan jangan langsung dianggap salah isi.
+      _passwordFormKey.currentState?.reset();
       _message('Kata sandi berhasil diganti.');
     } catch (e) {
       if (mounted) setState(() => _saving = false);

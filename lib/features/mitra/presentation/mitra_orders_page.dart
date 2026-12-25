@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../data/mitra_shop_service.dart';
 
 class MitraOrdersPage extends StatefulWidget {
@@ -47,6 +48,20 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
             .showSnackBar(SnackBar(content: Text('$error')));
       }
     }
+  }
+
+  Future<void> _cancel(ShopOrder order) async {
+    if (!await confirmCancelOrder(context)) return;
+    var message = 'Pesanan dibatalkan.';
+    try {
+      await widget.service.cancelOrder(order.id);
+    } catch (error) {
+      message = '$error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    await _load();
   }
 
   Future<void> _pay(ShopOrder order) async {
@@ -129,6 +144,7 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
                     service: widget.service,
                     onRefreshPayment: () => _refreshPayment(order),
                     onPay: () => _pay(order),
+                    onCancel: () => _cancel(order),
                   ),
               ],
             ),
@@ -142,11 +158,13 @@ class _OrderCard extends StatefulWidget {
     required this.service,
     required this.onRefreshPayment,
     required this.onPay,
+    required this.onCancel,
   });
   final ShopOrder order;
   final MitraShopService service;
   final VoidCallback onRefreshPayment;
   final VoidCallback onPay;
+  final VoidCallback onCancel;
 
   @override
   State<_OrderCard> createState() => _OrderCardState();
@@ -161,6 +179,7 @@ class _OrderCardState extends State<_OrderCard> {
     final service = widget.service;
     final onRefreshPayment = widget.onRefreshPayment;
     final onPay = widget.onPay;
+    final onCancel = widget.onCancel;
     final status = _status(order.status);
     final isPickup = order.fulfillmentMethod == 'self_pickup';
     final steps = isPickup
@@ -421,12 +440,23 @@ class _OrderCardState extends State<_OrderCard> {
                         ),
                       ],
                     ),
+                    if (order.canCancel)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: onCancel,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                          ),
+                          child: const Text('Batalkan pesanan'),
+                        ),
+                      ),
                   ],
                   if (order.status == 'CANCELLED')
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
                       child: Text(
-                        'Pembayaran gagal atau kedaluwarsa; stok pesanan sudah dilepas.',
+                        'Pesanan dibatalkan, atau pembayarannya gagal/kedaluwarsa; stok pesanan sudah dilepas.',
                         style: TextStyle(
                           color: GreenLoopColors.muted,
                           fontSize: 11,
