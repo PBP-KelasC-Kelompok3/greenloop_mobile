@@ -321,7 +321,7 @@ class _ProductCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: GreenLoopColors.forest2,
                         ),
@@ -346,9 +346,14 @@ class _ProductCard extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: product.stock < 1 || adding ? null : onAdd,
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 30),
+                      backgroundColor: GreenLoopColors.forest2,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFFEEF1EC),
+                      disabledForegroundColor: GreenLoopColors.muted,
+                      elevation: 0,
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
-                      visualDensity: VisualDensity.compact,
                     ),
                     icon: adding
                         ? const SizedBox(
@@ -356,12 +361,12 @@ class _ProductCard extends StatelessWidget {
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.add_shopping_cart, size: 15),
+                        : const Icon(Icons.add_shopping_cart, size: 17),
                     label: Text(
-                      product.stock < 1 ? 'Stok habis' : 'Tambah ke keranjang',
+                      product.stock < 1 ? 'Stok habis' : 'Keranjang',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),

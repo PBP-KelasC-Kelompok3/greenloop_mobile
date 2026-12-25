@@ -926,8 +926,12 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       child: OutlinedButton.icon(
         onPressed: !canStart ? null : () => _startPickup(stop),
         style: OutlinedButton.styleFrom(
-          foregroundColor: canStart ? _green : const Color(0xFF809B90),
-          side: BorderSide(color: canStart ? _green : const Color(0xFF809B90)),
+          backgroundColor: canStart ? _green : Colors.transparent,
+          foregroundColor: canStart ? Colors.white : GreenLoopColors.muted,
+          disabledForegroundColor: GreenLoopColors.muted,
+          side: BorderSide(
+            color: canStart ? _green : GreenLoopColors.fieldBorder,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -952,9 +956,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             : null,
         style: FilledButton.styleFrom(
           backgroundColor: _green,
-          disabledBackgroundColor: _green.withValues(alpha: .6),
+          disabledBackgroundColor: const Color(0xFFEEF1EC),
           foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white.withValues(alpha: .6),
+          disabledForegroundColor: GreenLoopColors.muted,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -1069,11 +1073,11 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
               ),
               onChanged: (_) => _update(() {}),

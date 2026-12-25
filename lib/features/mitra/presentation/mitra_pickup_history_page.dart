@@ -6,6 +6,7 @@ import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
 import 'mitra_edit_pickup_page.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class MitraPickupHistoryPage extends StatefulWidget {
   const MitraPickupHistoryPage({
@@ -397,12 +398,7 @@ class _PickupHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (item.status) {
-      'COMPLETED' => const Color(0xFF3C8C52),
-      'APPROVED' || 'SCHEDULED' || 'IN_PROGRESS' => const Color(0xFF3887C8),
-      'REJECTED' || 'CANCELLED' => const Color(0xFFD9534F),
-      _ => const Color(0xFFCC861B),
-    };
+    final color = statusTone(item.status).foreground;
     final icon = switch (item.status) {
       'COMPLETED' => Icons.check,
       'APPROVED' ||

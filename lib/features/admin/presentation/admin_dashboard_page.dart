@@ -9,6 +9,7 @@ import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_pickup_service.dart';
 import 'admin_widgets.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({this.authService, super.key});
@@ -619,7 +620,7 @@ class _PickupDetailsSheet extends StatelessWidget {
                 icon: const Icon(Icons.close),
                 label: const Text('Tolak pengajuan'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFC74242),
+                  foregroundColor: const Color(0xFFB3261E),
                 ),
               ),
             ),
@@ -664,23 +665,17 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      'PENDING' => const Color(0xFFB9750C),
-      'REJECTED' || 'CANCELLED' => const Color(0xFFC74242),
-      'COMPLETED' => GreenLoopColors.forest2,
-      'APPROVED' => const Color(0xFF4A82C4),
-      _ => GreenLoopColors.textInk,
-    };
+    final tone = statusTone(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: tone.background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: tone.foreground,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),

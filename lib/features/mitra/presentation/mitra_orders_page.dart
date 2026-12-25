@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../data/mitra_shop_service.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class MitraOrdersPage extends StatefulWidget {
   const MitraOrdersPage({required this.service, super.key});
@@ -933,17 +934,17 @@ String _stepLabel(String value) => switch (value) {
 };
 
 (String, Color) _status(String value) => switch (value) {
-  'ORDERED' => ('Pesanan dibuat', const Color(0xFF52677D)),
-  'PENDING' => ('Menunggu bayar', const Color(0xFF9A6200)),
-  'PAID' => ('Dibayar', const Color(0xFF15756F)),
-  'PROCESSING' => ('Diproses', const Color(0xFF4B62A8)),
-  'PACKED' => ('Dikemas', const Color(0xFF7650A1)),
-  'READY_FOR_PICKUP' => ('Siap diambil', const Color(0xFF9A5727)),
-  'COURIER_BOOKED' => ('Siap diserahkan', const Color(0xFF286C9D)),
-  'SHIPPED' => ('Dalam pengiriman', const Color(0xFF167B9A)),
-  'DELIVERED' => ('Terkirim', const Color(0xFF347A4A)),
-  'PICKED_UP' => ('Sudah diambil', const Color(0xFF16805B)),
-  'CANCELLED' => ('Dibatalkan', const Color(0xFFB3261E)),
+  'ORDERED' => ('Pesanan dibuat', statusTone('ORDERED').foreground),
+  'PENDING' => ('Menunggu bayar', statusTone('PENDING').foreground),
+  'PAID' => ('Dibayar', statusTone('PAID').foreground),
+  'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
+  'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
+  'READY_FOR_PICKUP' => ('Siap diambil', statusTone('READY_FOR_PICKUP').foreground),
+  'COURIER_BOOKED' => ('Siap diserahkan', statusTone('COURIER_BOOKED').foreground),
+  'SHIPPED' => ('Dalam pengiriman', statusTone('SHIPPED').foreground),
+  'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
+  'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),
+  'CANCELLED' => ('Dibatalkan', statusTone('CANCELLED').foreground),
   _ => (value, GreenLoopColors.muted),
 };
 String _shortId(String value) => value.length > 12

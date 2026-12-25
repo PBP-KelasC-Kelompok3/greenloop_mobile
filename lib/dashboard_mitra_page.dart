@@ -6,6 +6,7 @@ import 'features/mitra/data/mitra_dashboard_service.dart';
 import 'features/mitra/data/mitra_pickup_service.dart';
 import 'features/waste_reward/data/reward_service.dart';
 import 'shared/theme/greenloop_theme.dart';
+import 'shared/theme/status_colors.dart';
 
 /// Berat aktual pickup selesai per minggu kalender (Senin–Minggu) selama
 /// 8 minggu terakhir. Indeks 7 adalah minggu ini, indeks 0 tujuh minggu lalu.
@@ -390,7 +391,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                         'LIVE',
                         style: TextStyle(
                           fontSize: 9,
-                          color: Color(0xFFD9534F),
+                          color: GreenLoopColors.red,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -957,7 +958,10 @@ class _ActivePickupCard extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    _PickupStatusPill(status: pickup!.statusLabel),
+                    _PickupStatusPill(
+                      label: pickup!.statusLabel,
+                      status: pickup!.status,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 5),
@@ -1128,21 +1132,22 @@ class _DashboardPickupProgress extends StatelessWidget {
 }
 
 class _PickupStatusPill extends StatelessWidget {
-  const _PickupStatusPill({required this.status});
+  const _PickupStatusPill({required this.label, required this.status});
 
+  final String label;
   final String status;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: GreenLoopColors.mint,
+      color: statusTone(status).background,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
-      status,
-      style: const TextStyle(
-        color: GreenLoopColors.forest2,
+      label,
+      style: TextStyle(
+        color: statusTone(status).foreground,
         fontSize: 9,
         fontWeight: FontWeight.w700,
       ),
