@@ -2711,6 +2711,27 @@ class _ConsumerOrderCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (order.canSimulatePayment)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      try {
+                        await service.simulatePayment(order.id);
+                        if (context.mounted) {
+                          _showMessage(context, 'Pembayaran disimulasikan.');
+                        }
+                      } catch (e) {
+                        if (context.mounted) _showMessage(context, '$e');
+                      }
+                      if (context.mounted) onChanged();
+                    },
+                    child: const Text('Simulasikan Pembayaran (Mode Demo)'),
+                  ),
+                ),
+              ),
             if (order.canCancel)
               Align(
                 alignment: Alignment.centerRight,

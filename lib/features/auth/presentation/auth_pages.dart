@@ -1664,9 +1664,17 @@ class _RegisterPageState extends State<RegisterPage> {
       'address_detail',
       'full_name',
       'plate_number',
+      'kecamatan',
+      'provinsi',
     ])
       key: TextEditingController(),
+    'kota': TextEditingController(text: 'Kota Depok'),
   };
+
+  bool get _inDepok => const {
+    'depok',
+    'kota depok',
+  }.contains(_c('kota').text.trim().toLowerCase());
 
   late PublicRegistrationRole _role;
   String? _businessType;
@@ -1739,9 +1747,13 @@ class _RegisterPageState extends State<RegisterPage> {
           );
           payload['pic_name'] = _c('pic_name').text.trim();
           payload['phone_number'] = _c('phone_number').text.trim();
-          payload['provinsi'] = 'Jawa Barat';
-          payload['kota'] = 'Depok';
-          payload['kecamatan'] = _kecamatan ?? '';
+          payload['provinsi'] = _inDepok
+              ? 'Jawa Barat'
+              : _c('provinsi').text.trim();
+          payload['kota'] = _inDepok ? 'Depok' : _c('kota').text.trim();
+          payload['kecamatan'] = _inDepok
+              ? _kecamatan ?? ''
+              : _c('kecamatan').text.trim();
           payload['kelurahan'] = _c('kelurahan').text.trim();
           payload['address_detail'] = _c('address_detail').text.trim();
         } else if (_role == PublicRegistrationRole.courier) {
@@ -2018,19 +2030,25 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               _row(
-                _dropdown(
-                  keyName: 'kota',
-                  label: 'Kota',
-                  options: const ['Kota Depok'],
-                  value: 'Kota Depok',
-                  onChanged: (_) {},
-                ),
-                _dropdown(
-                  keyName: 'kecamatan',
-                  label: 'Kecamatan',
-                  options: DummyData.kecamatanDepok,
-                  value: _kecamatan,
-                  onChanged: (v) => setState(() => _kecamatan = v),
+                _field('kota', 'Kota / Kabupaten', hint: 'Kota Depok'),
+                ListenableBuilder(
+                  listenable: _c('kota'),
+                  builder: (context, _) => _inDepok
+                      ? _dropdown(
+                          keyName: 'kecamatan',
+                          label: 'Kecamatan',
+                          options: DummyData.kecamatanDepok,
+                          value: _kecamatan,
+                          onChanged: (v) => setState(() => _kecamatan = v),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _field('provinsi', 'Provinsi', hint: 'Jawa Barat'),
+                            const SizedBox(height: 12),
+                            _field('kecamatan', 'Kecamatan', hint: 'Coblong'),
+                          ],
+                        ),
                 ),
               ),
               _row(
@@ -2042,7 +2060,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const _NoteBox(
-                text: 'Wilayah dari API Wilayah · layanan pikap khusus Kota Depok',
+                text: 'Setelah mendaftar, atur titik penjemputan di peta pada Profil Mitra.',
               ),
             ],
           ),

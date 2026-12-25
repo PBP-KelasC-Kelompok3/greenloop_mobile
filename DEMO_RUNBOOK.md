@@ -59,7 +59,7 @@ Use demo accounts already prepared in the development database, or have the proj
 Suggested walkthrough:
 
 1. **Consumer:** sign in with the prepared consumer account, open the profile, and browse the product catalog.
-2. **Mitra:** sign in with the prepared mitra account, inspect pickup history and rewards, then open profile editing. If the profile location is locked, confirm the address and coordinates are read-only.
+2. **Mitra:** sign in with the prepared mitra account, inspect pickup history and rewards, then open profile editing. In demo mode a saved location can still be moved; outside it, a locked location is read-only.
 3. **Courier:** use an approved courier account to open the route dashboard, history, recap, and profile. A pending courier should remain on the approval screen until an admin approves it.
 4. **Live Impact:** open the public home screen and confirm the displayed impact values come from `/api/impact/`.
 
@@ -67,20 +67,17 @@ For the courier walkthrough, prepare assigned pickups in the development databas
 
 ## Show the full pickup flow at any time
 
-Normally a courier can only start and finish a pickup inside its booked slot, and only within 100 m of the mitra. Demo mode lifts those rules for named accounts only. Every other account keeps the normal rules.
+Normally a courier can only start and finish a pickup inside its booked slot, within 100 m of the mitra, and only for addresses in Depok. Demo mode lifts those rules for every account. It is on by default on the server; set `DEMO_MODE=false` there to restore the normal rules.
 
-1. Before `runserver`, list one mitra and one courier. The names below come from `python manage.py seed_initial_data`:
-
-   ```powershell
-   $env:DEMO_ACCOUNTS = 'mitra02,kurir02'
-   ```
-
-2. Sign in as the mitra and book a pickup for **today**. Every slot is open, even ones that have passed.
-3. Sign in as the admin and approve it. It is assigned to the demo courier, who must be approved and on duty.
-4. Sign in as the courier, start the pickup, enter a weight, and finish it. GPS is not checked, and the screen says "Mode demo".
+1. Sign in as any mitra and book a pickup. Every slot of today and later dates is open, and the location can be anywhere.
+2. Sign in as the admin and approve it. It is assigned to an approved courier who is on duty.
+3. Sign in as any approved courier. If the pickup went to another courier, tap **Ambil Penjemputan (Mode Demo)** to take it over.
+4. Tap **Mulai Perjalanan**, then **Selesaikan Penjemputan (Mode Demo)**. The weight is filled in from the estimate, and GPS is not checked.
 5. Sign in as the mitra again to show the new points.
 
-You can repeat the flow as often as you like. Demo couriers never receive pickups from other mitras while the setting is on. Finished demo pickups still award real points and count in Live Impact. Leave `DEMO_ACCOUNTS` empty to turn demo mode off.
+For shop orders, the buyer can use **Simulasikan Pembayaran (Mode Demo)** on an unpaid order instead of paying through Midtrans. It is only offered while the server uses the Midtrans sandbox. For orders sent by a carrier, the admin can use **Simulasikan Terkirim (Mode Demo)** instead of waiting for a real carrier scan.
+
+You can repeat the flow as often as you like. Finished demo pickups still award real points and count in Live Impact.
 
 ## Test scope note
 

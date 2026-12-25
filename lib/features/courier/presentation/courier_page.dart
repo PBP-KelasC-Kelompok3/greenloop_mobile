@@ -313,6 +313,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
 
   bool _isInsideDepok(double latitude, double longitude) {
     final points = _plan?.boundary ?? const <List<double>>[];
+    // Server tidak mengirim batas selama mode demo: kurir boleh di mana saja.
+    if (points.isEmpty && _plan?.demoMode == true) return true;
     if (points.length < 3) return false;
     var inside = false;
     for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -419,6 +421,23 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       if (!mounted) return;
       setState(() => _saving = false);
       _message('Pickup gagal dimulai. Periksa koneksi lalu coba lagi.');
+    }
+  }
+
+  Future<void> _takeDemoPickup() async {
+    if (_service == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final plan = await _service.takeDemoPickup();
+      if (!mounted) return;
+      setState(() => _plan = plan);
+      _message('Penjemputan demo masuk ke rutemu.');
+    } on ApiException catch (error) {
+      if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) _message('Gagal mengambil penjemputan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -667,6 +686,25 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                           stops.indexOf(active.first),
                           stops.length,
                         ),
+                      if (_plan!.demoMode && _plan!.isApproved) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            onPressed: _saving ? null : _takeDemoPickup,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _green,
+                              side: const BorderSide(color: _green),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Ambil Penjemputan (Mode Demo)'),
+                          ),
+                        ),
+                      ],
                       if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _fullDirections(_plan!),

@@ -234,6 +234,15 @@ class CourierService {
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
+  // Mode demo: ambil satu pickup yang sudah disetujui dan belum dikerjakan.
+  Future<CourierPlan> takeDemoPickup() async {
+    final response = await _api.postForm(
+      '/api/courier/route/demo/take/',
+      fields: const {},
+    );
+    return _planFromResponse(response, dutyOverride: _dutyOverride);
+  }
+
   // Kirim berat aktual dan koordinat sebagai bukti penyelesaian pickup.
   Future<CourierPlan> finishPickup({
     required int id,
@@ -320,6 +329,7 @@ class CourierPlan {
     this.boundary = const [],
     this.routeDashed = false,
     this.locationNote,
+    this.demoMode = false,
   });
 
   final List<CourierStop> stops;
@@ -338,6 +348,7 @@ class CourierPlan {
   final List<List<double>> boundary;
   final bool routeDashed;
   final String? locationNote;
+  final bool demoMode;
 
   // Server dapat mengirim field camelCase; fallback profil menjaga status akun.
   factory CourierPlan.fromJson(
@@ -406,6 +417,7 @@ class CourierPlan {
           json['route'] is Map &&
           ((json['route'] as Map)['dashed'] as bool? ?? false),
       locationNote: _asNullableString(json['locationNote']),
+      demoMode: json['demoMode'] as bool? ?? false,
     );
   }
 }

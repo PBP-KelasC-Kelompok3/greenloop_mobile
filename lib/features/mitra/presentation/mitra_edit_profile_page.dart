@@ -54,7 +54,9 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
     final profile = _auth.currentUser?.mitraProfile;
     _latitude = profile?.latitude;
     _longitude = profile?.longitude;
-    _locationLocked = profile?.locationLocked == true;
+    // Mode demo: titik yang sudah tersimpan tetap bisa dipindah, sama seperti di web.
+    _locationLocked = profile?.locationLocked == true &&
+        !(_auth.currentUser?.isDemo ?? false);
     _locationWithinBoundary = _latitude != null && _longitude != null;
     _locationAddressResolved =
         _latitude != null &&
@@ -343,6 +345,7 @@ class _MitraEditProfilePageState extends State<MitraEditProfilePage> {
                           ? LatLng(_latitude!, _longitude!)
                           : depokMapCenter,
                       editable: _locationEditable,
+                      anywhere: _auth.currentUser?.isDemo ?? false,
                       onPointChanged: _onLocationChanged,
                       onLocationValidityChanged: _onLocationValidityChanged,
                       onLocationNeedsResolution: _onLocationNeedsResolution,

@@ -43,6 +43,7 @@ class MitraLocationPicker extends StatefulWidget {
     required this.onPointChanged,
     required this.onLocationValidityChanged,
     required this.onLocationNeedsResolution,
+    this.anywhere = false,
     super.key,
   });
 
@@ -51,6 +52,9 @@ class MitraLocationPicker extends StatefulWidget {
   final ValueChanged<MitraLocationSelection> onPointChanged;
   final ValueChanged<bool> onLocationValidityChanged;
   final VoidCallback onLocationNeedsResolution;
+
+  /// Mode demo: titik boleh di luar Kota Depok.
+  final bool anywhere;
 
   @override
   State<MitraLocationPicker> createState() => _MitraLocationPickerState();
@@ -70,7 +74,7 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
   @override
   void initState() {
     super.initState();
-    _loadBoundary();
+    if (!widget.anywhere) _loadBoundary();
   }
 
   Future<void> _loadBoundary() async {
@@ -92,7 +96,8 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
     }
   }
 
-  bool _insideDepok(LatLng point) {
+  bool _inServiceArea(LatLng point) {
+    if (widget.anywhere) return true;
     if (_depokBoundary.length < 3) return false;
     var inside = false;
     for (var i = 0, j = _depokBoundary.length - 1; i < _depokBoundary.length; j = i++) {
@@ -131,12 +136,12 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
     if (!widget.editable || !hasGesture) return;
     _center = camera.center;
     _reverseTimer?.cancel();
-    widget.onLocationValidityChanged(_insideDepok(_center));
+    widget.onLocationValidityChanged(_inServiceArea(_center));
     if (!_needsResolutionReported) {
       _needsResolutionReported = true;
       widget.onLocationNeedsResolution();
     }
-    if (!_insideDepok(_center)) {
+    if (!_inServiceArea(_center)) {
       if (_mapError != 'Titik lokasi harus berada di dalam Kota Depok.' && mounted) {
         setState(() => _mapError = 'Titik lokasi harus berada di dalam Kota Depok.');
       }
@@ -187,7 +192,7 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
         double.parse(result['lat'] as String),
         double.parse(result['lon'] as String),
       );
-      if (!_insideDepok(point)) {
+      if (!_inServiceArea(point)) {
         setState(() => _mapError = 'Pilih titik lokasi di dalam Kota Depok.');
         return;
       }
@@ -205,7 +210,7 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
   }
 
   Future<void> _reverseGeocode() async {
-    if (!mounted || !widget.editable || !_insideDepok(_center)) return;
+    if (!mounted || !widget.editable || !_inServiceArea(_center)) return;
     final requestedPoint = _center;
     setState(() => _loadingAddress = true);
     try {

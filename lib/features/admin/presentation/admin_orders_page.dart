@@ -505,7 +505,7 @@ class _OrderCard extends StatelessWidget {
                   canCheckCarrier
                       ? order.trackingNumber.isEmpty
                             ? 'Masukkan resi simulasi'
-                            : 'Simulasikan paket terkirim'
+                            : 'Simulasikan Terkirim (Mode Demo)'
                       : _nextAction(next) ?? 'Perbarui pesanan',
                 ),
               ),
