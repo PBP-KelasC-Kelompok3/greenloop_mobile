@@ -207,7 +207,7 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'PILIHAN RAMAH LINGKUNGAN  ?',
+                                  'PILIHAN RAMAH LINGKUNGAN',
                                   style: TextStyle(
                                     color: GreenLoopColors.leaf,
                                     fontSize: 9,

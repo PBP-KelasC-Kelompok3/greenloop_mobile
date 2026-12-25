@@ -590,7 +590,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('45,5 kg'), findsOneWidget);
-        expect(find.text('22,8 kg CO₂e'), findsOneWidget);
+        expect(find.text('22,8 kg CO2e'), findsOneWidget);
         expect(find.text('4'), findsOneWidget);
         expect(find.text('7'), findsOneWidget);
         expect(find.text('+5 / kg'), findsOneWidget);

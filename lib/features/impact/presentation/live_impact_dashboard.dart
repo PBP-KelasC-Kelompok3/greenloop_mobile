@@ -222,9 +222,9 @@ class LiveImpactDashboardState extends State<LiveImpactDashboard> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _ImpactStatCard(
-                      label: 'CO₂e dicegah',
+                      label: 'CO2e dicegah',
                       value:
-                          '${formatImpactNumber(data.carbonReductionKg)} kg CO₂e',
+                          '${formatImpactNumber(data.carbonReductionKg)} kg CO2e',
                     ),
                   ),
                 ],
