@@ -182,7 +182,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Resi: SIM-GL-0001'), findsOneWidget);
-    expect(find.text('Simulasikan paket terkirim'), findsOneWidget);
+    expect(find.text('Simulasikan Terkirim (Mode Demo)'), findsOneWidget);
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {

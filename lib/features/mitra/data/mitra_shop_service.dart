@@ -232,6 +232,7 @@ class ShopOrder {
     required this.pickupDate,
     required this.createdAt,
     required this.snapUrl,
+    this.canSimulatePayment = false,
     required this.items,
     this.reviewRating,
     this.reviewComment = '',
@@ -254,6 +255,9 @@ class ShopOrder {
   final String pickupDate;
   final String createdAt;
   final String snapUrl;
+
+  /// Diisi server hanya selama mode demo, untuk pesanan yang belum dibayar.
+  final bool canSimulatePayment;
   final List<ShopOrderItem> items;
   final int? reviewRating;
   final String reviewComment;
@@ -284,6 +288,7 @@ class ShopOrder {
     pickupDate: '${json['pickup_date'] ?? ''}',
     createdAt: '${json['created_at'] ?? ''}',
     snapUrl: '${json['snap_url'] ?? ''}',
+    canSimulatePayment: json['can_simulate_payment'] == true,
     reviewRating: json['review_rating'] == null
         ? null
         : _integer(json['review_rating']),
@@ -782,6 +787,14 @@ class MitraShopService {
   Future<void> refreshPayment(String orderId) async => _decode(
     await _api.post(
       '/katalog/api/orders/$orderId/refresh-payment/',
+      body: const {},
+    ),
+  );
+
+  /// Mode demo: menandai pesanan lunas tanpa membuka Midtrans.
+  Future<void> simulatePayment(String orderId) async => _decode(
+    await _api.post(
+      '/katalog/api/orders/$orderId/simulate-payment/',
       body: const {},
     ),
   );

@@ -252,7 +252,7 @@ class ProfilePage extends StatelessWidget {
         case 'Bantuan & FAQ':
           Navigator.of(
             context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const MitraFaqPage()));
+          ).push(MaterialPageRoute<void>(builder: (_) => MitraFaqPage(isDemo: auth.currentUser?.isDemo ?? false)));
           return;
       }
     }

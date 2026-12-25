@@ -15,9 +15,10 @@ const _json = {'content-type': 'application/json'};
 
 /// Server tiruan dengan satu pesanan yang bisa dibatalkan.
 class _FakeShop {
-  _FakeShop({this.cancelStatus = 200});
+  _FakeShop({this.cancelStatus = 200, this.demo = false});
 
   final int cancelStatus;
+  final bool demo;
   var status = 'PENDING';
   var cancelCalls = 0;
 
@@ -32,7 +33,11 @@ class _FakeShop {
           {
             'order_id': 'pesanan-1',
             'status_code': status,
-            'payment_status_code': status == 'PENDING' ? 'PENDING' : 'FAILED',
+            'payment_status_code': switch (status) {
+              'CANCELLED' => 'FAILED',
+              _ => status,
+            },
+            'can_simulate_payment': demo && status == 'PENDING',
             'fulfillment_method': 'self_pickup',
             'amount': 20000,
             'created_at': '2026-12-25T10:00:00Z',
@@ -50,6 +55,10 @@ class _FakeShop {
       cancelCalls++;
       if (cancelStatus == 200) status = 'CANCELLED';
       return http.Response('{}', cancelStatus, headers: _json);
+    }
+    if (request.url.path == '/katalog/api/orders/pesanan-1/simulate-payment/') {
+      status = 'PAID';
+      return http.Response('{}', 200, headers: _json);
     }
     if (request.url.path == '/katalog/api/orders/create/') {
       return http.Response(
@@ -112,6 +121,32 @@ void main() {
       expect(find.text('Pesanan dibatalkan.'), findsOneWidget);
       expect(find.text('Batalkan pesanan'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$role bisa mensimulasikan pembayaran di mode demo', (
+      tester,
+    ) async {
+      const label = 'Simulasikan Pembayaran (Mode Demo)';
+      final shop = _FakeShop(demo: true);
+      await _pump(tester, page(shop.auth));
+      await _showOrderActions(tester);
+
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(shop.status, 'PAID');
+      expect(find.text('Pembayaran disimulasikan.'), findsOneWidget);
+      expect(find.text(label), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$role tidak melihat simulasi di luar mode demo', (
+      tester,
+    ) async {
+      await _pump(tester, page(_FakeShop().auth));
+      await _showOrderActions(tester);
+      expect(find.textContaining('Simulasikan Pembayaran'), findsNothing);
     });
 
     testWidgets('$role diberi tahu saat pembatalan gagal', (tester) async {

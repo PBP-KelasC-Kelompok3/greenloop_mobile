@@ -64,6 +64,19 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
     await _load();
   }
 
+  Future<void> _simulatePayment(ShopOrder order) async {
+    var message = 'Pembayaran disimulasikan.';
+    try {
+      await widget.service.simulatePayment(order.id);
+    } catch (error) {
+      message = '$error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    await _load();
+  }
+
   Future<void> _pay(ShopOrder order) async {
     final uri = Uri.tryParse(order.snapUrl);
     if (uri == null || order.snapUrl.isEmpty) {
@@ -145,6 +158,7 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
                     onRefreshPayment: () => _refreshPayment(order),
                     onPay: () => _pay(order),
                     onCancel: () => _cancel(order),
+                    onSimulatePayment: () => _simulatePayment(order),
                   ),
               ],
             ),
@@ -159,12 +173,14 @@ class _OrderCard extends StatefulWidget {
     required this.onRefreshPayment,
     required this.onPay,
     required this.onCancel,
+    required this.onSimulatePayment,
   });
   final ShopOrder order;
   final MitraShopService service;
   final VoidCallback onRefreshPayment;
   final VoidCallback onPay;
   final VoidCallback onCancel;
+  final VoidCallback onSimulatePayment;
 
   @override
   State<_OrderCard> createState() => _OrderCardState();
@@ -180,6 +196,7 @@ class _OrderCardState extends State<_OrderCard> {
     final onRefreshPayment = widget.onRefreshPayment;
     final onPay = widget.onPay;
     final onCancel = widget.onCancel;
+    final onSimulatePayment = widget.onSimulatePayment;
     final status = _status(order.status);
     final isPickup = order.fulfillmentMethod == 'self_pickup';
     final steps = isPickup
@@ -440,6 +457,19 @@ class _OrderCardState extends State<_OrderCard> {
                         ),
                       ],
                     ),
+                    if (order.canSimulatePayment)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: onSimulatePayment,
+                            child: const Text(
+                              'Simulasikan Pembayaran (Mode Demo)',
+                            ),
+                          ),
+                        ),
+                      ),
                     if (order.canCancel)
                       Align(
                         alignment: Alignment.centerRight,

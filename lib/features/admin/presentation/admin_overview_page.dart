@@ -133,14 +133,16 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         automaticallyImplyLeading: false,
         toolbarHeight: 68,
         titleSpacing: 16,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Dashboard Admin', style: TextStyle(fontSize: 19)),
-            SizedBox(height: 2),
+            const Text('Dashboard Admin', style: TextStyle(fontSize: 19)),
+            const SizedBox(height: 2),
             Text(
-              'Area Pilot: Kota Depok',
-              style: TextStyle(
+              _auth.currentUser?.isDemo ?? false
+                  ? 'Mode Demo Aktif'
+                  : 'Area Pilot: Kota Depok',
+              style: const TextStyle(
                 fontSize: 12,
                 color: GreenLoopColors.muted,
                 fontWeight: FontWeight.w400,
