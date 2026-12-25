@@ -202,8 +202,8 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ),
             ),
             IconButton(
-              tooltip: 'Notifikasi',
-              onPressed: () {},
+              tooltip: 'Status penjemputan',
+              onPressed: widget.onShowHistory,
               icon: const Icon(Icons.notifications_none_rounded),
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
@@ -411,7 +411,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                 ),
                 _ImpactCard(
                   icon: Icons.water_drop_outlined,
-                  label: 'CO₂e dicegah',
+                  label: 'CO2e dicegah',
                   value: _loading || _summary == null
                       ? '—'
                       : '${_formatNumber(_summary!.co2SavedKg)} kg',
@@ -856,7 +856,7 @@ class _ImpactCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: switch (label) {
                 'Limbah' => const Color(0xFFE5F2E3),
-                'CO₂e dicegah' => const Color(0xFFE4F0FC),
+                'CO2e dicegah' => const Color(0xFFE4F0FC),
                 _ => const Color(0xFFFFF0D9),
               },
               borderRadius: BorderRadius.circular(9),

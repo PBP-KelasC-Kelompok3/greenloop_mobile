@@ -411,6 +411,7 @@ class _OrderCardState extends State<_OrderCard> {
                                 vertical: 6,
                               ),
                               textStyle: const TextStyle(
+                                fontFamily: GreenLoopTypography.fontFamily,
                                 fontSize: 11,
                                 height: 1.1,
                                 fontWeight: FontWeight.w600,
@@ -430,6 +431,7 @@ class _OrderCardState extends State<_OrderCard> {
                                 vertical: 6,
                               ),
                               textStyle: const TextStyle(
+                                fontFamily: GreenLoopTypography.fontFamily,
                                 fontSize: 11,
                                 height: 1.1,
                                 fontWeight: FontWeight.w600,

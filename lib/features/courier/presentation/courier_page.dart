@@ -15,6 +15,7 @@ import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/courier_service.dart';
 import 'courier_secondary_pages.dart';
+import 'courier_weight_check.dart';
 
 part 'courier_dashboard_sections.dart';
 part 'courier_route_sections.dart';
@@ -434,6 +435,14 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     final parsedWeight = double.tryParse(weight.replaceAll(',', '.'));
     if (parsedWeight == null || parsedWeight < 0.1 || parsedWeight > 5000) {
       _message('Masukkan berat aktual antara 0,1 sampai 5.000 kg.');
+      return;
+    }
+    if (!await confirmPickupWeight(
+          context,
+          weight: parsedWeight,
+          estimate: stop.estimatedKg.toDouble(),
+        ) ||
+        !mounted) {
       return;
     }
 

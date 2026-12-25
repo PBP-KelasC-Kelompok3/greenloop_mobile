@@ -541,6 +541,7 @@ class _PickupHistoryCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                     visualDensity: VisualDensity.compact,
                     textStyle: const TextStyle(
+                      fontFamily: GreenLoopTypography.fontFamily,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -563,6 +564,7 @@ class _PickupHistoryCard extends StatelessWidget {
                       backgroundColor: const Color(0xFFF2F7F0),
                       visualDensity: VisualDensity.compact,
                       textStyle: const TextStyle(
+                        fontFamily: GreenLoopTypography.fontFamily,
                         fontSize: 9,
                         fontWeight: FontWeight.w600,
                       ),
@@ -581,6 +583,7 @@ class _PickupHistoryCard extends StatelessWidget {
                       backgroundColor: GreenLoopColors.red100,
                       visualDensity: VisualDensity.compact,
                       textStyle: const TextStyle(
+                        fontFamily: GreenLoopTypography.fontFamily,
                         fontSize: 9,
                         fontWeight: FontWeight.w600,
                       ),
