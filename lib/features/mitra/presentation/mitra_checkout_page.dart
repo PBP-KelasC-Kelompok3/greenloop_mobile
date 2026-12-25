@@ -323,7 +323,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         voucherCode: _voucher.text,
       );
       if (!mounted) return;
-      final confirmedByUser = await _showPaymentLink(result.paymentUrl);
+      final confirmedByUser =
+          result.alreadyPaid || await _showPaymentLink(result.paymentUrl);
       if (!mounted) return;
       if (confirmedByUser && result.orderId.isNotEmpty) {
         try {

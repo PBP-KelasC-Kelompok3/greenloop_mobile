@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
@@ -1749,10 +1750,9 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         voucherCode: widget.mitraCheckout ? '' : (_consumerVoucher?.code ?? ''),
       );
       if (!mounted) return;
-      final confirmedByUser = await _showPaymentLink(
-        context,
-        result.paymentUrl,
-      );
+      final confirmedByUser =
+          result.alreadyPaid ||
+          await _showPaymentLink(context, result.paymentUrl);
       if (!mounted) return;
       if (confirmedByUser && result.orderId.isNotEmpty) {
         try {
@@ -2711,6 +2711,28 @@ class _ConsumerOrderCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (order.canCancel)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    if (!await confirmCancelOrder(context)) return;
+                    try {
+                      await service.cancelOrder(order.id);
+                      if (context.mounted) {
+                        _showMessage(context, 'Pesanan dibatalkan.');
+                      }
+                    } catch (e) {
+                      if (context.mounted) _showMessage(context, '$e');
+                    }
+                    if (context.mounted) onChanged();
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const Text('Batalkan pesanan'),
+                ),
+              ),
           ],
         ),
       ),

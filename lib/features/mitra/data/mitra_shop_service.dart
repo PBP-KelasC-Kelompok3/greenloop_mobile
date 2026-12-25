@@ -259,6 +259,8 @@ class ShopOrder {
   final String reviewComment;
   final String reviewedAt;
 
+  bool get canCancel => paymentStatus == 'PENDING' && status == 'PENDING';
+
   bool get canReview =>
       paymentStatus == 'PAID' &&
       (status == 'DELIVERED' || status == 'PICKED_UP') &&
@@ -306,11 +308,15 @@ class ShopCheckoutResult {
     required this.orderUrl,
     required this.paymentUrl,
     required this.totalAmount,
+    this.alreadyPaid = false,
   });
   final String orderId;
   final String orderUrl;
   final String paymentUrl;
   final int totalAmount;
+
+  /// Tagihan Rp0 karena voucher menutup semuanya, jadi tidak ada halaman bayar.
+  final bool alreadyPaid;
 }
 
 class ShopVoucherPreview {
@@ -651,7 +657,8 @@ class MitraShopService {
       rethrow;
     }
     final token = '${data['snap_url'] ?? ''}';
-    if (token.isEmpty || token == 'null') {
+    final alreadyPaid = data['paid'] == true;
+    if (!alreadyPaid && (token.isEmpty || token == 'null')) {
       throw ApiException(
         statusCode: 502,
         message: 'Tautan pembayaran dari server belum tersedia. Pesanan mungkin belum dibuat; periksa Riwayat Pesanan sebelum mengulangi checkout.',
@@ -669,6 +676,7 @@ class MitraShopService {
       orderUrl: orderUrl,
       paymentUrl: _absoluteUrl(token, baseUrl) ?? token,
       totalAmount: _integer(data['total_amount']),
+      alreadyPaid: alreadyPaid,
     );
   }
 
@@ -777,6 +785,24 @@ class MitraShopService {
       body: const {},
     ),
   );
+
+  /// Membatalkan pesanan yang belum dibayar. Stok dan voucher dikembalikan server.
+  Future<void> cancelOrder(String orderId) async {
+    try {
+      _decode(
+        await _api.post(
+          '/katalog/api/orders/$orderId/cancel/',
+          body: const {},
+        ),
+      );
+    } on ApiException catch (error) {
+      if (error.statusCode < 500) rethrow;
+      throw ApiException(
+        statusCode: error.statusCode,
+        message: 'Pesanan belum bisa dibatalkan. Coba lagi sebentar.',
+      );
+    }
+  }
 
   Map<String, dynamic> _decode(dynamic response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
