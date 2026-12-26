@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
-import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_pickup_service.dart';
 import 'admin_widgets.dart';
@@ -28,6 +28,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     'Diproses': 'SCHEDULED',
     'Selesai': 'COMPLETED',
     'Ditolak': 'REJECTED',
+    'Dibatalkan': 'CANCELLED',
   };
 
   late final AdminPickupService _service;
@@ -136,22 +137,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Future<void> _logout() async {
-    late final String message;
-    try {
-      message = logoutResultMessage(await _auth.logout());
-    } catch (_) {
-      message = logoutUnconfirmedMessage;
-    }
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => LoginPage(authService: _auth)),
-      (route) => false,
-    );
-    messenger.showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final pending = _items.where((item) => item.status == 'PENDING').length;
@@ -169,7 +154,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           children: [
             Row(
               children: [
-                Text('Sampah', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text('Pikap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 SizedBox(width: 6),
                 AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
               ],
@@ -189,11 +174,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             tooltip: 'Muat ulang',
             onPressed: _load,
             icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout),
           ),
           const SizedBox(width: 6),
         ],
@@ -254,15 +234,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+            Wrap(
+                spacing: 7,
+                runSpacing: 7,
                 children: _filters.entries.map((entry) {
                   final selected = _filter == entry.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: ChoiceChip(
+                  return ChoiceChip(
                       label: Text(
                         '${adminEmojiForStatus(entry.value)} ${entry.key}',
                         style: const TextStyle(
@@ -278,10 +255,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         vertical: -2,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
                   );
                 }).toList(),
-              ),
             ),
             const SizedBox(height: 8),
             if (_loading)
@@ -452,7 +427,7 @@ class _PickupCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              '${_dateLabel(item.pickupDate)} · ${item.timeSlot}',
+              '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
               style: const TextStyle(
                 color: GreenLoopColors.muted,
                 fontSize: 11,
@@ -460,7 +435,7 @@ class _PickupCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${item.wasteTypeLabel} · ${_weightLabel(item.estimatedWeight)} kg',
+              '${item.wasteTypeLabel} · ${kgLabel(item.estimatedWeight)}',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 3),
@@ -481,6 +456,12 @@ class _PickupCard extends StatelessWidget {
                   width: double.infinity,
                   height: 132,
                 ),
+              ),
+            ] else ...[
+              const SizedBox(height: 3),
+              const Text(
+                'Foto limbah tidak tersedia',
+                style: TextStyle(color: GreenLoopColors.muted, fontSize: 11),
               ),
             ],
             if (item.status == 'PENDING') ...[
@@ -579,17 +560,17 @@ class _PickupDetailsSheet extends StatelessWidget {
             _DetailLine(label: 'Nama usaha', value: item.businessName),
           if (item.mitraEmail.isNotEmpty)
             _DetailLine(label: 'Email', value: item.mitraEmail),
-          _DetailLine(label: 'Alamat', value: item.address),
+          _DetailLine(label: 'Alamat', value: addressLabel([item.address])),
           _DetailLine(label: 'Jenis limbah', value: item.wasteTypeLabel),
           _DetailLine(
             label: 'Estimasi berat',
-            value: '${_weightLabel(item.estimatedWeight)} kg',
+            value: kgLabel(item.estimatedWeight),
           ),
           _DetailLine(
             label: 'Jadwal',
-            value: '${_dateLabel(item.pickupDate)} · ${item.timeSlot}',
+            value: '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
           ),
-          _DetailLine(label: 'Armada', value: item.vehicle),
+          _DetailLine(label: 'Armada pilihan mitra', value: item.vehicle),
           _DetailLine(
             label: 'Catatan mitra',
             value: item.notes.isEmpty ? 'Tidak ada catatan' : item.notes,
@@ -816,10 +797,3 @@ class _NoPhoto extends StatelessWidget {
     ),
   );
 }
-
-String _dateLabel(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-String _weightLabel(double weight) => weight == weight.roundToDouble()
-    ? weight.toInt().toString()
-    : weight.toStringAsFixed(1);

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../data/mitra_shop_service.dart';
@@ -263,7 +264,7 @@ class _OrderCardState extends State<_OrderCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pesanan ${_shortId(order.id)}',
+                          orderCodeLabel(order.id),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -274,7 +275,7 @@ class _OrderCardState extends State<_OrderCard> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          _formatDate(order.createdAt),
+                          isoDateLabel(order.createdAt),
                           style: const TextStyle(
                             fontSize: 10,
                             color: GreenLoopColors.muted,
@@ -947,15 +948,6 @@ String _stepLabel(String value) => switch (value) {
   'CANCELLED' => ('Dibatalkan', statusTone('CANCELLED').foreground),
   _ => (value, GreenLoopColors.muted),
 };
-String _shortId(String value) => value.length > 12
-    ? value.substring(0, 12).toUpperCase()
-    : value.toUpperCase();
-String _formatDate(String value) {
-  final date = DateTime.tryParse(value);
-  return date == null
-      ? value
-      : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-}
 
 String _rupiah(int value) =>
     'Rp ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';

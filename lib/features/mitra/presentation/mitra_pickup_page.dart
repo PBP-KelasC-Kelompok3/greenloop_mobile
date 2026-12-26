@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
@@ -217,16 +218,18 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         style: IconButton.styleFrom(foregroundColor: GreenLoopColors.ink),
       ),
       titleSpacing: 8,
-      title: const Column(
+      title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Ajukan Penjemputan',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           Text(
-            'Smart Pick-Up Scheduler',
-            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+            _isDemo
+                ? 'Mode demo: lokasi, tanggal, dan jam bebas'
+                : 'Smart Pick-Up Scheduler',
+            style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
           ),
         ],
       ),
@@ -351,7 +354,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           children: [
             for (final slot in _slots)
               _SlotTile(
-                text: '$slot WIB',
+                text: '${slotLabel(slot)} WIB',
                 selected: _slot == slot,
                 enabled: _date != null && _isSlotAvailable(_date!, slot),
                 onTap: () => setState(() => _slot = slot),

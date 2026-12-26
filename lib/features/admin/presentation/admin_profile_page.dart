@@ -42,7 +42,7 @@ class AdminProfilePage extends StatelessWidget {
     final username = user?.username.trim().isNotEmpty == true
         ? user!.username
         : '—';
-    final email = user?.email.trim().isNotEmpty == true ? user!.email : '—';
+    final email = user?.email.trim().isNotEmpty == true ? user!.email : 'Email belum diisi';
     final name = user?.displayName.trim().isNotEmpty == true
         ? user!.displayName
         : 'Admin GreenLoop';
@@ -164,7 +164,7 @@ class AdminProfilePage extends StatelessWidget {
                 const Divider(height: 1, color: GreenLoopColors.border),
                 _accountLine('Username', username),
                 _accountLine('Email', email),
-                _accountLine('Role', 'Administrator'),
+                _accountLine('Peran', 'Administrator'),
                 _accountLine('Area Pilot', AdminDummy.pilotArea),
               ],
             ),
@@ -215,13 +215,12 @@ class AdminProfilePage extends StatelessWidget {
     padding: const EdgeInsets.only(top: 7),
     child: Row(
       children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
-          ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
         ),
-        Flexible(
+        const SizedBox(width: 12),
+        Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,

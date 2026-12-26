@@ -5,6 +5,7 @@ import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
 import 'features/mitra/data/mitra_pickup_service.dart';
 import 'features/waste_reward/data/reward_service.dart';
+import 'shared/format_labels.dart';
 import 'shared/theme/greenloop_theme.dart';
 import 'shared/theme/status_colors.dart';
 
@@ -122,8 +123,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
       setState(() {
         _summary = summary;
         _weeklyWeights = weeklyWeights;
-        // Keep the latest pickup card populated after completion. A newer
-        // active request from the dashboard API replaces the previous one.
+        // The cancellation notice needs the latest pickup, active or not.
         _displayPickup = displayedPickup;
         _loading = false;
       });
@@ -253,7 +253,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Pickup ${_displayPickup!.code} dibatalkan',
+                                  'Penjemputan ${_displayPickup!.code} dibatalkan',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
@@ -360,7 +360,11 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ],
             ),
             _ActivePickupCard(
-              pickup: _displayPickup,
+              // Yang sudah selesai atau ditolak ada di riwayat.
+              pickup: switch (_displayPickup?.status) {
+                'COMPLETED' || 'REJECTED' || 'CANCELLED' => null,
+                _ => _displayPickup,
+              },
               loading: _loading,
               onTap: widget.onShowHistory,
             ),
@@ -419,7 +423,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                 ),
                 _ImpactCard(
                   icon: Icons.local_shipping_outlined,
-                  label: 'Pickup selesai',
+                  label: 'Selesai dijemput',
                   value: _loading || _summary == null
                       ? '—'
                       : '${_summary!.completedPickups}',
@@ -624,7 +628,8 @@ class _PointsCard extends StatelessWidget {
                     for (var i = 0; i < tiers.length; i++)
                       Expanded(
                         child: Text(
-                          '${tiers[i].key} · ${_formatInteger(tiers[i].value)}',
+                          // Selalu dua baris supaya keempat level sejajar.
+                          '${tiers[i].key}\n${_formatInteger(tiers[i].value)}',
                           textAlign: i == 0
                               ? TextAlign.start
                               : i == tiers.length - 1
@@ -783,7 +788,7 @@ class _WeeklyWasteChart extends StatelessWidget {
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Setoran 8 Minggu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               SizedBox(height: 2),
-              Text('Berat aktual pickup selesai · Senin–Minggu', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
+              Text('Berat aktual, Senin–Minggu', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
             ])),
             const Icon(Icons.eco_outlined, size: 18, color: Color(0xFF85B68D)),
           ]),
@@ -966,7 +971,7 @@ class _ActivePickupCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot.replaceAll(' WIB', '')} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
+                  '${dateLabel(pickup!.pickupDate)} · ${slotLabel(pickup!.timeSlot)} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
                   style: const TextStyle(
                     color: GreenLoopColors.muted,
                     fontSize: 11,
@@ -1189,14 +1194,9 @@ class _DashboardErrorCard extends StatelessWidget {
   );
 }
 
-String _formatNumber(double value) => value == value.roundToDouble()
-    ? value.toInt().toString()
-    : value.toStringAsFixed(1);
+String _formatNumber(double value) => decimalLabel(value);
 
 String _formatInteger(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),
   (_) => '.',
 );
-
-String _dateLabel(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';

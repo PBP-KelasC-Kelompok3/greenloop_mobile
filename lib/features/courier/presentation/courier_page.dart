@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
@@ -62,6 +63,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   bool _refreshingLocation = false;
   String? _error;
   Map<String, dynamic>? _dashboard;
+  String? _dashboardError;
+  DateTime? _dashboardLoadedAt;
   String _dashboardRange = '365';
   StreamSubscription<Position>? _positionSubscription;
   Position? _lastRoutePosition;
@@ -158,11 +161,20 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   // Ambil statistik terpisah agar gangguan rekap tidak memutus data rute.
   Future<void> _loadDashboard() async {
     if (_service == null) return;
+    if (_dashboardError != null) setState(() => _dashboardError = null);
     try {
       final data = await _service.fetchDashboard(range: _dashboardRange);
-      if (mounted) setState(() => _dashboard = data);
+      if (mounted) {
+        setState(() {
+          _dashboard = data;
+          _dashboardLoadedAt = DateTime.now();
+        });
+      }
     } catch (error) {
       // Dashboard route stats remain available if analytics are temporarily offline.
+      if (mounted) {
+        setState(() => _dashboardError = 'Statistik belum dapat dimuat.');
+      }
       if (error is ApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
         final message = await _service.userFacingError(error);
@@ -387,7 +399,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       });
       _message(
         value
-            ? 'Status aktif. Sistem akan menugaskan pickup yang sesuai.'
+            ? 'Status aktif. Sistem akan menugaskan penjemputan yang sesuai.'
             : 'Status bertugas dinonaktifkan.',
       );
     } on ApiException catch (error) {
@@ -420,7 +432,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _message('Pickup gagal dimulai. Periksa koneksi lalu coba lagi.');
+      _message('Penjemputan gagal dimulai. Periksa koneksi lalu coba lagi.');
     }
   }
 
@@ -518,7 +530,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _saving = false;
       });
       _message(
-        'Pickup ${stop.code} selesai. Berat aktual dan poin sudah dicatat.',
+        'Penjemputan ${stop.code} selesai. Berat aktual dan poin sudah dicatat.',
       );
       _loadDashboard();
     } on ApiException catch (error) {
@@ -579,7 +591,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
             constraints: const BoxConstraints(maxWidth: double.infinity),
             child: RefreshIndicator(
               color: _green,
-              onRefresh: _load,
+              onRefresh: () => Future.wait([
+                _load(),
+                if (widget.mode == CourierPageMode.dashboard) _loadDashboard(),
+              ]),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
                 children: [
@@ -607,10 +622,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                         estimated,
                         weighed,
                       ),
-                      if (_dashboard != null) ...[
-                        const SizedBox(height: 18),
-                        _analyticsSection(_dashboard!),
-                      ],
+                      const SizedBox(height: 18),
+                      if (_dashboard != null)
+                        _analyticsSection(_dashboard!)
+                      else
+                        _analyticsPlaceholder(),
                       const SizedBox(height: 18),
                       _routePreview(_plan!, stops, completed.length),
                       if (_dashboard?['summary'] is List) ...[
@@ -673,11 +689,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       if (stops.isEmpty)
                         _emptyCard(
                           'Rute belum tersedia',
-                          'Tugas akan muncul setelah ada pickup yang disetujui admin dan dialokasikan kepadamu.',
+                          'Tugas akan muncul setelah ada penjemputan yang disetujui admin dan dialokasikan kepadamu.',
                         )
                       else if (active.isEmpty)
                         _emptyCard(
-                          'Semua pickup selesai',
+                          'Semua penjemputan selesai',
                           'Semua titik penjemputan pada rute hari ini sudah selesai.',
                         )
                       else
@@ -718,7 +734,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       const SizedBox(height: 9),
                       if (completed.isEmpty)
                         _emptyCard(
-                          'Belum ada pickup selesai',
+                          'Belum ada penjemputan selesai',
                           'Berat aktual dan Waste Points akan tercatat setelah proses penjemputan diselesaikan.',
                         )
                       else
@@ -737,7 +753,5 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     );
   }
 
-  String _kg(double value) => value
-      .toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
-      .replaceAll('.', ',');
+  String _kg(double value) => decimalLabel(value);
 }

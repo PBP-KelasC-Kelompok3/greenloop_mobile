@@ -154,11 +154,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           IconButton(
             tooltip: 'Perbarui ringkasan',
             onPressed: _loading ? null : _load,
-            icon: Badge(
-              isLabelVisible: (_pendingPickups ?? 0) > 0,
-              smallSize: 7,
-              child: const Icon(Icons.notifications_none_rounded, size: 21),
-            ),
+            icon: const Icon(Icons.refresh_rounded, size: 21),
           ),
           const SizedBox(width: 8),
         ],
@@ -272,6 +268,12 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         ? 'Memuat ringkasan operasional...'
         : pending == null || newCouriers == null
         ? 'Ringkasan belum dapat dimuat. Tarik layar ke bawah untuk mencoba lagi.'
+        : pending == 0 && newCouriers == 0
+        ? 'Semua foto limbah dan pendaftar kurir sudah diperiksa.'
+        : pending == 0
+        ? 'Ada $newCouriers pendaftar kurir baru.'
+        : newCouriers == 0
+        ? 'Ada $pending foto limbah menunggu verifikasi.'
         : 'Ada $pending foto limbah menunggu verifikasi dan $newCouriers pendaftar kurir baru.';
 
     return Container(
@@ -338,18 +340,20 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Verifikasi Sekarang',
-                        style: TextStyle(
+                        pending == 0
+                            ? 'Lihat Penjemputan'
+                            : 'Verifikasi Sekarang',
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(width: 5),
-                      Icon(Icons.chevron_right, size: 17),
+                      const SizedBox(width: 5),
+                      const Icon(Icons.chevron_right, size: 17),
                     ],
                   ),
                 ),

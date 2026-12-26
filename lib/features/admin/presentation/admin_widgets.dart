@@ -48,10 +48,10 @@ class _AdminFloatingEmojiState extends State<AdminFloatingEmoji>
 
 String adminEmojiForStatus(String status) => switch (status.toUpperCase()) {
   'PENDING' || 'WAITING' || 'MENUNGGU' || 'MENUNGGU VERIFIKASI' => '\u{23F3}',
-  'MENUNGGU KURIR' || 'KURIR BARU' => '\u{1F69A}',
+  'MENUNGGU KURIR' || 'APPROVED' || 'KURIR BARU' => '\u{1F69A}',
   'PESANAN DIBAYAR' => '\u{1F4B3}',
   'TOTAL' => '\u{1F4CA}',
-  'APPROVED' || 'COMPLETED' || 'DELIVERED' || 'PAID' || 'SELESAI' => '\u{2728}',
+  'COMPLETED' || 'DELIVERED' || 'PAID' || 'SELESAI' => '\u{2728}',
   'SCHEDULED' || 'DIJADWALKAN' => '\u{1F4C5}',
   'PROCESSING' || 'PACKED' || 'DIPROSES' => '\u{1F4E6}',
   'SHIPPED' || 'COURIER_BOOKED' => '\u{1F69A}',

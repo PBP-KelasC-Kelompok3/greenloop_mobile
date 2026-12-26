@@ -446,7 +446,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
           children: [
             GLScreenHeader(
               title: _v == null ? 'Tambah Voucher' : 'Ubah Voucher',
-              subtitle: 'Validasi dicek lagi di server',
+              subtitle: 'Isi data voucher, lalu simpan',
               showBack: true,
             ),
             Expanded(
@@ -464,7 +464,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                       if (f) _slugEdited = true;
                     },
                     child: AdminFormField(
-                      label: 'Kode (slug)',
+                      label: 'Kode voucher',
                       controller: _slug,
                       hint: 'diskon-50k',
                     ),
@@ -546,7 +546,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                     children: [
                       Expanded(
                         child: AdminFormField(
-                          label: 'Nilai (label)',
+                          label: 'Nilai potongan',
                           controller: _value,
                           hint: _audience == VoucherAudience.mitra
                               ? 'Rp50.000 atau 15%'

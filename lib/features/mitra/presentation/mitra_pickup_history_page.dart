@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
@@ -255,6 +256,7 @@ class _MitraPickupHistoryPageState extends State<MitraPickupHistoryPage> {
                 children: [
                   for (final filter in _filters) ...[
                     ChoiceChip(
+                        showCheckmark: false,
                       label: Text(filter),
                       selected: _selectedFilter == filter,
                       onSelected: (_) =>
@@ -474,7 +476,7 @@ class _PickupHistoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${_formatDateLabel(item.pickupDate)} · ${_displaySlot(item.timeSlot)} WIB',
+                      '${_formatDateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
                       style: const TextStyle(
                         fontSize: 9,
                         color: GreenLoopColors.muted,
@@ -482,7 +484,7 @@ class _PickupHistoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${item.wasteTypeLabel} · ${item.estimatedWeight.toStringAsFixed(1)} kg',
+                      '${item.wasteTypeLabel} · ${kgLabel(item.estimatedWeight)}',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -514,7 +516,7 @@ class _PickupHistoryCard extends StatelessWidget {
               ),
               child: Text(
                 item.cancellationReason.isEmpty
-                    ? 'Pickup ini dibatalkan. Silakan ajukan jadwal baru.'
+                    ? 'Penjemputan ini dibatalkan. Silakan ajukan jadwal baru.'
                     : item.cancellationReason,
                 style: const TextStyle(
                   color: Color(0xFFB83F3A),
@@ -837,10 +839,6 @@ class _HistoryMessage extends StatelessWidget {
     ),
   );
 }
-
-String _normaliseSlot(String slot) => slot.replaceAll(' WIB', '').trim();
-
-String _displaySlot(String slot) => _normaliseSlot(slot).replaceAll(' - ', '–');
 
 String _formatDateLabel(DateTime date) {
   const months = [

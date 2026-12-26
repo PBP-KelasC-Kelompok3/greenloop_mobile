@@ -21,4 +21,36 @@ void main() {
     expect(shippingEtaLabel('2'), '2 hari');
     expect(shippingEtaLabel(''), '');
   });
+
+  test('berat ditulis dengan koma dan tanpa nol di belakang', () {
+    expect(kgLabel(10.0), '10 kg');
+    expect(kgLabel('12.50'), '12,5 kg');
+    expect(kgLabel('24,5'), '24,5 kg');
+    expect(kgLabel(null), '–');
+    expect(gramsLabel(500), '500 g');
+    expect(gramsLabel(1250), '1,25 kg');
+  });
+
+  test('tanggal dan jam memakai satu bentuk', () {
+    expect(isoDateLabel('2026-12-09'), '9 Des 2026');
+    expect(isoDateLabel('Hari ini'), 'Hari ini');
+    expect(slotLabel('08:00 - 10:00 WIB'), '08.00–10.00');
+    expect(slotLabel('10:00-12:00'), '10.00–12.00');
+  });
+
+  test('alamat tidak mengulang wilayah dan tidak menampilkan koordinat', () {
+    expect(
+      addressLabel(['Jl. Margonda 1, Beji, Depok', 'Beji', null, 'Depok']),
+      'Jl. Margonda 1, Beji, Depok',
+    );
+    expect(
+      orderAddressLabel('Jl. Margonda 1\nKoordinat pin: -6.36, 106.82'),
+      'Jl. Margonda 1',
+    );
+  });
+
+  test('judul voucher tidak mengulang nilainya', () {
+    expect(voucherTitleLabel('Diskon Rp20.000', '20000'), 'Diskon Rp 20.000');
+    expect(voucherTitleLabel('Hemat', '20000'), 'Hemat · Rp 20.000');
+  });
 }

@@ -85,8 +85,8 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.text('Kafe Uji'), findsOneWidget);
-    expect(find.text('09-12-2026'), findsOneWidget);
-    expect(find.text('15.0 kg aktual'), findsOneWidget);
+    expect(find.text('9 Des 2026'), findsOneWidget);
+    expect(find.text('15 kg aktual'), findsOneWidget);
     expect(find.text('75 poin'), findsOneWidget);
     expect(find.text('Catatan: Pikap GL-0001'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);

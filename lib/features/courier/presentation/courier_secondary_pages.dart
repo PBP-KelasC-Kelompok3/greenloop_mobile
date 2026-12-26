@@ -11,6 +11,7 @@ import '../../auth/presentation/auth_pages.dart'
 import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/courier_service.dart';
 
