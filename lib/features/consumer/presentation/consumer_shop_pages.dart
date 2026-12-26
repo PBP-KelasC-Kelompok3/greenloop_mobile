@@ -13,6 +13,7 @@ import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
 import '../../mitra/data/mitra_shop_service.dart';
 import '../../mitra/presentation/mitra_orders_page.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class ConsumerDashboardPage extends StatefulWidget {
   const ConsumerDashboardPage({
@@ -776,10 +777,10 @@ String _orderFilterEmoji(String filter) => switch (filter) {
 };
 
 Color _orderFilterColor(String filter) => switch (filter) {
-  'Belum Bayar' => const Color(0xFFD18A20),
-  'Diproses' => const Color(0xFF6E63B6),
-  'Dikirim' => const Color(0xFF25899A),
-  'Terkirim' => const Color(0xFF27834A),
+  'Belum Bayar' => const Color(0xFF8A5300),
+  'Diproses' => const Color(0xFF1D5FA8),
+  'Dikirim' => const Color(0xFF1D5FA8),
+  'Terkirim' => const Color(0xFF1B6A3C),
   _ => GreenLoopColors.forest2,
 };
 
@@ -1143,7 +1144,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 12,
                                       mainAxisSpacing: 12,
-                                      childAspectRatio: columns >= 3 ? .9 : .83,
+                                      childAspectRatio: columns >= 3 ? .86 : .74,
                                     ),
                                 itemCount: filteredProducts.length,
                                 itemBuilder: (context, index) {
@@ -1389,6 +1390,10 @@ class _ConsumerCartPageState extends State<ConsumerCartPage> {
                           ).then((success) {
                             if (success == true) _load();
                           }),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                        backgroundColor: GreenLoopColors.forest2,
+                      ),
                       child: const Text('Lanjut ke Checkout'),
                     ),
                   ),
@@ -3535,8 +3540,8 @@ class _ProductCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10,
-              height: 1.2,
+              fontSize: 14,
+              height: 1.25,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -3552,7 +3557,11 @@ class _ProductCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             _money(product.priceB2c ?? product.price),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+              color: GreenLoopColors.forest2,
+            ),
           ),
           Text(
             '${product.ratingCount > 0 ? '★ ${product.averageRating.toStringAsFixed(1)} · ${product.ratingCount} ulasan' : 'Belum ada rating'}  ·  ${product.soldCount} terjual  ·  ♥ ${product.favoriteCount}',
@@ -4342,15 +4351,15 @@ String _month(int m) => const [
 ][m.clamp(1, 12).toInt()];
 (String, Color) _orderStatus(ShopOrder order, [String? statusOverride]) =>
     switch (statusOverride ?? order.status) {
-      'PENDING' => ('Belum Bayar', const Color(0xFFB87400)),
-      'PAID' => ('Lunas', const Color(0xFF3976C5)),
-      'PROCESSING' => ('Diproses', const Color(0xFFCE7A16)),
-      'PACKED' => ('Dikemas', const Color(0xFF8055B8)),
-      'COURIER_BOOKED' => ('Menunggu Kurir', const Color(0xFF5570B8)),
-      'SHIPPED' => ('Dalam Pengiriman', const Color(0xFF168C9A)),
-      'DELIVERED' => ('Terkirim', const Color(0xFF27834A)),
-      'PICKED_UP' => ('Sudah diambil', const Color(0xFF25806F)),
-      'CANCELLED' => ('Dibatalkan', Colors.red),
+      'PENDING' => ('Belum Bayar', statusTone('PENDING').foreground),
+      'PAID' => ('Lunas', statusTone('PAID').foreground),
+      'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
+      'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
+      'COURIER_BOOKED' => ('Menunggu Kurir', statusTone('COURIER_BOOKED').foreground),
+      'SHIPPED' => ('Dalam Pengiriman', statusTone('SHIPPED').foreground),
+      'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
+      'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),
+      'CANCELLED' => ('Dibatalkan', statusTone('CANCELLED').foreground),
       _ => (order.status, GreenLoopColors.muted),
     };
 String _stepText(String step) => switch (step) {

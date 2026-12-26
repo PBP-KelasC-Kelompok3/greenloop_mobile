@@ -289,6 +289,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
                       fontWeight: FontWeight.w600,
                     ),
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
@@ -326,14 +328,14 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           const SizedBox(height: 4),
           const Text(
             'Minimal estimasi berat penjemputan 5 kg.',
-            style: TextStyle(color: Colors.red, fontSize: 10),
+            style: TextStyle(color: GreenLoopColors.red, fontSize: 10),
           ),
         ],
         if (_weight > 120) ...[
           const SizedBox(height: 4),
           const Text(
             'Maksimal berat satu pengajuan 120 kg.',
-            style: TextStyle(color: Colors.red, fontSize: 10),
+            style: TextStyle(color: GreenLoopColors.red, fontSize: 10),
           ),
         ],
         const SizedBox(height: 13),
@@ -408,7 +410,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         Row(
           children: [
             const Expanded(child: _FieldLabel('Foto limbah')),
-            const _SmallBadge(text: 'wajib', color: Color(0xFFD74444)),
+            const _SmallBadge(text: 'wajib', color: Color(0xFFB3261E)),
           ],
         ),
         const SizedBox(height: 6),

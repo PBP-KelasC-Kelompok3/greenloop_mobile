@@ -133,7 +133,7 @@ void main() {
           width: width,
           systemTextScale: scale,
         );
-        final buttons = find.text('Tambah ke keranjang');
+        final buttons = find.text('Keranjang');
         expect(buttons, findsNWidgets(3));
         // Tombol sejajar walau panjang nama produk berbeda.
         expect(

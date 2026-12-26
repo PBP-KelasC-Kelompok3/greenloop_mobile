@@ -5,6 +5,7 @@ import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
 import 'admin_widgets.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class AdminOrdersPage extends StatefulWidget {
   const AdminOrdersPage({this.authService, super.key});
@@ -576,27 +577,13 @@ class _StatusBadge extends StatelessWidget {
   final String label;
   final String status;
 
-  (Color, Color) get _palette => switch (status) {
-    'PENDING' => (const Color(0xFFFFF1D8), const Color(0xFFA86608)),
-    'PAID' => (const Color(0xFFE2F3FA), const Color(0xFF19759A)),
-    'PROCESSING' => (const Color(0xFFF0E9FC), const Color(0xFF7547A5)),
-    'PACKED' => (const Color(0xFFFFE9DC), const Color(0xFFB75B2D)),
-    'COURIER_BOOKED' => (const Color(0xFFE7EEFF), const Color(0xFF4C62B8)),
-    'SHIPPED' => (const Color(0xFFE0F3F2), const Color(0xFF197C78)),
-    'DELIVERED' => (const Color(0xFFE4F3E7), const Color(0xFF31804A)),
-    'READY_FOR_PICKUP' => (const Color(0xFFFCEAF2), const Color(0xFFAD4375)),
-    'PICKED_UP' => (const Color(0xFFEAF4E4), const Color(0xFF557A32)),
-    'CANCELLED' => (const Color(0xFFFBE6E5), const Color(0xFFC43E39)),
-    _ => (const Color(0xFFF0F2EF), GreenLoopColors.muted),
-  };
-
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = _palette;
+    final tone = statusTone(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: background,
+        color: tone.background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -604,7 +591,7 @@ class _StatusBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w700,
-          color: foreground,
+          color: tone.foreground,
         ),
       ),
     );
