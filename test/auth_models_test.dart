@@ -27,7 +27,7 @@ void main() {
 
       final profile = authResponse.profile;
       expect(profile.role, UserRole.consumer);
-      expect(profile.role.label, 'Consumer');
+      expect(profile.role.label, 'Konsumen');
       expect(profile.user.id, 10);
       expect(profile.user.username, 'andi_consumer');
       expect(profile.user.email, 'andi@example.com');
@@ -90,7 +90,7 @@ void main() {
 
       final profile = UserProfile.fromJson(json);
       expect(profile.role, UserRole.courier);
-      expect(profile.role.label, 'Courier');
+      expect(profile.role.label, 'Kurir');
       expect(profile.user.displayName, 'Budi Santoso');
       expect(profile.courierProfile, isNotNull);
       expect(profile.courierProfile!.plateNumber, 'B 1234 KZT');

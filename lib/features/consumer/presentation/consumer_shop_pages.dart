@@ -2072,7 +2072,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                               subtitle: Text(
                                 option.eta.isEmpty
                                     ? option.description
-                                    : '${option.eta} hari · ${option.description}',
+                                    : '${option.eta} · ${option.description}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: GreenLoopColors.textInk,
