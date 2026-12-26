@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 
 /// Ambang level, sama dengan `MEMBERSHIP_THRESHOLDS` di backend
 /// (`waste_reward/points.py`). Dipakai hanya sebagai cadangan bila respons
@@ -190,7 +191,7 @@ class RewardVoucherOffer {
         code: json['code'] as String? ?? '',
         title: json['title'] as String? ?? '',
         kind: json['kind'] as String? ?? 'discount',
-        valueLabel: json['value_label'] as String? ?? '',
+        valueLabel: voucherValueLabel(json['value_label'] as String? ?? ''),
         pointsCost: _int(json['points_cost']),
         description: json['description'] as String? ?? '',
         validDays: _int(json['valid_days'], 30),
@@ -258,7 +259,7 @@ class OwnedRewardVoucher {
         id: _int(json['id']),
         code: json['code'] as String? ?? '',
         title: json['title'] as String? ?? '',
-        valueLabel: json['value_label'] as String? ?? '',
+        valueLabel: voucherValueLabel(json['value_label'] as String? ?? ''),
         kind: json['kind'] as String? ?? 'discount',
         pointsSpent: _int(json['points_spent']),
         available: json['available'] as bool? ?? false,
@@ -298,7 +299,9 @@ class RewardTransaction {
         kind: json['kind'] as String? ?? 'pickup',
         pointsDelta: _int(json['points_delta']),
         balanceAfter: _int(json['balance_after']),
-        description: json['description'] as String? ?? '',
+        description: rewardDescriptionLabel(
+          json['description'] as String? ?? '',
+        ),
         weightKg: _double(json['weight_kg']),
         createdAt: _date(json['created_at']),
       );

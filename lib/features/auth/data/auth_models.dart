@@ -2,9 +2,9 @@ enum UserRole { consumer, mitra, courier, admin, unknown }
 
 extension UserRoleData on UserRole {
   String get label => switch (this) {
-        UserRole.consumer => 'Consumer',
+        UserRole.consumer => 'Konsumen',
         UserRole.mitra => 'Mitra',
-        UserRole.courier => 'Courier',
+        UserRole.courier => 'Kurir',
         UserRole.admin => 'Admin',
         UserRole.unknown => 'Pengguna',
       };

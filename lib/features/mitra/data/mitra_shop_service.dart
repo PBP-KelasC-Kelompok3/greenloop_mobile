@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../auth/services/auth_service.dart';
 
 class ShopProduct {
@@ -141,7 +142,7 @@ class ShopShippingOption {
         courierName: '${json['courier_name'] ?? ''}',
         service: '${json['service'] ?? ''}',
         description: '${json['description'] ?? ''}',
-        eta: '${json['etd'] ?? ''}',
+        eta: shippingEtaLabel('${json['etd'] ?? ''}'),
         cost: _integer(json['cost']),
       );
 }
@@ -377,7 +378,7 @@ class ConsumerCheckoutVoucher {
         code: '${json['code'] ?? ''}',
         title: '${json['title'] ?? ''}',
         description: '${json['description'] ?? ''}',
-        valueLabel: '${json['value_label'] ?? ''}',
+        valueLabel: voucherValueLabel('${json['value_label'] ?? ''}'),
         minimumSubtotal: _integer(json['minimum_subtotal']),
         isEligible: json['is_eligible'] == true,
       );

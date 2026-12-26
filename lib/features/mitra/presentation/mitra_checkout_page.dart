@@ -674,7 +674,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                           ),
                         ),
                         subtitle: Text(
-                          '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta} hari' : ''}',
+                          '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta}' : ''}',
                           style: const TextStyle(fontSize: 11),
                         ),
                         secondary: Text(
