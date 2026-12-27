@@ -128,12 +128,12 @@ void main() {
 
     await _pump(tester, AdminOrdersPage(authService: authService));
     for (var frame = 0;
-        frame < 10 && find.text('Pesanan #ORDER-1').evaluate().isEmpty;
+        frame < 10 && find.text('#GL-ORDER-1').evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(find.text('Pesanan #ORDER-1'), findsOneWidget);
+    expect(find.text('#GL-ORDER-1'), findsOneWidget);
     expect(find.textContaining('Sabun Cair'), findsOneWidget);
     expect(find.text('Mulai proses'), findsOneWidget);
   });
@@ -159,7 +159,7 @@ void main() {
     await _pump(tester, AdminOrdersPage(authService: authService));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Pesanan #M34-1'), findsOneWidget);
+    expect(find.text('#GL-M34-1'), findsOneWidget);
     await tester.tap(find.text('Mulai proses'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Tandai sudah dikemas'));
@@ -328,7 +328,7 @@ void main() {
     }
 
     await enterField('Judul Voucher', 'Diskon Rp50.000');
-    await enterField('Nilai (label)', 'Rp50.000');
+    await enterField('Nilai potongan', 'Rp50.000');
     await enterField('Biaya Poin Mitra', '900');
     await tester.ensureVisible(find.text('Gold+'));
     await tester.pumpAndSettle();

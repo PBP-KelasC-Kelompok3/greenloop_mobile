@@ -607,7 +607,7 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                       const SizedBox(height: 14),
                       DeleteAccountAction(
                         authService: widget.authService,
-                        foregroundColor: _green,
+                        foregroundColor: GreenLoopColors.red,
                         outlined: true,
                       ),
                       const SizedBox(height: 6),
@@ -655,42 +655,41 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     padding: EdgeInsets.only(bottom: last ? 0 : 12),
     child: Row(
       children: [
+        Text(label, style: const TextStyle(color: _muted, fontSize: 13)),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 13),
-          ),
-        ),
-        Flexible(
-          child: statusBadge
-              ? Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF5EC),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: statusBadge
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF5EC),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      '${value ?? '—'}',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: valueColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : Text(
                     '${value ?? '—'}',
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       color: valueColor,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                )
-              : Text(
-                  '${value ?? '—'}',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: valueColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          ),
         ),
       ],
     ),
@@ -719,7 +718,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
           initiallyExpanded: expanded,
           onExpansionChanged: onChanged,
           tilePadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          // Ruang di atas untuk label kolom pertama yang mengambang.
+          childrenPadding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
           leading: Container(
             width: 40,
             height: 40,

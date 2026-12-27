@@ -215,7 +215,7 @@ void main() {
       final slot = tester.widget<InkWell>(
         find
             .ancestor(
-              of: find.text('10:00 - 12:00'),
+              of: find.text('10.00–12.00'),
               matching: find.byType(InkWell),
             )
             .first,

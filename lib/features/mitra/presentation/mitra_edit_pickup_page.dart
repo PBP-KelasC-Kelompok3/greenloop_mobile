@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/mitra_pickup_service.dart';
 
@@ -393,7 +394,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
           children: [
             for (final slot in _slots)
               _SlotChoice(
-                label: _normalizeSlot(slot),
+                label: slotLabel(slot),
                 selected: _slot == slot,
                 enabled: _canEdit && _isSlotAvailable(slot),
                 onTap: () => setState(() => _slot = slot),

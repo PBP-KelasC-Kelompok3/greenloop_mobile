@@ -300,7 +300,7 @@ class ConsumerProfilePage extends StatelessWidget {
                           ),
                           (
                             LucideIcons.shieldCheck,
-                            'Role',
+                            'Peran',
                             'Konsumen',
                             GLTone.lime,
                           ),
@@ -422,7 +422,7 @@ class ConsumerProfilePage extends StatelessWidget {
                                     style: _text(12, FontWeight.w700),
                                   ),
                                   Text(
-                                    'Kelola keamanan akunmu',
+                                    'Hapus akun jika tidak dipakai lagi',
                                     style: _text(
                                       10,
                                       FontWeight.w400,

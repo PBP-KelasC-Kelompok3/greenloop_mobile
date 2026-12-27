@@ -119,7 +119,7 @@ class RewardPointsCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       // Total poin kumulatif (dasar level): satu baris,
                       // mengecil bila layar sempit atau font sistem besar.
-                      Flexible(
+                      Expanded(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerRight,
@@ -152,7 +152,7 @@ class RewardPointsCard extends StatelessWidget {
                       for (var i = 0; i < tiers.length; i++)
                         Expanded(
                           child: Text(
-                            '${tiers[i].key} · '
+                            '${tiers[i].key}\n'
                             '${formatThousands(tiers[i].value)}',
                             textAlign: i == 0
                                 ? TextAlign.start

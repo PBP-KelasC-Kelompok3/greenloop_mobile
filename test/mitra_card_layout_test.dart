@@ -39,12 +39,14 @@ Map<String, Object?> _product(int id, String name) => {
   'weight_grams': 500,
 };
 
-AuthService _auth() => AuthService(
+AuthService _auth({String status = 'COMPLETED'}) => AuthService(
   apiClient: ApiClient(
     client: MockClient(
       (request) async => switch (request.url.path) {
         '/api/pickups/' => _json({
-          'results': [_pickup],
+          'results': [
+            {..._pickup, 'status': status},
+          ],
         }),
         '/katalog/api/products/' => _json({
           'products': [
@@ -101,13 +103,24 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('penjemputan selesai tidak tampil sebagai aktif', (tester) async {
+    await _pumpOnPhone(
+      tester,
+      DashboardMitraPage(authService: _auth()),
+      width: 412,
+      systemTextScale: 1,
+    );
+    expect(find.text('Kurir ditugaskan'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   // 412 = Medium Phone di emulator Android.
   for (final (width, scale) in [(412.0, 1.0), (360.0, 1.0), (412.0, 1.3)]) {
     group('lebar $width, skala teks $scale', () {
       testWidgets('kartu status di Beranda tidak terpotong', (tester) async {
         await _pumpOnPhone(
           tester,
-          DashboardMitraPage(authService: _auth()),
+          DashboardMitraPage(authService: _auth(status: 'EN_ROUTE')),
           width: width,
           systemTextScale: scale,
         );

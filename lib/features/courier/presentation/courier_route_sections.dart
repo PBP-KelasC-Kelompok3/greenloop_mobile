@@ -241,7 +241,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       ],
                     ),
                     child: Text(
-                      '$completedCount dari ${stops.length} titik selesai${_plan?.demoMode == true ? '' : ' · Depok'}',
+                      stops.isEmpty
+                          ? 'Belum ada tugas'
+                          : '$completedCount dari ${stops.length} titik selesai${_plan?.demoMode == true ? '' : ' · Depok'}',
                       style: const TextStyle(
                         color: _ink,
                         fontSize: 11,
@@ -267,7 +269,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                nextStop == null
+                                stops.isEmpty
+                                    ? 'Rute hari ini'
+                                    : nextStop == null
                                     ? 'Semua titik selesai'
                                     : 'Berikutnya · ${nextStop.slot}',
                                 style: const TextStyle(
@@ -277,7 +281,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                nextStop == null
+                                stops.isEmpty
+                                    ? 'Belum ada penjemputan'
+                                    : nextStop == null
                                     ? 'Kerja bagus hari ini!'
                                     : nextStop.name,
                                 maxLines: 1,
@@ -1101,7 +1107,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                         : 'Mode demo: tekan Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.'
                   : distance == null
                   ? 'Aktifkan lokasi agar kedatangan di lokasi mitra bisa diverifikasi.'
-                  : 'Selesaikan pickup setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
+                  : 'Selesaikan penjemputan setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
               style: const TextStyle(color: _ink, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 12),
@@ -1170,7 +1176,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 Text(
                   hasPhoto
                       ? 'Ketuk foto untuk melihat ukuran penuh'
-                      : 'Mitra belum mengunggah foto untuk pickup ini.',
+                      : 'Mitra belum mengunggah foto untuk penjemputan ini.',
                   style: const TextStyle(
                     color: _muted,
                     fontSize: 11,

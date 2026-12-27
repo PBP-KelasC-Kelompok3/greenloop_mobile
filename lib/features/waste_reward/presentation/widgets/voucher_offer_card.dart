@@ -117,8 +117,6 @@ class VoucherOfferCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       voucher.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: rewardText(
                         10,
                         FontWeight.w400,

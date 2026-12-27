@@ -104,7 +104,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
                   ),
                   child: SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: () async {
                         final changed = await Navigator.push<bool>(
                           context,

@@ -189,7 +189,7 @@ class RewardVoucherOffer {
       RewardVoucherOffer(
         id: _int(json['id']),
         code: json['code'] as String? ?? '',
-        title: json['title'] as String? ?? '',
+        title: voucherTitleLabel(json['title'] as String? ?? ''),
         kind: json['kind'] as String? ?? 'discount',
         valueLabel: voucherValueLabel(json['value_label'] as String? ?? ''),
         pointsCost: _int(json['points_cost']),
@@ -258,7 +258,7 @@ class OwnedRewardVoucher {
       OwnedRewardVoucher(
         id: _int(json['id']),
         code: json['code'] as String? ?? '',
-        title: json['title'] as String? ?? '',
+        title: voucherTitleLabel(json['title'] as String? ?? ''),
         valueLabel: voucherValueLabel(json['value_label'] as String? ?? ''),
         kind: json['kind'] as String? ?? 'discount',
         pointsSpent: _int(json['points_spent']),

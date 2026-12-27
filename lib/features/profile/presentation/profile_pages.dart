@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_pages.dart'
@@ -421,13 +422,13 @@ class _MitraAddressCard extends StatelessWidget {
     final point = hasPoint
         ? LatLng(latitude, longitude)
         : const LatLng(-6.3627, 106.82715);
-    final address = [
+    final address = addressLabel([
       profile?.addressDetail,
       profile?.kelurahan,
       profile?.kecamatan,
       profile?.kota,
       profile?.provinsi,
-    ].where((part) => part?.trim().isNotEmpty == true).join(', ');
+    ]);
 
     return Container(
       padding: const EdgeInsets.all(10),
