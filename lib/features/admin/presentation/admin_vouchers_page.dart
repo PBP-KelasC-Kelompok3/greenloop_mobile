@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/admin_reward_service.dart';
 import '../../auth/services/auth_service.dart';
@@ -264,15 +265,15 @@ class _VoucherRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(voucher.title, style: adminText(13, FontWeight.w600)),
+                    Text(voucherTitleLabel(voucher.title), style: adminText(13, FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(
                       '${voucher.kind.summaryLabel} · ${voucher.audience.label} · '
                       '${voucher.minTier == VoucherMinTier.bronze ? '' : 'Level ${voucher.minTier.label} · '}'
                       '${voucher.audience == VoucherAudience.consumer
-                          ? 'Min. belanja Rp${thousands(voucher.minimumSubtotal)} · aktif sampai diarsipkan'
+                          ? 'Min. belanja Rp ${thousands(voucher.minimumSubtotal)} · aktif sampai diarsipkan'
                           : voucher.audience == VoucherAudience.both
-                          ? '${thousands(voucher.pointsCost)} poin Mitra · min. Rp${thousands(voucher.minimumSubtotal)} · ${voucher.validDays} hari'
+                          ? '${thousands(voucher.pointsCost)} poin Mitra · min. Rp ${thousands(voucher.minimumSubtotal)} · ${voucher.validDays} hari'
                           : '${thousands(voucher.pointsCost)} poin · ${voucher.validDays} hari'}',
                       style: adminText(
                         10,
@@ -456,7 +457,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                   AdminFormField(
                     label: 'Judul Voucher',
                     controller: _title,
-                    hint: 'Diskon Rp50.000',
+                    hint: 'Diskon Rp 50.000',
                   ),
                   const SizedBox(height: 12),
                   Focus(
@@ -549,8 +550,8 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                           label: 'Nilai potongan',
                           controller: _value,
                           hint: _audience == VoucherAudience.mitra
-                              ? 'Rp50.000 atau 15%'
-                              : 'Rp50.000',
+                              ? 'Rp 50.000 atau 15%'
+                              : 'Rp 50.000',
                         ),
                       ),
                       if (_audience != VoucherAudience.consumer) ...[
@@ -614,7 +615,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                   AdminFormField(
                     label: 'Deskripsi',
                     controller: _description,
-                    hint: 'Potongan Rp50.000 min. belanja Rp200.000',
+                    hint: 'Potongan Rp 50.000 min. belanja Rp 200.000',
                   ),
                   const SizedBox(height: 12),
                   Container(

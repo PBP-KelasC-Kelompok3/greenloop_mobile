@@ -248,6 +248,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                       ),
                       selected: selected,
+                      // Tanda centang mengubah lebar dan menggeser filter lain.
+                      showCheckmark: false,
                       onSelected: (_) => setState(() => _filter = entry.value),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: const VisualDensity(
@@ -455,14 +457,12 @@ class _PickupCard extends StatelessWidget {
                   photoUrl: item.photoUrl!,
                   width: double.infinity,
                   height: 132,
+                  fallback: const _NoPhotoText(),
                 ),
               ),
             ] else ...[
               const SizedBox(height: 3),
-              const Text(
-                'Foto limbah tidak tersedia',
-                style: TextStyle(color: GreenLoopColors.muted, fontSize: 11),
-              ),
+              const _NoPhotoText(),
             ],
             if (item.status == 'PENDING') ...[
               const SizedBox(height: 9),
@@ -576,10 +576,9 @@ class _PickupDetailsSheet extends StatelessWidget {
             value: item.notes.isEmpty ? 'Tidak ada catatan' : item.notes,
           ),
           if (item.latitude != null && item.longitude != null)
-            _DetailLine(
+            const _DetailLine(
               label: 'Titik peta',
-              value:
-                  '${item.latitude!.toStringAsFixed(5)}, ${item.longitude!.toStringAsFixed(5)}',
+              value: 'Sudah ditentukan mitra',
             ),
           if (item.courierName != null)
             _DetailLine(label: 'Kurir', value: item.courierName!),
@@ -719,12 +718,16 @@ class _AuthenticatedPickupPhoto extends StatefulWidget {
     required this.photoUrl,
     required this.height,
     required this.width,
+    this.fallback = const _NoPhoto(),
   });
 
   final AdminPickupService service;
   final String photoUrl;
   final double height;
   final double width;
+
+  /// Pengganti saat file foto tidak bisa dimuat.
+  final Widget fallback;
 
   @override
   State<_AuthenticatedPickupPhoto> createState() =>
@@ -750,28 +753,38 @@ class _AuthenticatedPickupPhotoState extends State<_AuthenticatedPickupPhoto> {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: widget.width,
-    height: widget.height,
-    child: FutureBuilder<List<int>>(
-      future: _photo,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final bytes = snapshot.data;
-        if (snapshot.hasError || bytes == null || bytes.isEmpty) {
-          return const _NoPhoto();
-        }
-        return Image.memory(
-          Uint8List.fromList(bytes),
+  Widget build(BuildContext context) => FutureBuilder<List<int>>(
+    future: _photo,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return SizedBox(
           width: widget.width,
           height: widget.height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _NoPhoto(),
+          child: const Center(child: CircularProgressIndicator()),
         );
-      },
-    ),
+      }
+      final bytes = snapshot.data;
+      if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+        return widget.fallback;
+      }
+      return Image.memory(
+        Uint8List.fromList(bytes),
+        width: widget.width,
+        height: widget.height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => widget.fallback,
+      );
+    },
+  );
+}
+
+class _NoPhotoText extends StatelessWidget {
+  const _NoPhotoText();
+
+  @override
+  Widget build(BuildContext context) => const Text(
+    'Foto limbah tidak tersedia',
+    style: TextStyle(color: GreenLoopColors.muted, fontSize: 11),
   );
 }
 

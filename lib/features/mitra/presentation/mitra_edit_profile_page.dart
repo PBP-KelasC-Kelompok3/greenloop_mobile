@@ -503,7 +503,7 @@ class _IdentityCard extends StatelessWidget {
                   ),
                 ),
               const Text(
-                'Mitra B2B',
+                'Mitra',
                 style: TextStyle(
                   fontSize: 9,
                   color: GreenLoopColors.circleGreen,

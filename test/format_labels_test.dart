@@ -53,4 +53,16 @@ void main() {
     expect(voucherTitleLabel('Diskon Rp20.000', '20000'), 'Diskon Rp 20.000');
     expect(voucherTitleLabel('Hemat', '20000'), 'Hemat · Rp 20.000');
   });
+
+  test('nomor penjemputan dan nominal di dalam kalimat seragam', () {
+    expect(
+      rewardDescriptionLabel('Setoran limbah terverifikasi · Pikap #34'),
+      'Setoran limbah terverifikasi · PK-0034',
+    );
+    expect(rupiahTextLabel('Min. belanja Rp20.000'), 'Min. belanja Rp 20.000');
+    expect(
+      addressLabel(['Jl. Margonda, Kota Depok, 16424', 'Depok, Jawa Barat']),
+      'Jl. Margonda, Kota Depok, 16424, Jawa Barat',
+    );
+  });
 }

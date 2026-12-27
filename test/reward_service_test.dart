@@ -150,7 +150,7 @@ void main() {
       expect(summary.vouchers, hasLength(2));
       expect(summary.vouchers.first.canRedeem, isTrue);
       expect(summary.vouchers.last.isWholesale, isTrue);
-      expect(summary.vouchers.last.kindLabel, 'Diskon Grosir B2B');
+      expect(summary.vouchers.last.kindLabel, 'Diskon Grosir');
 
       final owned = summary.ownedVouchers.single;
       expect(owned.code, 'GLV-8FQ2ABCD');

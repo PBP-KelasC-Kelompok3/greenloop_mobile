@@ -137,7 +137,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       (distanceText.isEmpty
                           ? 'Petunjuk langkah belum tersedia.'
                           : instruction),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
@@ -1027,19 +1027,23 @@ extension _CourierRouteSections on _CourierDashboardPageState {
           if (stop.address.isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
-              stop.address,
+              addressLabel([stop.address]),
               style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
             ),
           ],
           const SizedBox(height: 14),
-          Row(
-            children: [
-              _routeFact('Slot', stop.slot),
-              const SizedBox(width: 8),
-              _routeFact('Estimasi', '${_kg(stop.estimatedKg)} kg'),
-              const SizedBox(width: 8),
-              _routeFact('Armada', stop.vehicle),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Tanggal dan jam ditulis di dua baris supaya tidak terpotong.
+                _routeFact('Slot', stop.slot.replaceFirst(' · ', '\n')),
+                const SizedBox(width: 8),
+                _routeFact('Estimasi', '${_kg(stop.estimatedKg)} kg'),
+                const SizedBox(width: 8),
+                _routeFact('Armada', stop.vehicle),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           _pickupPhoto(stop),
@@ -1269,7 +1273,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
           const SizedBox(height: 3),
           Text(
             value,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: _ink,

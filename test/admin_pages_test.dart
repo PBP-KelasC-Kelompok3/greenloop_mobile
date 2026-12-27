@@ -107,6 +107,30 @@ void main() {
     expect(find.byType(AdminOrdersPage), findsOneWidget);
   });
 
+  testWidgets('pesanan batal tidak dihitung sebagai menunggu bayar', (
+    tester,
+  ) async {
+    final authService = await _adminAuthService(
+      orders: [
+        for (final (id, status) in [('A', 'PENDING'), ('B', 'CANCELLED')])
+          {
+            'order_id': id,
+            'payment_status': 'PENDING',
+            'status': status,
+            'fulfillment_method': 'courier',
+            'amount': 90000,
+            'items': <Map<String, Object?>>[],
+          },
+      ],
+    );
+    await _pump(tester, AdminOrdersPage(authService: authService));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('#GL-B'), findsOneWidget);
+    // Kartu 'Pesanan aktif' dan 'Menunggu bayar' sama-sama 1.
+    expect(find.text('1'), findsNWidgets(2));
+  });
+
   testWidgets('halaman pesanan Admin menampilkan data dari API',
       (tester) async {
     final authService = await _adminAuthService(
@@ -344,7 +368,7 @@ void main() {
     expect(createdPayload, containsPair('min_tier', 'Gold'));
 
     expect(find.text('5 aktif · 1 diarsipkan'), findsOneWidget);
-    expect(find.text('Diskon Rp50.000'), findsOneWidget);
+    expect(find.text('Diskon Rp 50.000'), findsOneWidget);
     expect(find.text('Diskon · Khusus Mitra · Level Gold+ · 900 poin · 30 hari'), findsOneWidget);
   });
 }

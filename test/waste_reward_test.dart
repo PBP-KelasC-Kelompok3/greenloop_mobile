@@ -256,7 +256,7 @@ void main() {
       // Server belum mengirim membership: level dihitung dari saldo.
       expect(find.text('570 poin lagi ke Gold'), findsOneWidget);
       expect(find.text('Rp 10.000'), findsOneWidget);
-      expect(find.text('Diskon Grosir B2B'), findsOneWidget);
+      expect(find.text('Diskon Grosir'), findsOneWidget);
 
       expect(find.text('GLV-8FQ2ABCD'), findsOneWidget);
       expect(find.text('Aktif'), findsOneWidget);
@@ -605,11 +605,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('s.d. Rp 15.000'), findsOneWidget);
-    expect(find.text('Diskon Grosir B2B'), findsNothing);
+    expect(find.text('Diskon Grosir'), findsNothing);
 
     await tester.tap(find.byTooltip('Hapus pencarian'));
     await tester.pumpAndSettle();
-    expect(find.text('Diskon Grosir B2B'), findsOneWidget);
+    expect(find.text('Diskon Grosir'), findsOneWidget);
   });
 
   testWidgets('chip jenis menyaring katalog voucher', (tester) async {
@@ -624,7 +624,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Diskon Grosir B2B'), findsOneWidget);
+    expect(find.text('Diskon Grosir'), findsOneWidget);
     expect(find.text('s.d. Rp 15.000'), findsNothing);
   });
 
