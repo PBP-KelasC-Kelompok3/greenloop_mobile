@@ -605,28 +605,25 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      DeleteAccountAction(
-                        authService: widget.authService,
-                        foregroundColor: GreenLoopColors.red,
-                        outlined: true,
-                      ),
-                      const SizedBox(height: 6),
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
+                        height: 48,
+                        child: FilledButton.icon(
                           onPressed: _logout,
-                          icon: const Icon(Icons.logout, size: 18),
+                          icon: const Icon(Icons.logout),
                           label: const Text('Keluar'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: GreenLoopColors.red,
-                            side: BorderSide(color: GreenLoopColors.red),
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFCE9E8),
+                            foregroundColor: const Color(0xFFB3261E),
+                            elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      DeleteAccountAction(authService: widget.authService),
                     ],
                   ),
           ),
