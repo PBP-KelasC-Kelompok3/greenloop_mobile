@@ -17,6 +17,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
   String _start = '';
   String _end = '';
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   int _page = 1;
   int _requestGeneration = 0;
 
@@ -72,8 +73,39 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  // Cari otomatis setelah jeda singkat agar setiap ketikan tidak mengirim request.
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      _query = value.trim();
+      _page = 1;
+      _load();
+    });
+  }
+
+  // Enter menjalankan pencarian langsung tanpa menunggu debounce.
+  void _submitSearch(String value) {
+    _searchDebounce?.cancel();
+    _query = value.trim();
+    _page = 1;
+    _load();
+  }
+
+  // Tombol X mengosongkan query dan memuat lagi periode yang sedang aktif.
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    _query = '';
+    _page = 1;
+    setState(() {});
+    _load();
   }
 
   // Pilih tanggal awal/akhir dan aktifkan rentang kustom.
@@ -148,25 +180,28 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                     ),
                     const SizedBox(height: 9),
                     Row(
-                  children: [
-                    Expanded(
-                      child: _darkMetric(
-                        kgLabel(summary['total_kg'] ?? 0),
-                        'Total berat',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _darkMetric('${summary['count'] ?? 0}', 'Pikap'),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _darkMetric(
-                        '${summary['points'] ?? 0}',
-                        'Waste Points',
-                      ),
-                    ),
-                  ],
+                      children: [
+                        Expanded(
+                          child: _darkMetric(
+                            kgLabel(summary['total_kg'] ?? 0),
+                            'Total berat',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _darkMetric(
+                            '${summary['count'] ?? 0}',
+                            'Pikap',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _darkMetric(
+                            '${summary['points'] ?? 0}',
+                            'Waste Points',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -247,22 +282,20 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
               const SizedBox(height: 8),
               TextField(
                 controller: _searchController,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  labelText: 'Cari nama mitra',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.search),
-                    onPressed: () {
-                      _query = _searchController.text.trim();
-                      _page = 1;
-                      _load();
-                    },
-                  ),
+                  hintText: 'Cari nama mitra',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close),
+                          onPressed: _clearSearch,
+                        ),
                 ),
-                onSubmitted: (v) {
-                  _query = v;
-                  _page = 1;
-                  _load();
-                },
+                onChanged: _onSearchChanged,
+                onSubmitted: _submitSearch,
               ),
               const SizedBox(height: 12),
               const SizedBox(height: 12),

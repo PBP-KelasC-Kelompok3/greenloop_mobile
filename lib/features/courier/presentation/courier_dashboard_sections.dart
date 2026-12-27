@@ -515,7 +515,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Depok · ${weather.temperature}° ${weather.description}',
+                '${weather.location ?? 'Depok'} · ${weather.temperature}° ${weather.description}',
                 style: const TextStyle(
                   color: _ink,
                   fontSize: 12,

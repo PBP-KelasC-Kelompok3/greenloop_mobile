@@ -61,6 +61,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   bool _loading = true;
   bool _saving = false;
   bool _refreshingLocation = false;
+  bool _refreshingDashboardWeather = false;
   String? _error;
   Map<String, dynamic>? _dashboard;
   String? _dashboardError;
@@ -210,6 +211,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       // and proximity verification without requiring a manual map refresh.
       if (widget.mode == CourierPageMode.route) {
         unawaited(_refreshFromLocation());
+      } else if (widget.mode == CourierPageMode.dashboard) {
+        unawaited(_refreshWeatherForCurrentLocation());
       }
     } on ApiException catch (error) {
       final message = await _service.userFacingError(error);
@@ -224,6 +227,38 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _error = 'Data rute gagal dimuat. Periksa koneksi ke server.';
         _loading = false;
       });
+    }
+  }
+
+  // Ambil cuaca dashboard berdasarkan GPS terkini; kegagalan memakai cuaca default server.
+  Future<void> _refreshWeatherForCurrentLocation() async {
+    if (_service == null || _refreshingDashboardWeather) return;
+    _refreshingDashboardWeather = true;
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever ||
+          !await Geolocator.isLocationServiceEnabled()) {
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      final plan = await _service.fetchPlan(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (mounted) setState(() => _plan = plan);
+    } catch (_) {
+      // Keep the server's default weather card when GPS or the request fails.
+    } finally {
+      _refreshingDashboardWeather = false;
     }
   }
 
@@ -509,7 +544,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         position =
             cachedPosition != null &&
                 cachedAt != null &&
-                DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
+                DateTime.now().difference(cachedAt) <=
+                    const Duration(seconds: 60)
             ? cachedPosition
             : await Geolocator.getCurrentPosition(
                 locationSettings: const LocationSettings(

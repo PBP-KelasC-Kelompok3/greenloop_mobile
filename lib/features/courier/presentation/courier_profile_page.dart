@@ -360,11 +360,23 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
-                          child: OutlinedButton(
+                          height: 48,
+                          child: FilledButton.icon(
                             onPressed: _logout,
-                            child: const Text('Keluar dari akun'),
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Keluar'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFCE9E8),
+                              foregroundColor: const Color(0xFFB3261E),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        DeleteAccountAction(authService: widget.authService),
                       ],
                     ),
                   )

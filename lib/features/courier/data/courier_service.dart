@@ -38,11 +38,11 @@ class CourierService {
     return switch (result.status) {
       SessionCheckStatus.unauthenticated =>
         'Sesi login berakhir. Masuk kembali untuk membuka fitur Kurir.',
-      SessionCheckStatus.storageCleanupFailed =>
+      SessionCheckStatus.storageCleanupFailed => 
         'Sesi login berakhir, tetapi data sesi lama gagal dibersihkan. Masuk kembali untuk melanjutkan.',
       SessionCheckStatus.unavailable =>
         'Sesi login belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
-      SessionCheckStatus.authenticated =>
+      SessionCheckStatus.authenticated => 
         'Akun masih login, tetapi server menolak akses endpoint Kurir. Periksa izin autentikasi endpoint Kurir di backend.',
     };
   }
@@ -81,8 +81,7 @@ class CourierService {
       final message = switch (session.status) {
         SessionCheckStatus.unauthenticated =>
           'Sesi login berakhir. Masuk kembali untuk membuka fitur Kurir.',
-        SessionCheckStatus.storageCleanupFailed =>
-          'Sesi login berakhir, tetapi data sesi lama gagal dibersihkan. Masuk kembali untuk melanjutkan.',
+        SessionCheckStatus.storageCleanupFailed => 'Sesi login berakhir, tetapi data sesi lama gagal dibersihkan. Masuk kembali untuk melanjutkan.',
         SessionCheckStatus.unavailable =>
           'Sesi login belum dapat diperiksa. Periksa koneksi lalu coba lagi.',
         SessionCheckStatus.authenticated => throw StateError(
@@ -96,8 +95,7 @@ class CourierService {
     if (_isMissingCredentials(retry)) {
       throw ApiException(
         statusCode: retry.statusCode,
-        message:
-            'Akun masih login, tetapi server menolak akses endpoint Kurir. Periksa izin autentikasi endpoint Kurir di backend.',
+        message: 'Akun masih login, tetapi server menolak akses endpoint Kurir. Periksa izin autentikasi endpoint Kurir di backend.',
       );
     }
     return retry;
@@ -428,12 +426,14 @@ class CourierWeather {
     required this.description,
     required this.icon,
     required this.isRaining,
+    this.location,
   });
 
   final int temperature;
   final String description;
   final String icon;
   final bool isRaining;
+  final String? location;
 
   // Isi nilai cuaca default agar kartu tetap aman saat data parsial.
   factory CourierWeather.fromJson(Map<String, dynamic> json) => CourierWeather(
@@ -441,6 +441,7 @@ class CourierWeather {
     description: _asString(json['text'], fallback: 'Cuaca tidak diketahui'),
     icon: _asString(json['icon'], fallback: 'cloud'),
     isRaining: json['rain'] as bool? ?? false,
+    location: json['location'] as String?,
   );
 }
 
