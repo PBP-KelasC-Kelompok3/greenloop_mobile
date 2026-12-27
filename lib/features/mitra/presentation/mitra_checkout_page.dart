@@ -59,6 +59,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
 
   /// Peta dibuka di alamat usaha Mitra; pabrik GreenLoop kalau belum ada.
   LatLng _mapStart = const LatLng(-6.3627, 106.82715);
+  bool _startsAtProfile = false;
+  String _profileAddress = '';
 
   // Data penerima diisi dari profil Mitra dan tetap bisa diubah.
   @override
@@ -79,10 +81,12 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       profile?.kota,
       profile?.provinsi,
     ]);
+    _profileAddress = _address.text;
     final latitude = profile?.latitude;
     final longitude = profile?.longitude;
     if (latitude != null && longitude != null) {
       _mapStart = LatLng(latitude, longitude);
+      _startsAtProfile = true;
     }
   }
 
@@ -101,8 +105,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     _searchDebounce?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
+      // Titik yang sudah dikunci tetap dipakai walau wilayah ongkir diganti.
       _destination = null;
-      _shippingPoint = null;
       _options = const [];
       _selectedOption = null;
       _voucherPreview = null;
@@ -148,8 +152,14 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     // selection, so changing the pin must not issue another destination lookup.
   }
 
+  /// Wilayah ongkir hanya menggeser peta kalau pin belum punya tempat pasti:
+  /// belum dikunci, dan bukan titik usaha untuk alamat yang masih sama.
+  bool get _pinFollowsRegion =>
+      _shippingPoint == null &&
+      !(_startsAtProfile && _address.text.trim() == _profileAddress);
+
   void _onDestinationInput(String query) {
-    setState(() => _mapAddressQuery = query);
+    if (_pinFollowsRegion) setState(() => _mapAddressQuery = query);
     _search(query);
   }
 
@@ -632,7 +642,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                             setState(() {
                               _destination = d;
                               _destinationSearch.text = d.label;
-                              if (_shippingPoint == null) {
+                              if (_pinFollowsRegion) {
                                 _mapAddressQuery = d.label;
                               }
                               _destinations = const [];
@@ -703,7 +713,10 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                           ),
                         ),
                         subtitle: Text(
-                          '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta}' : ''}',
+                          [
+                            option.description,
+                            option.eta,
+                          ].where((part) => part.isNotEmpty).join(' · '),
                           style: const TextStyle(fontSize: 11),
                         ),
                         secondary: Text(
@@ -923,7 +936,7 @@ Widget _section(String title, Widget child) => Container(
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 12),
-      child,
+      Material(type: MaterialType.transparency, child: child),
     ],
   ),
 );

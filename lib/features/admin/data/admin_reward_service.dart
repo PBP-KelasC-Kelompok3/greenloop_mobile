@@ -6,7 +6,7 @@ import '../../auth/services/auth_service.dart';
 enum VoucherKind {
   discount('Diskon', 'Diskon'),
   freeShipping('Gratis Ongkir', 'Gratis ongkir'),
-  wholesale('Grosir B2B', 'Diskon grosir B2B');
+  wholesale('Grosir', 'Diskon grosir');
 
   const VoucherKind(this.label, this.summaryLabel);
 

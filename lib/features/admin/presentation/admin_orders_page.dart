@@ -172,7 +172,10 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
   Widget build(BuildContext context) {
     final visible = _visibleOrders;
     final waiting = _orders
-        .where((order) => order.paymentStatus != 'PAID')
+        .where(
+          (order) =>
+              order.paymentStatus != 'PAID' && order.status != 'CANCELLED',
+        )
         .length;
     final active = _orders
         .where(

@@ -141,7 +141,11 @@ class ShopShippingOption {
         courierCode: '${json['courier_code'] ?? ''}',
         courierName: '${json['courier_name'] ?? ''}',
         service: '${json['service'] ?? ''}',
-        description: '${json['description'] ?? ''}',
+        // Sebagian ekspedisi hanya mengirim kode angka, misalnya '240'.
+        description: '${json['description'] ?? ''}'.replaceFirst(
+          RegExp(r'^\s*\d+\s*$'),
+          '',
+        ),
         eta: shippingEtaLabel('${json['etd'] ?? ''}'),
         cost: _integer(json['cost']),
       );
@@ -376,8 +380,8 @@ class ConsumerCheckoutVoucher {
       ConsumerCheckoutVoucher(
         id: _integer(json['id']),
         code: '${json['code'] ?? ''}',
-        title: '${json['title'] ?? ''}',
-        description: '${json['description'] ?? ''}',
+        title: rupiahTextLabel('${json['title'] ?? ''}'),
+        description: rupiahTextLabel('${json['description'] ?? ''}'),
         valueLabel: voucherValueLabel('${json['value_label'] ?? ''}'),
         minimumSubtotal: _integer(json['minimum_subtotal']),
         isEligible: json['is_eligible'] == true,

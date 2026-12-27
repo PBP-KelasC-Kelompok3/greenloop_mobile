@@ -137,6 +137,27 @@ void main() {
     expect(find.text(_demoFinish), findsOneWidget);
   });
 
+  testWidgets('ambil penjemputan bertanya dulu saat masih ada tugas', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    await _openRoute(tester, _courierAuth(demo: true, requests: requests));
+    Iterable<http.Request> taken() =>
+        requests.where((r) => r.url.path.endsWith('/demo/take/'));
+
+    await tester.tap(find.text('Ambil Penjemputan (Mode Demo)'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Batal'));
+    await pumpFrames(tester);
+    expect(taken(), isEmpty);
+
+    await tester.tap(find.text('Ambil Penjemputan (Mode Demo)'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Ambil'));
+    await pumpFrames(tester);
+    expect(taken(), hasLength(1));
+  });
+
   testWidgets('tombol ambil penjemputan tidak ada di luar mode demo', (
     tester,
   ) async {

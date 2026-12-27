@@ -181,7 +181,7 @@ class RewardVoucherOffer {
 
   String get kindLabel => switch (kind) {
     'shipping' => 'Gratis Ongkir',
-    'wholesale' => 'Diskon Grosir B2B',
+    'wholesale' => 'Diskon Grosir',
     _ => 'Diskon',
   };
 
@@ -193,7 +193,7 @@ class RewardVoucherOffer {
         kind: json['kind'] as String? ?? 'discount',
         valueLabel: voucherValueLabel(json['value_label'] as String? ?? ''),
         pointsCost: _int(json['points_cost']),
-        description: json['description'] as String? ?? '',
+        description: rupiahTextLabel(json['description'] as String? ?? ''),
         validDays: _int(json['valid_days'], 30),
         canRedeem: json['can_redeem'] as bool? ?? false,
         minimumSubtotal: _int(json['minimum_subtotal']),

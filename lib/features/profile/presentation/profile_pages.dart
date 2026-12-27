@@ -72,7 +72,7 @@ class ProfilePage extends StatelessWidget {
                 subtitle: subtitle.isEmpty
                     ? (isMitra ? 'Profil usaha mitra' : 'Data akun GreenLoop')
                     : subtitle,
-                badge: isMitra ? 'Mitra B2B' : role.label,
+                badge: isMitra ? 'Mitra' : role.label,
               ),
               if (isMitra) ...[
                 const SizedBox(height: 10),

@@ -776,7 +776,7 @@ Widget _consumerSectionHeading(
 
 String _orderFilterEmoji(String filter) => switch (filter) {
   'Belum Bayar' => '\u{1F4B3}',
-  'Diproses' => '\u{1F9F9}',
+  'Diproses' => '\u{23F3}',
   'Dikirim' => '\u{1F69A}',
   'Terkirim' => '\u{1F4E6}',
   _ => '\u{1F6CD}',
@@ -961,7 +961,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                     onChanged: _searchChanged,
                     textInputAction: TextInputAction.search,
                     decoration: const InputDecoration(
-                      hintText: 'Cari sabun, pouch, paket...',
+                      hintText: 'Cari produk sabun',
                       prefixIcon: Icon(Icons.search, size: 19),
                       contentPadding: EdgeInsets.symmetric(vertical: 10),
                     ),
@@ -1540,8 +1540,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     _timer?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
+      // Titik yang sudah dikunci tetap dipakai walau wilayah ongkir diganti.
       _destination = null;
-      _shippingPoint = null;
       _options = const [];
       _selected = null;
       _quoting = false;
@@ -1587,7 +1587,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _onDestinationInput(String query) {
-    setState(() => _mapAddressQuery = query);
+    if (_shippingPoint == null) setState(() => _mapAddressQuery = query);
     _search(query);
   }
 
@@ -2090,9 +2090,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                                 ),
                               ),
                               subtitle: Text(
-                                option.eta.isEmpty
-                                    ? option.description
-                                    : '${option.eta} · ${option.description}',
+                                [
+                                  option.eta,
+                                  option.description,
+                                ].where((part) => part.isNotEmpty).join(' · '),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: GreenLoopColors.textInk,
@@ -3615,7 +3616,7 @@ class _ProductCard extends StatelessWidget {
             ),
           if (product.priceB2b != null)
             Text(
-              'Grosir B2B ${_money(product.priceB2b!)}',
+              'Grosir ${_money(product.priceB2b!)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 8, color: GreenLoopColors.muted),
@@ -3786,7 +3787,7 @@ class _ProductDetailState extends State<_ProductDetail> {
                     children: [
                       Expanded(
                         child: _PurchaseTypeCard(
-                          title: 'Ritel (B2C)',
+                          title: 'Ritel',
                           price: product.priceB2c ?? product.price,
                           note: 'Harga Konsumen',
                           selected: _retailSelected,
@@ -3797,9 +3798,9 @@ class _ProductDetailState extends State<_ProductDetail> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _PurchaseTypeCard(
-                          title: 'Grosir (B2B)',
+                          title: 'Grosir',
                           price: product.priceB2b,
-                          note: 'Khusus Mitra',
+                          note: 'Daftar sebagai Mitra',
                           selected: false,
                           enabled: false,
                           onTap: () => setState(() => _showPartnerNote = true),
@@ -4071,7 +4072,7 @@ class _PurchaseTypeCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                price == null ? 'Belum tersedia' : _money(price!),
+                price == null ? 'Khusus Mitra' : _money(price!),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -4269,7 +4270,7 @@ Widget _section(String title, Widget child) => Container(
     children: [
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
-      child,
+      Material(type: MaterialType.transparency, child: child),
     ],
   ),
 );
