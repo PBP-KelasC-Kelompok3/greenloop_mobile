@@ -172,9 +172,9 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                 ),
               ),
               const SizedBox(height: 10),
-              // Dibungkus ke baris berikutnya supaya semua pilihan terlihat.
-              Wrap(
-                spacing: 7,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children:
                       [
                             ('today', 'Hari ini'),
@@ -184,7 +184,9 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                             ('custom', 'Pilih tanggal'),
                           ]
                           .map(
-                            (entry) => ChoiceChip(
+                            (entry) => Padding(
+                              padding: const EdgeInsets.only(right: 7),
+                              child: ChoiceChip(
                                 label: Text(entry.$2),
                                 selected: _period == entry.$1,
                                 selectedColor: const Color(0xFF0F3D2A),
@@ -213,8 +215,10 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                                   }
                                 },
                               ),
+                            ),
                           )
                           .toList(),
+                ),
               ),
               if (_period == 'custom') ...[
                 const SizedBox(height: 8),
