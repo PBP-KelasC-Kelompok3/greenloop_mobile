@@ -204,7 +204,7 @@ AuthService testCourierAuthService({List<http.Request>? requests}) =>
                     {'label': 'Tugas hari ini', 'value': '1'},
                     {'label': 'Selesai', 'value': '0'},
                   ],
-                  'chart_title': 'Limbah terkumpul per hari',
+                  'chart_title': 'Limbah terkumpul minggu ini',
                   'chart': {
                     'subtitle': '2 Des – 8 Des',
                     'bars': [

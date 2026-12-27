@@ -19,7 +19,7 @@ void main() {
     );
     await pumpFrames(tester, count: 12);
 
-    expect(find.text('Limbah terkumpul per hari'), findsOneWidget);
+    expect(find.text('Limbah terkumpul minggu ini'), findsOneWidget);
     expect(find.text('Per Bulan'), findsOneWidget);
 
     await tester.tap(find.text('Per Minggu'));
