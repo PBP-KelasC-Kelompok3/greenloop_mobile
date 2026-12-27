@@ -234,19 +234,30 @@ class CourierService {
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
+  // Mode demo: ambil satu pickup yang sudah disetujui dan belum dikerjakan.
+  Future<CourierPlan> takeDemoPickup() async {
+    final response = await _api.postForm(
+      '/api/courier/route/demo/take/',
+      fields: const {},
+    );
+    return _planFromResponse(response, dutyOverride: _dutyOverride);
+  }
+
   // Kirim berat aktual dan koordinat sebagai bukti penyelesaian pickup.
   Future<CourierPlan> finishPickup({
     required int id,
     required String weightKg,
-    required double latitude,
-    required double longitude,
+    double? latitude,
+    double? longitude,
   }) async {
     final response = await _api.postForm(
       '/api/courier/route/$id/finish/',
       fields: {
         'weight_kg': weightKg,
-        'lat': latitude.toString(),
-        'lng': longitude.toString(),
+        if (latitude != null && longitude != null) ...{
+          'lat': latitude.toString(),
+          'lng': longitude.toString(),
+        },
       },
     );
     return _planFromResponse(response, dutyOverride: _dutyOverride);
@@ -318,6 +329,7 @@ class CourierPlan {
     this.boundary = const [],
     this.routeDashed = false,
     this.locationNote,
+    this.demoMode = false,
   });
 
   final List<CourierStop> stops;
@@ -336,6 +348,7 @@ class CourierPlan {
   final List<List<double>> boundary;
   final bool routeDashed;
   final String? locationNote;
+  final bool demoMode;
 
   // Server dapat mengirim field camelCase; fallback profil menjaga status akun.
   factory CourierPlan.fromJson(
@@ -404,6 +417,7 @@ class CourierPlan {
           json['route'] is Map &&
           ((json['route'] as Map)['dashed'] as bool? ?? false),
       locationNote: _asNullableString(json['locationNote']),
+      demoMode: json['demoMode'] as bool? ?? false,
     );
   }
 }
@@ -440,12 +454,14 @@ class CourierStop {
     required this.slot,
     required this.estimatedKg,
     required this.actualKg,
+    this.pointsPerKg = 5,
     required this.vehicle,
     required this.status,
     required this.photoNote,
     this.photoUrl,
     this.latitude,
     this.longitude,
+    this.isDemo = false,
   });
 
   final int id;
@@ -455,12 +471,19 @@ class CourierStop {
   final String slot;
   final double estimatedKg;
   final double? actualKg;
+
+  /// Tarif poin per kilogram sesuai level Mitra di titik ini.
+  final int pointsPerKg;
+
   final String vehicle;
   final String status;
   final String photoNote;
   final String? photoUrl;
   final double? latitude;
   final double? longitude;
+
+  /// Pickup demo bisa diselesaikan tanpa verifikasi lokasi.
+  final bool isDemo;
 
   bool get isDone => status == 'done';
   bool get isActive => status == 'active';
@@ -474,12 +497,14 @@ class CourierStop {
     slot: _asString(json['slot']),
     estimatedKg: _asDouble(json['estKg']),
     actualKg: json['actualKg'] == null ? null : _asDouble(json['actualKg']),
+    pointsPerKg: _asNullableInt(json['pointsPerKg']) ?? 5,
     vehicle: _asString(json['vehicle']),
     status: _asString(json['status'], fallback: 'next'),
     photoNote: _asString(json['photoNote']),
     photoUrl: _asNullableString(json['photoUrl']),
     latitude: json['lat'] == null ? null : _asDouble(json['lat']),
     longitude: json['lng'] == null ? null : _asDouble(json['lng']),
+    isDemo: json['isDemo'] as bool? ?? false,
   );
 }
 

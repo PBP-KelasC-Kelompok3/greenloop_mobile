@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../data/mitra_shop_service.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class MitraOrdersPage extends StatefulWidget {
   const MitraOrdersPage({required this.service, super.key});
@@ -47,6 +49,33 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
             .showSnackBar(SnackBar(content: Text('$error')));
       }
     }
+  }
+
+  Future<void> _cancel(ShopOrder order) async {
+    if (!await confirmCancelOrder(context)) return;
+    var message = 'Pesanan dibatalkan.';
+    try {
+      await widget.service.cancelOrder(order.id);
+    } catch (error) {
+      message = '$error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    await _load();
+  }
+
+  Future<void> _simulatePayment(ShopOrder order) async {
+    var message = 'Pembayaran disimulasikan.';
+    try {
+      await widget.service.simulatePayment(order.id);
+    } catch (error) {
+      message = '$error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    await _load();
   }
 
   Future<void> _pay(ShopOrder order) async {
@@ -129,6 +158,8 @@ class _MitraOrdersPageState extends State<MitraOrdersPage> {
                     service: widget.service,
                     onRefreshPayment: () => _refreshPayment(order),
                     onPay: () => _pay(order),
+                    onCancel: () => _cancel(order),
+                    onSimulatePayment: () => _simulatePayment(order),
                   ),
               ],
             ),
@@ -142,11 +173,15 @@ class _OrderCard extends StatefulWidget {
     required this.service,
     required this.onRefreshPayment,
     required this.onPay,
+    required this.onCancel,
+    required this.onSimulatePayment,
   });
   final ShopOrder order;
   final MitraShopService service;
   final VoidCallback onRefreshPayment;
   final VoidCallback onPay;
+  final VoidCallback onCancel;
+  final VoidCallback onSimulatePayment;
 
   @override
   State<_OrderCard> createState() => _OrderCardState();
@@ -161,6 +196,8 @@ class _OrderCardState extends State<_OrderCard> {
     final service = widget.service;
     final onRefreshPayment = widget.onRefreshPayment;
     final onPay = widget.onPay;
+    final onCancel = widget.onCancel;
+    final onSimulatePayment = widget.onSimulatePayment;
     final status = _status(order.status);
     final isPickup = order.fulfillmentMethod == 'self_pickup';
     final steps = isPickup
@@ -392,6 +429,7 @@ class _OrderCardState extends State<_OrderCard> {
                                 vertical: 6,
                               ),
                               textStyle: const TextStyle(
+                                fontFamily: GreenLoopTypography.fontFamily,
                                 fontSize: 11,
                                 height: 1.1,
                                 fontWeight: FontWeight.w600,
@@ -411,6 +449,7 @@ class _OrderCardState extends State<_OrderCard> {
                                 vertical: 6,
                               ),
                               textStyle: const TextStyle(
+                                fontFamily: GreenLoopTypography.fontFamily,
                                 fontSize: 11,
                                 height: 1.1,
                                 fontWeight: FontWeight.w600,
@@ -421,12 +460,36 @@ class _OrderCardState extends State<_OrderCard> {
                         ),
                       ],
                     ),
+                    if (order.canSimulatePayment)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: onSimulatePayment,
+                            child: const Text(
+                              'Simulasikan Pembayaran (Mode Demo)',
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (order.canCancel)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: onCancel,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                          ),
+                          child: const Text('Batalkan pesanan'),
+                        ),
+                      ),
                   ],
                   if (order.status == 'CANCELLED')
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
                       child: Text(
-                        'Pembayaran gagal atau kedaluwarsa; stok pesanan sudah dilepas.',
+                        'Pesanan dibatalkan, atau pembayarannya gagal/kedaluwarsa; stok pesanan sudah dilepas.',
                         style: TextStyle(
                           color: GreenLoopColors.muted,
                           fontSize: 11,
@@ -871,17 +934,17 @@ String _stepLabel(String value) => switch (value) {
 };
 
 (String, Color) _status(String value) => switch (value) {
-  'ORDERED' => ('Pesanan dibuat', const Color(0xFF52677D)),
-  'PENDING' => ('Menunggu bayar', const Color(0xFF9A6200)),
-  'PAID' => ('Dibayar', const Color(0xFF15756F)),
-  'PROCESSING' => ('Diproses', const Color(0xFF4B62A8)),
-  'PACKED' => ('Dikemas', const Color(0xFF7650A1)),
-  'READY_FOR_PICKUP' => ('Siap diambil', const Color(0xFF9A5727)),
-  'COURIER_BOOKED' => ('Siap diserahkan', const Color(0xFF286C9D)),
-  'SHIPPED' => ('Dalam pengiriman', const Color(0xFF167B9A)),
-  'DELIVERED' => ('Terkirim', const Color(0xFF347A4A)),
-  'PICKED_UP' => ('Sudah diambil', const Color(0xFF16805B)),
-  'CANCELLED' => ('Dibatalkan', const Color(0xFFB3261E)),
+  'ORDERED' => ('Pesanan dibuat', statusTone('ORDERED').foreground),
+  'PENDING' => ('Menunggu bayar', statusTone('PENDING').foreground),
+  'PAID' => ('Dibayar', statusTone('PAID').foreground),
+  'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
+  'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
+  'READY_FOR_PICKUP' => ('Siap diambil', statusTone('READY_FOR_PICKUP').foreground),
+  'COURIER_BOOKED' => ('Siap diserahkan', statusTone('COURIER_BOOKED').foreground),
+  'SHIPPED' => ('Dalam pengiriman', statusTone('SHIPPED').foreground),
+  'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
+  'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),
+  'CANCELLED' => ('Dibatalkan', statusTone('CANCELLED').foreground),
   _ => (value, GreenLoopColors.muted),
 };
 String _shortId(String value) => value.length > 12

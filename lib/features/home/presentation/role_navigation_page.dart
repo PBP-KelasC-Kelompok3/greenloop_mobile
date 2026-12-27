@@ -66,11 +66,31 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
 
   void _selectTab(int index) => setState(() {
     _selectedIndex = index;
+    _showMitraHistory = false;
     _showAdminProfile = false;
   });
 
   void _selectTabLabel(String label) =>
       _selectTab(_tabs.indexWhere((tab) => tab.label == label));
+
+  void _closeMitraHistory() => setState(() {
+    _showMitraHistory = false;
+    if (_tabs[_selectedIndex].label == 'Jemput') {
+      _selectedIndex = 0;
+    }
+  });
+
+  /// Tombol Kembali Android mengikuti panah kembali di halaman; dari tab lain
+  /// ia ke tab pertama dulu, dan baru dari sana keluar aplikasi.
+  void _handleSystemBack() {
+    if (_showMitraHistory) {
+      _closeMitraHistory();
+    } else if (_showAdminProfile) {
+      setState(() => _showAdminProfile = false);
+    } else {
+      _selectTab(0);
+    }
+  }
 
   Widget _selectedPage() {
     if (_tabRole == GLTabRole.kurir &&
@@ -93,16 +113,11 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       );
     }
 
-    // Riwayat penjemputan Mitra (halaman Filza) tampil penuh tanpa tab bar.
+    // Riwayat penjemputan Mitra (halaman Filza) menggantikan isi tab aktif.
     if (_tabRole == GLTabRole.mitra && _showMitraHistory) {
       return MitraPickupHistoryPage(
         authService: widget.authService,
-        onBack: () => setState(() {
-          _showMitraHistory = false;
-          if (_tabs[_selectedIndex].label == 'Jemput') {
-            _selectedIndex = 0;
-          }
-        }),
+        onBack: _closeMitraHistory,
         onCreatePickup: () => setState(() {
           _showMitraHistory = false;
           _selectedIndex = _tabs.indexWhere((t) => t.label == 'Jemput');
@@ -268,31 +283,17 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       );
     }
 
-    // Ajukan Penjemputan dan Riwayat (halaman Filza) punya tombol kembali
-    // sendiri dan tampil tanpa tab bar, seperti di main.
-    if (_tabRole == GLTabRole.mitra &&
-        (_showMitraHistory || _tabs[_selectedIndex].label == 'Jemput')) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final page = _selectedPage();
-          if (constraints.maxWidth < GLResponsiveBreakpoints.tablet) {
-            return page;
-          }
-          return ColoredBox(
-            color: GreenLoopColors.background,
-            child: SizedBox.expand(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: page,
-                ),
-              ),
-            ),
-          );
-        },
-      );
-    }
+    return PopScope(
+      canPop:
+          _selectedIndex == 0 && !_showMitraHistory && !_showAdminProfile,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleSystemBack();
+      },
+      child: _buildTabs(),
+    );
+  }
+
+  Widget _buildTabs() {
     if (_tabRole == GLTabRole.kurir &&
         widget.authService != null &&
         widget.authService?.currentUser?.courierProfile?.isApproved != true) {

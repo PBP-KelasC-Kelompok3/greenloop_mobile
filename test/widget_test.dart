@@ -618,7 +618,7 @@ void main() {
 
     expect(find.text('Live Impact'), findsOneWidget);
     expect(find.text('1.250 kg'), findsOneWidget);
-    expect(find.text('625 kg CO₂e'), findsOneWidget);
+    expect(find.text('625 kg CO2e'), findsOneWidget);
     expect(find.textContaining('12.480'), findsNothing);
 
     final loginButton = find.text('Masuk ke akun');

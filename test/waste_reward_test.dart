@@ -13,6 +13,7 @@ import 'package:greenloop_mobile/features/waste_reward/data/reward_cache.dart';
 import 'package:greenloop_mobile/features/waste_reward/data/reward_service.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/waste_reward_page.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/owned_voucher_card.dart';
+import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/reward_visuals.dart';
 import 'package:greenloop_mobile/features/waste_reward/presentation/widgets/voucher_check_sheet.dart';
 import 'package:greenloop_mobile/shared/theme/greenloop_theme.dart';
 import 'package:http/http.dart' as http;
@@ -290,6 +291,57 @@ void main() {
 
     expect(find.text('Level Platinum'), findsOneWidget);
     expect(find.text('Level tertinggi tercapai'), findsOneWidget);
+  });
+
+  testWidgets('benefit level dan voucher terkunci tampil dari server', (
+    tester,
+  ) async {
+    final summary = _summary()
+      ..['points_per_kg'] = 6
+      ..['tier_benefits'] = [
+        for (final (tier, threshold, rate) in const [
+          ('Bronze', 0, 5),
+          ('Silver', 1000, 6),
+          ('Gold', 3000, 7),
+          ('Platinum', 5000, 8),
+        ])
+          {'tier': tier, 'threshold': threshold, 'points_per_kg': rate},
+      ]
+      ..['vouchers'] = [
+        _voucher(8, 'Umum', 'discount', 'Rp 10.000', 100),
+        {
+          ..._voucher(9, 'Khusus Gold', 'discount', 'Rp 50.000', 100),
+          'min_tier': 'Gold',
+          'tier_locked': true,
+          'can_redeem': false,
+        },
+      ];
+    final backend = _FakeRewardBackend()..summary = summary;
+    await _pumpReward(tester, backend);
+
+    expect(find.text('1 kg terverifikasi = 6 Waste Points'), findsOneWidget);
+    expect(find.text('Benefit Tiap Level'), findsOneWidget);
+    expect(find.text('Levelmu'), findsOneWidget);
+    expect(find.text('Gold ke atas'), findsOneWidget);
+
+    // Kartu tanpa label level ikut setinggi tetangganya; garis sobekannya
+    // tetap sejajar dan menempel di bagian bawah tiket.
+    final dividers = find.descendant(
+      of: find.byKey(const Key('voucher-catalog')),
+      matching: find.byType(DashedDivider),
+    );
+    expect(dividers, findsNWidgets(2));
+    expect(
+      tester.getTopLeft(dividers.first).dy,
+      tester.getTopLeft(dividers.last).dy,
+    );
+
+    // Poin cukup (2.430), tetapi level belum: tombol tidak membuka konfirmasi.
+    await _scrollTo(tester, find.text('Terkunci'));
+    await tester.tap(find.text('Terkunci'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tukar Voucher?'), findsNothing);
+    expect(backend.redeemCalls, isEmpty);
   });
 
   testWidgets('tukar voucher memakai kode dari server dan membuka M24', (

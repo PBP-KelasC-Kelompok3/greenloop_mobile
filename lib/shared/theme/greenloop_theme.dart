@@ -19,7 +19,7 @@ class GreenLoopColors {
   static const paleGreen = Color(0xFFEAF5EC);
   static const surface = Color(0xFFF5F8F3);
   static const border = Color(0xFFE3E9E0);
-  static const muted = Color(0xFF6B7A68);
+  static const muted = Color(0xFF56655A);
   static const ink = Color(0xFF193225);
   static const white = Colors.white;
 
@@ -27,7 +27,7 @@ class GreenLoopColors {
   // Sengaja dipisah dari `ink` / `muted` supaya warna ikon dan komponen
   // lain yang masih memakai token lama tidak ikut berubah.
   static const textInk = Color(0xFF16281B);
-  static const textMuted = Color(0xFF5E6E62);
+  static const textMuted = Color(0xFF56655A);
 
   // Token warna dari variabel Figma "GreenLoop Mobile" (color/*).
   static const green900 = Color(0xFF123A20);
@@ -38,9 +38,11 @@ class GreenLoopColors {
   static const lime = Color(0xFFB5E07A);
   static const background = Color(0xFFF6F8F3);
   static const cardBorder = Color(0xFFDCE5D7);
+  // Batas kolom isian harus kelihatan: 3,6:1 di atas putih (WCAG 1.4.11).
+  static const fieldBorder = Color(0xFF7A8B7B);
   static const amber = Color(0xFFE89B2A);
   static const amber100 = Color(0xFFFDF1DC);
-  static const red = Color(0xFFD6372F);
+  static const red = Color(0xFFB3261E);
   static const red100 = Color(0xFFFBE6E5);
   static const blue = Color(0xFF3B82C4);
   static const blue100 = Color(0xFFE3EFFA);
@@ -187,13 +189,13 @@ class GreenLoopTheme {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: GreenLoopColors.cardBorder,
+            color: GreenLoopColors.fieldBorder,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: GreenLoopColors.cardBorder,
+            color: GreenLoopColors.fieldBorder,
           ),
         ),
         focusedBorder: OutlineInputBorder(

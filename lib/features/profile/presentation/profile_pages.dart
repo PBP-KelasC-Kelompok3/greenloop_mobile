@@ -155,7 +155,7 @@ class ProfilePage extends StatelessWidget {
                   label: const Text('Keluar'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFFCE9E8),
-                    foregroundColor: const Color(0xFFE9534F),
+                    foregroundColor: const Color(0xFFB3261E),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -252,7 +252,7 @@ class ProfilePage extends StatelessWidget {
         case 'Bantuan & FAQ':
           Navigator.of(
             context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const MitraFaqPage()));
+          ).push(MaterialPageRoute<void>(builder: (_) => MitraFaqPage(isDemo: auth.currentUser?.isDemo ?? false)));
           return;
       }
     }

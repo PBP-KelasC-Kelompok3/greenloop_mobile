@@ -118,6 +118,9 @@ class FakeCourierService extends CourierService {
   }
 
   @override
+  Future<void> changePassword(Map<String, dynamic> data) async {}
+
+  @override
   Future<Map<String, dynamic>> fetchCourierProfile() async =>
       profileData ??
       {

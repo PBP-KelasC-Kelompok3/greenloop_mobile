@@ -38,9 +38,9 @@ extension GLToneColors on GLTone {
   Color get foreground => switch (this) {
     GLTone.green => GreenLoopColors.green700,
     GLTone.lime => GreenLoopColors.green900,
-    GLTone.amber => GreenLoopColors.amber,
+    GLTone.amber => const Color(0xFF8A5300),
     GLTone.red => GreenLoopColors.red,
-    GLTone.blue => GreenLoopColors.blue,
+    GLTone.blue => const Color(0xFF1D5FA8),
     GLTone.neutral => GreenLoopColors.textMuted,
   };
 }

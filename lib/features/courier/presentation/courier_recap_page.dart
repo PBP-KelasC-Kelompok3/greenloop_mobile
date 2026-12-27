@@ -420,13 +420,8 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
 
   // Satu kartu riwayat berat dari hasil rekap API.
   Widget _logCard(Map<String, dynamic> item) {
-    final status = '${item['status'] ?? ''}';
-    final actual = item['actual_kg'];
-    final date = _displayDate('${item['date'] ?? ''}');
-    final slot = '${item['slot'] ?? ''}';
-    final weight = actual == null || '$actual'.isEmpty
-        ? '${item['est_kg']} kg estimasi'
-        : '$actual kg aktual';
+    final date = _displayDate('${item['collected_at'] ?? ''}');
+    final notes = '${item['notes'] ?? ''}';
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(13),
@@ -448,24 +443,13 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${item['partner'] ?? 'Mitra'}',
+                      '${item['partner_name'] ?? 'Mitra'}',
                       style: const TextStyle(
                         color: _ink,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
                     ),
-                    if ('${item['area'] ?? ''}'.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        '${item['area']}',
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 11,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -485,7 +469,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                 ),
               ),
               const SizedBox(width: 6),
-              _historyStatus(status),
+              _doneBadge(),
             ],
           ),
           const Padding(
@@ -497,23 +481,16 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
             runSpacing: 7,
             children: [
               _historyDetail(
-                Icons.confirmation_number_outlined,
-                '${item['code']}',
+                Icons.scale_outlined,
+                '${item['weight_kg']} kg aktual',
               ),
-              if (slot.isNotEmpty)
-                _historyDetail(Icons.access_time_rounded, slot),
-              _historyDetail(Icons.scale_outlined, weight),
-              if ('${item['vehicle'] ?? ''}'.isNotEmpty)
-                _historyDetail(
-                  Icons.local_shipping_outlined,
-                  '${item['vehicle']}',
-                ),
+              _historyDetail(Icons.eco_outlined, '${item['points']} poin'),
             ],
           ),
-          if ('${item['note'] ?? ''}'.isNotEmpty) ...[
+          if (notes.isNotEmpty) ...[
             const SizedBox(height: 9),
             Text(
-              'Catatan mitra: ${item['note']}',
+              'Catatan: $notes',
               style: const TextStyle(color: _muted, fontSize: 11),
             ),
           ],
@@ -538,29 +515,18 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
-  // Badge konsisten untuk status pickup pada kartu rekap.
-  Widget _historyStatus(String status) {
-    final (label, foreground, background) = switch (status) {
-      'scheduled' => (
-        'Dijadwalkan',
-        const Color(0xFF2F6FDB),
-        const Color(0xFFE8F0FE),
-      ),
-      'ongoing' => ('Dalam perjalanan', _green, _bg),
-      'done' => ('Selesai', _green, _bg),
-      'cancelled' => ('Dibatalkan', _danger, const Color(0xFFFDE8E8)),
-      _ => ('Semua', _muted, _bg),
-    };
+  // API rekap hanya mengirim timbangan dari pickup yang sudah selesai.
+  Widget _doneBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: background,
+        color: _bg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        'Selesai',
         style: TextStyle(
-          color: foreground,
+          color: _green,
           fontWeight: FontWeight.w700,
           fontSize: 10,
         ),

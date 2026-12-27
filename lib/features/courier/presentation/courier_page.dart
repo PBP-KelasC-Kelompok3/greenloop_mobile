@@ -15,6 +15,7 @@ import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/courier_service.dart';
 import 'courier_secondary_pages.dart';
+import 'courier_weight_check.dart';
 
 part 'courier_dashboard_sections.dart';
 part 'courier_route_sections.dart';
@@ -312,6 +313,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
 
   bool _isInsideDepok(double latitude, double longitude) {
     final points = _plan?.boundary ?? const <List<double>>[];
+    // Server tidak mengirim batas selama mode demo: kurir boleh di mana saja.
+    if (points.isEmpty && _plan?.demoMode == true) return true;
     if (points.length < 3) return false;
     var inside = false;
     for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -421,6 +424,23 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  Future<void> _takeDemoPickup() async {
+    if (_service == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final plan = await _service.takeDemoPickup();
+      if (!mounted) return;
+      setState(() => _plan = plan);
+      _message('Penjemputan demo masuk ke rutemu.');
+    } on ApiException catch (error) {
+      if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) _message('Gagal mengambil penjemputan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   // Validasi berat dan lokasi sebelum mengirim penyelesaian pickup.
   Future<void> _finishPickup(CourierStop stop, {String? weightInput}) async {
     final weight =
@@ -436,49 +456,61 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       _message('Masukkan berat aktual antara 0,1 sampai 5.000 kg.');
       return;
     }
+    if (!await confirmPickupWeight(
+          context,
+          weight: parsedWeight,
+          estimate: stop.estimatedKg.toDouble(),
+        ) ||
+        !mounted) {
+      return;
+    }
 
     setState(() => _saving = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _saving = false;
-            _locationDeniedForever = true;
-          });
-          _showLocationSettingsPrompt();
+      var position = _lastRoutePosition;
+      // Pickup demo tidak perlu verifikasi lokasi.
+      if (!stop.isDemo) {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
         }
-        return;
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.deniedForever) {
+          if (mounted) {
+            setState(() {
+              _saving = false;
+              _locationDeniedForever = true;
+            });
+            _showLocationSettingsPrompt();
+          }
+          return;
+        }
+        if (permission == LocationPermission.denied) {
+          throw Exception(
+            'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
+          );
+        }
+        final cachedPosition = _lastRoutePosition;
+        final cachedAt = _lastRouteFetchAt;
+        position =
+            cachedPosition != null &&
+                cachedAt != null &&
+                DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
+            ? cachedPosition
+            : await Geolocator.getCurrentPosition(
+                locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  timeLimit: Duration(seconds: 25),
+                ),
+              );
       }
-      if (permission == LocationPermission.denied) {
-        throw Exception(
-          'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
-        );
-      }
-      final cachedPosition = _lastRoutePosition;
-      final cachedAt = _lastRouteFetchAt;
-      final position =
-          cachedPosition != null &&
-              cachedAt != null &&
-              DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
-          ? cachedPosition
-          : await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                timeLimit: Duration(seconds: 25),
-              ),
-            );
       final plan = await _service!.finishPickup(
         id: stop.id,
         weightKg: weight.replaceAll(',', '.'),
-        latitude: position.latitude,
-        longitude: position.longitude,
+        latitude: position?.latitude,
+        longitude: position?.longitude,
       );
       if (!mounted) return;
       setState(() {
@@ -654,6 +686,25 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                           stops.indexOf(active.first),
                           stops.length,
                         ),
+                      if (_plan!.demoMode && _plan!.isApproved) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            onPressed: _saving ? null : _takeDemoPickup,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _green,
+                              side: const BorderSide(color: _green),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Ambil Penjemputan (Mode Demo)'),
+                          ),
+                        ),
+                      ],
                       if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _fullDirections(_plan!),

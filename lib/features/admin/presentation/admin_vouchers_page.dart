@@ -97,6 +97,7 @@ class _AdminVouchersPageState extends State<AdminVouchersPage> {
             kind: voucher.kind,
             valueLabel: voucher.valueLabel,
             audience: voucher.audience,
+            minTier: voucher.minTier,
             pointsCost: voucher.pointsCost,
             description: voucher.description,
             minimumSubtotal: voucher.minimumSubtotal,
@@ -267,6 +268,7 @@ class _VoucherRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${voucher.kind.summaryLabel} · ${voucher.audience.label} · '
+                      '${voucher.minTier == VoucherMinTier.bronze ? '' : 'Level ${voucher.minTier.label} · '}'
                       '${voucher.audience == VoucherAudience.consumer
                           ? 'Min. belanja Rp${thousands(voucher.minimumSubtotal)} · aktif sampai diarsipkan'
                           : voucher.audience == VoucherAudience.both
@@ -353,6 +355,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
   late final _description = TextEditingController(text: _v?.description);
   late VoucherKind _kind = _v?.kind ?? VoucherKind.discount;
   late VoucherAudience _audience = _v?.audience ?? VoucherAudience.mitra;
+  late VoucherMinTier _minTier = _v?.minTier ?? VoucherMinTier.bronze;
   late bool _active = _v?.isActive ?? true;
 
   /// Slug ikut judul sampai admin mengubah slug sendiri.
@@ -420,6 +423,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
         code: code,
         kind: _kind,
         audience: _audience,
+        minTier: _minTier,
         valueLabel: _value.text.trim(),
         pointsCost: _number(_cost),
         minimumSubtotal: _number(_minimum),
@@ -498,6 +502,7 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                       _audience = VoucherAudience.values[index];
                       if (_audience != VoucherAudience.mitra) {
                         _kind = VoucherKind.discount;
+                        _minTier = VoucherMinTier.bronze;
                         _cost.clear();
                       }
                     }),
@@ -517,6 +522,24 @@ class _AdminVoucherFormPageState extends State<AdminVoucherFormPage> {
                       color: GreenLoopColors.textMuted,
                     ),
                   ),
+                  if (_audience == VoucherAudience.mitra) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Level minimal Mitra',
+                      style: adminText(13, FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    GLSegmentedControl(
+                      key: const Key('voucher-min-tier'),
+                      labels: [
+                        for (final tier in VoucherMinTier.values) tier.label,
+                      ],
+                      selectedIndex: _minTier.index,
+                      onSelected: (index) => setState(
+                        () => _minTier = VoucherMinTier.values[index],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

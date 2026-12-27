@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 
 class MitraFaqPage extends StatefulWidget {
-  const MitraFaqPage({super.key});
+  const MitraFaqPage({this.isDemo = false, super.key});
+
+  final bool isDemo;
 
   @override
   State<MitraFaqPage> createState() => _MitraFaqPageState();
@@ -16,6 +18,25 @@ class _MitraFaqPageState extends State<MitraFaqPage> {
     'Penjemputan',
     'Status & Riwayat',
   ];
+
+  /// Jawaban yang berbeda selama mode demo, saat aturan lokasi dan jam dibuka.
+  static const _demoItems = {
+    'Mengapa lokasi di luar Kota Depok tidak bisa dipilih?': _FaqItem(
+      category: 'Akun & Lokasi',
+      question: 'Apakah lokasi di luar Kota Depok bisa dipilih?',
+      answer: 'Bisa. Selama mode demo, titik penjemputan boleh di mana saja. Layanan aslinya khusus Kota Depok.',
+    ),
+    'Kapan jadwal penjemputan bisa dipilih?': _FaqItem(
+      category: 'Penjemputan',
+      question: 'Kapan jadwal penjemputan bisa dipilih?',
+      answer: 'Pilih slot yang tersedia: 08.00–10.00, 10.00–12.00, 13.00–15.00, atau 15.00–17.00 WIB. Selama mode demo, semua slot hari ini dan hari Minggu juga bisa dipilih.',
+    ),
+    'Mengapa titik lokasi usaha harus disimpan?': _FaqItem(
+      category: 'Akun & Lokasi',
+      question: 'Mengapa titik lokasi usaha harus disimpan?',
+      answer: 'Pengajuan penjemputan membutuhkan titik lokasi usaha yang tersimpan. Atur pin di peta pada Profil Mitra lalu simpan perubahan. Titik yang tersimpan akan terkunci dan dapat diubah kembali melalui tombol “Ubah titik”.',
+    ),
+  };
 
   static const _items = [
     _FaqItem(
@@ -77,6 +98,7 @@ class _MitraFaqPageState extends State<MitraFaqPage> {
   List<_FaqItem> get _visibleItems {
     final query = _searchController.text.trim().toLowerCase();
     return _items
+        .map((item) => widget.isDemo ? _demoItems[item.question] ?? item : item)
         .where((item) {
           final categoryMatches =
               _selectedCategory == 'Semua' ||
@@ -229,10 +251,10 @@ class _FaqCard extends StatelessWidget {
   final _FaqItem item;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: GreenLoopColors.border),
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: GreenLoopColors.border),
       borderRadius: BorderRadius.circular(13),
     ),
     child: Theme(

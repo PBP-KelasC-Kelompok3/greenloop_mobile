@@ -31,6 +31,24 @@ enum VoucherAudience {
   };
 }
 
+/// Level minimal Mitra yang boleh menukar voucher.
+enum VoucherMinTier {
+  bronze('Semua', 'Bronze'),
+  silver('Silver+', 'Silver'),
+  gold('Gold+', 'Gold'),
+  platinum('Platinum', 'Platinum');
+
+  const VoucherMinTier(this.label, this.apiValue);
+
+  final String label;
+  final String apiValue;
+
+  static VoucherMinTier fromApi(Object? value) => values.firstWhere(
+    (tier) => tier.apiValue == value,
+    orElse: () => VoucherMinTier.bronze,
+  );
+}
+
 /// Voucher katalog yang disimpan di backend dan dibagikan ke Mitra.
 class AdminRewardVoucher {
   const AdminRewardVoucher({
@@ -39,6 +57,7 @@ class AdminRewardVoucher {
     required this.title,
     required this.kind,
     this.audience = VoucherAudience.mitra,
+    this.minTier = VoucherMinTier.bronze,
     required this.valueLabel,
     required this.pointsCost,
     this.minimumSubtotal = 0,
@@ -53,6 +72,7 @@ class AdminRewardVoucher {
   final String title;
   final VoucherKind kind;
   final VoucherAudience audience;
+  final VoucherMinTier minTier;
   final String valueLabel;
   final int pointsCost;
   final int minimumSubtotal;
@@ -72,6 +92,7 @@ class AdminRewardVoucher {
           _ => VoucherKind.discount,
         },
         audience: VoucherAudience.fromApi(json['target']),
+        minTier: VoucherMinTier.fromApi(json['min_tier']),
         valueLabel: '${json['value_label'] ?? ''}',
         pointsCost: _int(json['points_cost']),
         minimumSubtotal: _int(json['minimum_subtotal']),
@@ -90,6 +111,7 @@ class AdminRewardVoucher {
       VoucherKind.discount => 'discount',
     },
     'target': audience.apiValue,
+    'min_tier': minTier.apiValue,
     'value_label': valueLabel,
     'points_cost': pointsCost,
     'minimum_subtotal': minimumSubtotal,

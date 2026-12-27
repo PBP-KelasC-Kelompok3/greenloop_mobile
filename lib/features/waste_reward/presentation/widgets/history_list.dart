@@ -74,7 +74,7 @@ class RewardHistoryRow extends StatelessWidget {
             style: rewardText(
               14,
               FontWeight.w700,
-              color: gained ? GreenLoopColors.green500 : GreenLoopColors.red,
+              color: gained ? GreenLoopColors.green700 : GreenLoopColors.red,
             ),
           ),
         ],

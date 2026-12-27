@@ -9,6 +9,8 @@ import '../../auth/presentation/auth_pages.dart';
 import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../profile/presentation/profile_pages.dart';
+import '../../waste_reward/presentation/widgets/reward_common.dart'
+    show formatShortDate;
 
 TextStyle _text(
   double size,
@@ -65,6 +67,7 @@ class ConsumerProfilePage extends StatelessWidget {
         final name = _or(user?.displayName, DummyData.consumerName);
         final email = _or(user?.email, DummyData.consumerEmail);
         final username = _or(user?.username, DummyData.consumerUsername);
+        final joined = user?.dateJoined;
         final initials = user == null
             ? DummyData.consumerInitials
             : _initials(name);
@@ -301,12 +304,13 @@ class ConsumerProfilePage extends StatelessWidget {
                             'Konsumen',
                             GLTone.lime,
                           ),
-                          (
-                            LucideIcons.calendarDays,
-                            'Bergabung',
-                            DummyData.consumerJoined,
-                            GLTone.amber,
-                          ),
+                          if (joined != null)
+                            (
+                              LucideIcons.calendarDays,
+                              'Bergabung',
+                              formatShortDate(joined, withYear: true),
+                              GLTone.amber,
+                            ),
                         ]) ...[
                           Padding(
                             padding: const EdgeInsets.only(bottom: 9),

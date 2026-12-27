@@ -17,6 +17,7 @@ class MitraPreviewApp extends StatelessWidget {
     title: 'GreenLoop Mitra Preview',
     debugShowCheckedModeBanner: false,
     theme: GreenLoopTheme.light,
+    scrollBehavior: const MaterialScrollBehavior().copyWith(overscroll: false),
     home: const RoleNavigationPage(role: UserRole.mitra),
   );
 }

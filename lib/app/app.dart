@@ -15,6 +15,10 @@ class GreenLoopApp extends StatelessWidget {
       title: 'GreenLoop',
       debugShowCheckedModeBanner: false,
       theme: GreenLoopTheme.light,
+      // Android 12+ stretches the whole page when it is pulled past its end.
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        overscroll: false,
+      ),
       builder: (context, child) {
         final media = MediaQuery.of(context);
         if (media.size.shortestSide >= 600) return child ?? const SizedBox();

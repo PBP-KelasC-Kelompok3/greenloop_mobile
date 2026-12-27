@@ -418,8 +418,8 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     final (background, foreground) = switch (status) {
       'Selesai' => (const Color(0xFFE6F2E4), const Color(0xFF2E6B3A)),
       'Dalam perjalanan' => (_ink, const Color(0xFFC8F0D2)),
-      'Dibatalkan' => (const Color(0xFFFDE8E8), const Color(0xFFD6372F)),
-      _ => (const Color(0xFFE8F0FE), const Color(0xFF2F6FDB)),
+      'Dibatalkan' => (const Color(0xFFFBE6E5), const Color(0xFFB3261E)),
+      _ => (const Color(0xFFE3EFFA), const Color(0xFF1D5FA8)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
