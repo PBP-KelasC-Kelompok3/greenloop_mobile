@@ -191,7 +191,11 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                     ],
                   ),
                   Text(
-                    'Mitra B2B${location.isEmpty ? '' : ' · $location'}',
+                    [
+                      'Mitra',
+                      if (location.isNotEmpty) location,
+                      if (profile?.isDemo ?? false) 'Mode Demo Aktif',
+                    ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -203,9 +207,9 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ),
             ),
             IconButton(
-              tooltip: 'Status penjemputan',
+              tooltip: 'Riwayat penjemputan',
               onPressed: widget.onShowHistory,
-              icon: const Icon(Icons.notifications_none_rounded),
+              icon: const Icon(Icons.history_rounded),
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
                 side: const BorderSide(color: GreenLoopColors.border),
@@ -423,7 +427,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                 ),
                 _ImpactCard(
                   icon: Icons.local_shipping_outlined,
-                  label: 'Selesai dijemput',
+                  label: 'Penjemputan',
                   value: _loading || _summary == null
                       ? '—'
                       : '${_summary!.completedPickups}',

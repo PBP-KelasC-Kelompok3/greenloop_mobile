@@ -34,7 +34,7 @@ void main() {
     );
     await pumpFrames(tester);
 
-    expect(find.text('Riwayat Pikap'), findsOneWidget);
+    expect(find.text('Riwayat Penjemputan'), findsOneWidget);
     expect(find.text('PK-0042'), findsOneWidget);
     expect(find.text('Kafe Uji'), findsOneWidget);
     expect(

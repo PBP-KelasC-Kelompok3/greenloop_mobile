@@ -136,7 +136,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Dashboard Admin', style: TextStyle(fontSize: 19)),
+            const Text('Beranda Admin', style: TextStyle(fontSize: 19)),
             const SizedBox(height: 2),
             Text(
               _auth.currentUser?.isDemo ?? false
@@ -276,6 +276,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         ? 'Ada $pending foto limbah menunggu verifikasi.'
         : 'Ada $pending foto limbah menunggu verifikasi dan $newCouriers pendaftar kurir baru.';
 
+    // Tombol membuka halaman yang disebut di ringkasan.
+    final courierFirst = pending == 0 && (newCouriers ?? 0) > 0;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(16),
@@ -284,6 +287,8 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Stack(
+        // Hiasan boleh melewati padding; kartu yang memotong tepinya.
+        clipBehavior: Clip.none,
         children: [
           Positioned(
             right: -42,
@@ -331,7 +336,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               SizedBox(
                 height: 34,
                 child: FilledButton(
-                  onPressed: onVerify,
+                  onPressed: courierFirst ? widget.onCouriers : onVerify,
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     backgroundColor: GreenLoopColors.lime,
@@ -344,7 +349,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        pending == 0
+                        courierFirst
+                            ? 'Lihat Pendaftar'
+                            : pending == 0
                             ? 'Lihat Penjemputan'
                             : 'Verifikasi Sekarang',
                         style: const TextStyle(

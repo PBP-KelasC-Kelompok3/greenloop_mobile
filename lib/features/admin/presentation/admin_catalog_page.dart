@@ -550,10 +550,10 @@ class _ProductFormState extends State<_ProductForm> {
     text: widget.product == null ? '' : '${widget.product!.weightGrams}',
   );
   late String _category = _initialCategory;
-  late final _otherCategory = TextEditingController(
-    // Jenis yang tersimpan sebagai 'Lainnya' tetap terisi saat diubah.
-    text: _initialCategory == 'Lainnya' ? 'Lainnya' : '',
-  );
+  final _otherCategory = TextEditingController();
+
+  /// Jenisnya memang tersimpan sebagai 'Lainnya', jadi nama boleh kosong.
+  bool get _savedAsOther => widget.product?.category == 'Lainnya';
 
   String get _initialCategory {
     final current = widget.product?.category ?? '';
@@ -607,7 +607,9 @@ class _ProductFormState extends State<_ProductForm> {
       fields: {
         'name': _name.text.trim(),
         'category': _category == 'Lainnya'
-            ? _otherCategory.text.trim()
+            ? _otherCategory.text.trim().isEmpty
+                  ? 'Lainnya'
+                  : _otherCategory.text.trim()
             : _category,
         'description': _description.text.trim(),
         'price_b2c': _priceB2c.text.replaceAll('.', '').trim(),
@@ -688,7 +690,11 @@ class _ProductFormState extends State<_ProductForm> {
           _formLabel('Jenis Produk'),
           DropdownButtonFormField<String>(
             initialValue: _category,
-            style: const TextStyle(fontSize: 12, color: GreenLoopColors.ink),
+            style: const TextStyle(
+              fontFamily: GreenLoopTypography.fontFamily,
+              fontSize: 12,
+              color: GreenLoopColors.ink,
+            ),
             decoration: _formDecoration('Jenis sabun / produk'),
             items: [
               ...greenLoopProductCategories.map((category) => DropdownMenuItem(value: category, child: Text(category))),
@@ -699,7 +705,7 @@ class _ProductFormState extends State<_ProductForm> {
           ),
           if (_category == 'Lainnya') ...[
             const SizedBox(height: 7),
-            TextFormField(controller: _otherCategory, style: const TextStyle(fontSize: 12), decoration: _formDecoration('Nama jenis produk'), validator: (value) => value == null || value.trim().isEmpty ? 'Isi jenis produk' : null),
+            TextFormField(controller: _otherCategory, style: const TextStyle(fontSize: 12), decoration: _formDecoration(_savedAsOther ? 'Nama jenis produk (opsional)' : 'Nama jenis produk'), validator: (value) => _savedAsOther ? null : value == null || value.trim().isEmpty ? 'Isi jenis produk' : null),
           ],
           const SizedBox(height: 8),
           _formLabel('Deskripsi'),

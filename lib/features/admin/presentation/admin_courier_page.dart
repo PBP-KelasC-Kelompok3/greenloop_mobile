@@ -131,7 +131,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                 Expanded(
                   child: _countCard(
                     'Menunggu verifikasi',
-                    pending.length,
+                    _loading ? null : pending.length,
                     Icons.hourglass_top_rounded,
                   ),
                 ),
@@ -139,7 +139,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                 Expanded(
                   child: _countCard(
                     'Disetujui',
-                    approved.length,
+                    _loading ? null : approved.length,
                     Icons.verified_outlined,
                   ),
                 ),
@@ -150,11 +150,11 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  label: Text('Menunggu (${pending.length})'),
+                  label: Text(_loading ? 'Menunggu' : 'Menunggu (${pending.length})'),
                 ),
                 ButtonSegment(
                   value: true,
-                  label: Text('Disetujui (${approved.length})'),
+                  label: Text(_loading ? 'Disetujui' : 'Disetujui (${approved.length})'),
                 ),
               ],
               selected: {_showApproved},
@@ -201,7 +201,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     );
   }
 
-  Widget _countCard(String label, int count, IconData icon) => Container(
+  Widget _countCard(String label, int? count, IconData icon) => Container(
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -214,7 +214,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
         Icon(icon, color: GreenLoopColors.forest2),
         const SizedBox(height: 7),
         Text(
-          '$count',
+          '${count ?? '–'}',
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         Text(

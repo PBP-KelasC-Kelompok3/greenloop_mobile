@@ -16,12 +16,21 @@ String voucherValueLabel(String value) {
 
 /// Keterangan riwayat poin: 'Tukar voucher 20000' menjadi
 /// 'Tukar voucher Rp 20.000'.
+///
+/// Nomor 'Pikap #34' ditulis 'PK-0034' seperti di halaman lain.
 String rewardDescriptionLabel(String value) {
   const prefix = 'Tukar voucher ';
   return value.startsWith(prefix)
       ? '$prefix${voucherValueLabel(value.substring(prefix.length))}'
-      : value;
+      : value.replaceAllMapped(
+          RegExp(r'Pikap #(\d+)'),
+          (match) => 'PK-${match[1]!.padLeft(4, '0')}',
+        );
 }
+
+/// Nominal di dalam kalimat: 'min. Rp20.000' menjadi 'min. Rp 20.000'.
+String rupiahTextLabel(String value) =>
+    value.replaceAllMapped(RegExp(r'\bRp\s?(?=\d)'), (_) => 'Rp ');
 
 /// Perkiraan kirim dari kurir, misalnya '2 day' atau '2', menjadi '2 hari'.
 String shippingEtaLabel(String value) {
@@ -88,10 +97,16 @@ String addressLabel(Iterable<String?> parts) {
   return [
     for (final part in parts)
       for (final piece in (part ?? '').split(','))
-        if (piece.trim().isNotEmpty && seen.add(piece.trim().toLowerCase()))
+        if (piece.trim().isNotEmpty && seen.add(_regionKey(piece)))
           piece.trim(),
   ].join(', ');
 }
+
+/// 'Kota Depok' dan 'Depok' dianggap wilayah yang sama.
+String _regionKey(String piece) => piece.trim().toLowerCase().replaceFirst(
+  RegExp(r'^(kota|kabupaten|kecamatan|kelurahan)\s+'),
+  '',
+);
 
 /// Alamat pesanan tanpa baris koordinat yang ditambahkan saat checkout.
 String orderAddressLabel(String value) => value
@@ -104,10 +119,7 @@ String orderAddressLabel(String value) => value
 /// Judul voucher dari admin; nominalnya ditulis seperti harga lain dan
 /// nilainya hanya ditambahkan kalau belum ada di judul.
 String voucherTitleLabel(String title, [String value = '']) {
-  final label = title.trim().replaceAllMapped(
-    RegExp(r'\bRp\s?(?=\d)'),
-    (_) => 'Rp ',
-  );
+  final label = rupiahTextLabel(title.trim());
   final amount = voucherValueLabel(value);
   return amount.isEmpty || label.contains(amount) ? label : '$label · $amount';
 }

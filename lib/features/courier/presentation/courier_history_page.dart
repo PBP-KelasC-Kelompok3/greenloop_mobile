@@ -53,7 +53,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     } catch (_) {
       if (mounted) {
         const message =
-            'Riwayat pikap gagal dimuat. Periksa koneksi lalu coba lagi.';
+            'Riwayat penjemputan gagal dimuat. Periksa koneksi lalu coba lagi.';
         setState(() {
           _loading = false;
           _error = message;
@@ -147,7 +147,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Text(
-                          'Riwayat Pikap',
+                          'Riwayat Penjemputan',
                           style: TextStyle(
                             color: _ink,
                             fontSize: 21,
@@ -156,7 +156,9 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${items.length} penjemputan ditangani',
+                          _data == null
+                              ? 'Penjemputan yang kamu tangani'
+                              : '${items.length} penjemputan ditangani',
                           style: const TextStyle(color: _muted, fontSize: 13),
                         ),
                       ],
@@ -226,7 +228,9 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(
-                                        entry.$1 == 'all'
+                                        _data == null
+                                            ? '–'
+                                            : entry.$1 == 'all'
                                             ? '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
                                             : '${counts[entry.$1] ?? 0}',
                                         style: const TextStyle(
@@ -630,11 +634,12 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
   }
 
   String _whenLabel(Map<String, dynamic> row) {
+    final date = isoDateLabel('${row['date'] ?? row['date_display'] ?? '—'}');
+    // Untuk yang selesai, tanggalnya hari penyelesaian, bukan jadwal, jadi
+    // jam jadwal tidak ditulis di sebelahnya.
+    if (row['status'] == 'done') return date;
     final slot = slotLabel('${row['slot'] ?? ''}');
-    return [
-      isoDateLabel('${row['date'] ?? row['date_display'] ?? '—'}'),
-      if (slot.isNotEmpty) slot,
-    ].join(' · ');
+    return [date, if (slot.isNotEmpty) slot].join(' · ');
   }
 
   // Petakan status internal API ke label yang terlihat di aplikasi.

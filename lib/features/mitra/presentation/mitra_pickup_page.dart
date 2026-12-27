@@ -788,7 +788,7 @@ class _PhotoPicker extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Upload foto limbah',
+                          'Unggah foto limbah',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

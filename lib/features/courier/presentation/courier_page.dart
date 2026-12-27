@@ -184,6 +184,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  static const _planTimeout = Duration(seconds: 90);
+
   // Muat plan awal dan bedakan error API dari gangguan koneksi umum.
   Future<void> _load() async {
     if (_service == null) {
@@ -198,7 +200,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       _error = null;
     });
     try {
-      final plan = await _service.fetchPlan();
+      final plan = await _service.fetchPlan().timeout(_planTimeout);
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -210,7 +212,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       // gone. Read it again after the route data is ready to restore distance
       // and proximity verification without requiring a manual map refresh.
       if (widget.mode == CourierPageMode.route) {
-        unawaited(_refreshFromLocation());
+        unawaited(_refreshFromLocation(automatic: true));
       } else if (widget.mode == CourierPageMode.dashboard) {
         unawaited(_refreshWeatherForCurrentLocation());
       }
@@ -263,7 +265,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   }
 
   // Minta izin lokasi, ambil posisi terbaru, lalu hitung ulang rute.
-  Future<void> _refreshFromLocation() async {
+  // Saat berjalan otomatis, kendala izin cukup ditulis di kartu halaman rute.
+  Future<void> _refreshFromLocation({bool automatic = false}) async {
     if (_refreshingLocation) return;
     if (_service == null) {
       _message('Layanan kurir belum tersedia. Coba buka ulang halaman rute.');
@@ -286,6 +289,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                 : 'Izin lokasi diperlukan untuk menghitung ulang rute.';
           });
         }
+        if (automatic) return;
         if (blockedForever || kIsWeb) {
           _showLocationSettingsPrompt();
         } else {
@@ -295,9 +299,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
 
       if (!await Geolocator.isLocationServiceEnabled()) {
-        _message(
-          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
-        );
+        const note =
+            'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.';
+        if (mounted) setState(() => _locationNote = note);
+        if (!automatic) _message(note);
         return;
       }
       if (mounted) setState(() => _locationDeniedForever = false);
@@ -350,9 +355,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
     } on ApiException catch (error) {
       final message = await _service.userFacingError(error);
-      if (mounted) _message(message);
+      if (mounted && !automatic) _message(message);
     } catch (error) {
-      if (mounted) _message('Lokasi/rute gagal diperbarui: $error');
+      if (mounted && !automatic)
+        _message('Lokasi/rute gagal diperbarui: $error');
     } finally {
       if (mounted) setState(() => _refreshingLocation = false);
     }
@@ -389,6 +395,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           content: const Text(
             'Izin lokasi diblokir. Aktifkan dari pengaturan.',
           ),
+          // Tanpa ini pesan bertombol menetap dan ikut ke halaman lain.
+          persist: false,
           action: SnackBarAction(
             label: kIsWeb ? 'Info' : 'Pengaturan',
             onPressed: _openLocationSettings,
@@ -471,8 +479,32 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
-  Future<void> _takeDemoPickup() async {
+  // Saat masih ada tugas berjalan, tanya dulu sebelum menambah tugas baru.
+  Future<void> _takeDemoPickup({required bool confirm}) async {
     if (_service == null || _saving) return;
+    if (confirm) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Ambil penjemputan lain?'),
+          content: const Text(
+            'Rutemu masih punya penjemputan yang belum selesai. '
+            'Penjemputan baru akan ditambahkan ke rute.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ambil'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+    }
     setState(() => _saving = true);
     try {
       final plan = await _service.takeDemoPickup();
@@ -638,12 +670,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                   const SizedBox(height: 15),
                   if (_error != null) _errorCard(_error!),
                   if (_loading && _plan == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 60),
-                      child: Center(
-                        child: CircularProgressIndicator(color: _green),
-                      ),
-                    )
+                    const _SlowLoading()
                   else if (_plan != null) ...[
                     if (widget.mode == CourierPageMode.route) _dutyCard(_plan!),
                     if (widget.mode == CourierPageMode.dashboard) ...[
@@ -738,13 +765,22 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                           stops.indexOf(active.first),
                           stops.length,
                         ),
-                      if (_plan!.demoMode && _plan!.isApproved) ...[
+                      if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
                         const SizedBox(height: 12),
+                        _fullDirections(_plan!),
+                      ],
+                      if (_plan!.demoMode && _plan!.isApproved) ...[
+                        // Jauh dari tombol Selesaikan supaya tidak salah tekan.
+                        const SizedBox(height: 32),
                         SizedBox(
                           width: double.infinity,
                           height: 44,
                           child: OutlinedButton.icon(
-                            onPressed: _saving ? null : _takeDemoPickup,
+                            onPressed: _saving
+                                ? null
+                                : () => _takeDemoPickup(
+                                    confirm: active.isNotEmpty,
+                                  ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _green,
                               side: const BorderSide(color: _green),
@@ -756,10 +792,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                             label: const Text('Ambil Penjemputan (Mode Demo)'),
                           ),
                         ),
-                      ],
-                      if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        _fullDirections(_plan!),
                       ],
                     ] else ...[
                       const SizedBox(height: 17),
