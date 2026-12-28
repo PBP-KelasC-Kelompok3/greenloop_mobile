@@ -195,6 +195,21 @@ AuthService testCourierAuthService({List<http.Request>? requests}) =>
               headers: {'content-type': 'application/json'},
             );
           }
+          if (request.url.path == '/api/auth/profile/') {
+            return http.Response(
+              jsonEncode({
+                'user': {'id': 1, 'username': 'kurir_uji'},
+                'role': 'courier',
+                'courier_profile': {
+                  'plate_number': 'B 1234 KZT',
+                  'vehicle_type': 'Pickup Bak',
+                  'is_approved': true,
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           if (request.url.path == '/api/courier/dashboard/') {
             return http.Response.bytes(
               utf8.encode(

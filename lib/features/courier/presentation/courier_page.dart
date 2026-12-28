@@ -14,6 +14,7 @@ import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
+import '../data/courier_location.dart';
 import '../data/courier_service.dart';
 import 'courier_secondary_pages.dart';
 import 'courier_weight_check.dart';
@@ -105,8 +106,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   }
 
   // Perbarui rute setelah kurir berpindah cukup jauh atau cukup lama.
-  Future<void> _onRoutePosition(Position position) async {
+  Future<void> _onRoutePosition(Position devicePosition) async {
     if (_service == null || !mounted) return;
+    final position = courierDisplayPosition(devicePosition);
     final previous = _lastRoutePosition;
     final insideDepok = _isInsideDepok(position.latitude, position.longitude);
     final previousInsideDepok =
@@ -246,10 +248,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           !await Geolocator.isLocationServiceEnabled()) {
         return;
       }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 12),
+      final position = courierDisplayPosition(
+        await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 12),
+          ),
         ),
       );
       final plan = await _service.fetchPlan(
@@ -306,10 +310,12 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         return;
       }
       if (mounted) setState(() => _locationDeniedForever = false);
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
+      final position = courierDisplayPosition(
+        await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 20),
+          ),
         ),
       );
       _positionSubscription ??= Geolocator.getPositionStream(
@@ -576,6 +582,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         final cachedAt = _lastRouteFetchAt;
         position =
             cachedPosition != null &&
+                !isDepokPlaceholder(cachedPosition) &&
                 cachedAt != null &&
                 DateTime.now().difference(cachedAt) <=
                     const Duration(seconds: 60)

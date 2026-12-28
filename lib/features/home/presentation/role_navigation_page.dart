@@ -175,17 +175,22 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
       // --- Kurir (halaman Rafata) -------------------------------------------
       case (GLTabRole.kurir, 'Dashboard'):
         return CourierDashboardPage(
+          // Key per tab: tanpa ini Flutter memakai ulang state tab lama, sehingga
+          // Rute tidak membaca GPS lagi dan data tab baru tidak dimuat.
+          key: const ValueKey(CourierPageMode.dashboard),
           authService: widget.authService,
           onOpenRoute: () => _selectTabLabel('Rute'),
           onOpenHistory: () => _selectTabLabel('Riwayat'),
         );
       case (GLTabRole.kurir, 'Rute'):
         return CourierDashboardPage(
+          key: const ValueKey(CourierPageMode.route),
           authService: widget.authService,
           mode: CourierPageMode.route,
         );
       case (GLTabRole.kurir, 'Rekap'):
         return CourierDashboardPage(
+          key: const ValueKey(CourierPageMode.recap),
           authService: widget.authService,
           mode: CourierPageMode.recap,
         );
@@ -203,6 +208,7 @@ class _RoleNavigationPageState extends State<RoleNavigationPage> {
         );
       case (GLTabRole.kurir, 'Profil'):
         return CourierDashboardPage(
+          key: const ValueKey(CourierPageMode.profile),
           authService: widget.authService,
           mode: CourierPageMode.profile,
         );
