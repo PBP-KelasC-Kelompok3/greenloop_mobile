@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:greenloop_mobile/features/auth/data/auth_models.dart';
 import 'package:greenloop_mobile/features/courier/data/courier_location.dart';
 import 'package:greenloop_mobile/features/courier/presentation/courier_page.dart';
+import 'package:greenloop_mobile/features/home/presentation/role_navigation_page.dart';
 import 'package:http/http.dart' as http;
 
 import 'courier_test_support.dart';
@@ -86,6 +88,43 @@ void main() {
       );
     });
   }
+
+  testWidgets('membuka Rute dari tab lain membaca lokasi lagi', (tester) async {
+    final original = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _FakeGeolocator(_position(-6.9175, 107.6191));
+    addTearDown(() => GeolocatorPlatform.instance = original);
+    final requests = <http.Request>[];
+    final authService = testCourierAuthService(requests: requests);
+    await authService.fetchProfile();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RoleNavigationPage(
+          role: UserRole.courier,
+          authService: authService,
+        ),
+      ),
+    );
+    await pumpFrames(tester, count: 12);
+
+    // Rekap tidak memuat rencana rute, jadi Rute wajib memuatnya sendiri.
+    for (final from in ['Dashboard', 'Rekap']) {
+      await tester.tap(find.text(from).last);
+      await pumpFrames(tester, count: 12);
+      requests.clear();
+      await tester.tap(find.text('Rute').last);
+      await pumpFrames(tester, count: 12);
+      expect(
+        requests.where(
+          (request) =>
+              request.url.path == '/api/courier/route/data/' &&
+              request.url.queryParameters['lat'] == '-6.9175',
+        ),
+        isNotEmpty,
+        reason: 'dari $from',
+      );
+      expect(find.text('Rute Hari Ini'), findsOneWidget);
+    }
+  });
 
   test('lokasi bawaan emulator diganti pusat Depok', () {
     for (final device in [
