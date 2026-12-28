@@ -357,8 +357,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       final message = await _service.userFacingError(error);
       if (mounted && !automatic) _message(message);
     } catch (error) {
-      if (mounted && !automatic)
+      if (mounted && !automatic) {
         _message('Lokasi/rute gagal diperbarui: $error');
+      }
     } finally {
       if (mounted) setState(() => _refreshingLocation = false);
     }
