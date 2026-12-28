@@ -188,71 +188,78 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 7,
-                children:
-                    [
-                          ('all', 'Semua'),
-                          ('scheduled', 'Dijadwalkan'),
-                          ('ongoing', 'Berjalan'),
-                          ('done', 'Selesai'),
-                          ('cancelled', 'Dibatalkan'),
-                        ]
-                        .map(
-                          (entry) => ChoiceChip(
-                            label: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  entry.$2,
-                                  style: TextStyle(
-                                    color: _filter == entry.$1
-                                        ? Colors.white
-                                        : _ink,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _filter == entry.$1
-                                        ? const Color(0xFF39BD83)
-                                        : const Color(0xFFF1F4EF),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    _data == null
-                                        ? '–'
-                                        : entry.$1 == 'all'
-                                        ? '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
-                                        : '${counts[entry.$1] ?? 0}',
-                                    style: const TextStyle(
-                                      color: _ink,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children:
+                      [
+                            ('all', 'Semua'),
+                            ('scheduled', 'Dijadwalkan'),
+                            ('ongoing', 'Berjalan'),
+                            ('done', 'Selesai'),
+                            ('cancelled', 'Dibatalkan'),
+                          ]
+                          .map(
+                            (entry) => Padding(
+                              padding: const EdgeInsets.only(right: 7),
+                              child: ChoiceChip(
+                                label: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      entry.$2,
+                                      style: TextStyle(
+                                        color: _filter == entry.$1
+                                            ? Colors.white
+                                            : _ink,
+                                        fontSize: 11,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _filter == entry.$1
+                                            ? const Color(0xFF39BD83)
+                                            : const Color(0xFFF1F4EF),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        _data == null
+                                            ? '–'
+                                            : entry.$1 == 'all'
+                                            ? '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
+                                            : '${counts[entry.$1] ?? 0}',
+                                        style: const TextStyle(
+                                          color: _ink,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                                selected: _filter == entry.$1,
+                                selectedColor: const Color(0xFF0F3D2A),
+                                backgroundColor: Colors.white,
+                                showCheckmark: false,
+                                side: const BorderSide(
+                                  color: Color(0xFFC0CCBB),
+                                ),
+                                shape: const StadiumBorder(),
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) {
+                                  setState(() => _filter = entry.$1);
+                                  _load();
+                                },
+                              ),
                             ),
-                            selected: _filter == entry.$1,
-                            selectedColor: const Color(0xFF0F3D2A),
-                            backgroundColor: Colors.white,
-                            showCheckmark: false,
-                            side: const BorderSide(color: Color(0xFFC0CCBB)),
-                            shape: const StadiumBorder(),
-                            visualDensity: VisualDensity.compact,
-                            onSelected: (_) {
-                              setState(() => _filter = entry.$1);
-                              _load();
-                            },
-                          ),
-                        )
-                        .toList(),
+                          )
+                          .toList(),
+                ),
               ),
               const SizedBox(height: 12),
               if (_loading)
@@ -632,10 +639,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     // jam jadwal tidak ditulis di sebelahnya.
     if (row['status'] == 'done') return date;
     final slot = slotLabel('${row['slot'] ?? ''}');
-    return [
-      date,
-      if (slot.isNotEmpty) slot,
-    ].join(' · ');
+    return [date, if (slot.isNotEmpty) slot].join(' · ');
   }
 
   // Petakan status internal API ke label yang terlihat di aplikasi.

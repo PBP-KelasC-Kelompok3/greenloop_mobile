@@ -43,6 +43,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'layar error profil kurir tetap menampilkan aksi akun seperti mitra',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CourierProfilePage(
+            service: _FailingProfileCourierService(),
+            authService: AuthService(),
+          ),
+        ),
+      );
+      await pumpFrames(tester);
+
+      expect(find.text('Keluar'), findsOneWidget);
+      expect(find.text('Hapus Akun'), findsOneWidget);
+      expect(find.text('Keluar dari akun'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('form kata sandi kembali bersih setelah berhasil diganti', (
     tester,
   ) async {
@@ -78,4 +97,11 @@ void main() {
     expect(find.text('Kata sandi baru wajib diisi.'), findsNothing);
     expect(find.text('Konfirmasi kata sandi wajib diisi.'), findsNothing);
   });
+}
+
+class _FailingProfileCourierService extends FakeCourierService {
+  @override
+  Future<Map<String, dynamic>> fetchCourierProfile() async {
+    throw StateError('simulated profile failure');
+  }
 }

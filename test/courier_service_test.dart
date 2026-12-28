@@ -39,6 +39,19 @@ void main() {
     expect(plan.directions.single['text'], 'Belok kiri');
   });
 
+  test('weather memetakan label lokasi dari API', () {
+    final weather = CourierWeather.fromJson({
+      'location': 'Lokasi saat ini',
+      'temperature': 28,
+      'text': 'Cerah',
+      'icon': 'sun',
+      'rain': false,
+    });
+
+    expect(weather.location, 'Lokasi saat ini');
+    expect(weather.temperature, 28);
+  });
+
   test('fetchHistory meneruskan filter status ke API', () async {
     http.Request? received;
     final service = CourierService(

@@ -27,6 +27,14 @@ void main() {
 
     expect(find.text('Rekap Timbangan'), findsOneWidget);
     expect(find.text('24,5 kg'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      ),
+      findsWidgets,
+    );
     await tester.tap(find.text('Hari ini'));
     await pumpFrames(tester);
 

@@ -37,6 +37,14 @@ void main() {
     expect(find.text('Riwayat Penjemputan'), findsOneWidget);
     expect(find.text('PK-0042'), findsOneWidget);
     expect(find.text('Kafe Uji'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      ),
+      findsWidgets,
+    );
 
     await tester.tap(find.byType(ChoiceChip).at(3));
     await pumpFrames(tester);
