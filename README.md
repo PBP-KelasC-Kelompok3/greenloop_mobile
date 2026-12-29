@@ -85,6 +85,7 @@ Dengan GreenLoop, Mitra B2B tidak hanya menyetor limbah organik, tetapi juga men
 | **Waste & Reward System** | • Mengelola komputasi backend untuk pemrosesan basis data limbah organik yang masuk.<br>• Bertanggung jawab atas jalannya fungsi algoritma otomatis konversi berat sampah menjadi poin ekonomi (*Waste-to-Points System*).<br>• Mencatat riwayat perolehan poin mitra.<br>• Menyediakan modul sistem penukaran poin menjadi voucher atau kupon potongan harga belanja produk sabun di platform. | Akbar |
 | **E-Commerce** | • Mengelola seluruh alur toko online publik untuk penjualan ritel (*B2C*) maupun grosir (*B2B* untuk fasilitas/amenitas hotel).<br>• Menampilkan halaman katalog produk, detail deskripsi produk sabun premium (kemasan *aluminum foil stand pouch*), keranjang belanja (*cart*), dan halaman *checkout/order* otomatis.<br>• Mengintegrasikan gerbang pembayaran digital otomatis via Midtrans API (QRIS/E-Wallet/VA Bank).<br>• Mengintegrasikan kalkulator perhitungan biaya ongkos kirim otomatis via RajaOngkir API berdasarkan berat produk. | Filza |
 | **Admin** | • Menyediakan dashboard admin untuk mengelola verifikasi pickup dan kurir.<br>• Mengelola administrasi katalog produk dan voucher. | Filza dan Akbar |
+| **Favorite & Wishlist Produk** | • Memungkinkan pengguna menambahkan atau menghapus produk dari daftar favorit.<br>• Menyediakan filter untuk menampilkan produk favorit serta sorting berdasarkan produk yang paling difavoritkan. | Fayadh |
 
 ## 6. Public API
 
