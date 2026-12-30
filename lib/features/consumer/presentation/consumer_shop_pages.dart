@@ -1189,6 +1189,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                   final product = filteredProducts[index];
                                   return _ProductCard(
                                     product: product,
+                                    mitraCheckout: widget.mitraCheckout,
                                     onFavorite: () => _toggleFavorite(product),
                                     onOpen: () => showModalBottomSheet<void>(
                                       context: context,
@@ -3540,11 +3541,13 @@ class _TimelineStep extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
+    this.mitraCheckout = false,
     required this.onOpen,
     required this.onAdd,
     required this.onFavorite,
   });
   final ShopProduct product;
+  final bool mitraCheckout;
   final VoidCallback onOpen, onAdd;
   final VoidCallback onFavorite;
   @override
@@ -3654,16 +3657,29 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton.filled(
-                onPressed: product.stock > 0 ? onAdd : null,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add, size: 18),
-                style: IconButton.styleFrom(
-                  backgroundColor: GreenLoopColors.forest2,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(32, 32),
+              if (mitraCheckout)
+                FilledButton.icon(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  icon: const Icon(Icons.add_shopping_cart, size: 14),
+                  label: const Text('Keranjang'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    minimumSize: const Size(0, 32),
+                    textStyle: const TextStyle(fontSize: 10),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+              else
+                IconButton.filled(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add, size: 18),
+                  style: IconButton.styleFrom(
+                    backgroundColor: GreenLoopColors.forest2,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(32, 32),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
