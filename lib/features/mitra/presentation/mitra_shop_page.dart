@@ -1,74 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
-import '../data/mitra_shop_service.dart';
-import 'mitra_cart_page.dart';
-import 'mitra_orders_page.dart';
+import '../../consumer/presentation/consumer_shop_pages.dart';
 
-class MitraShopPage extends StatefulWidget {
+/// Mitra uses the same catalog UI as consumers, with mitra checkout enabled.
+class MitraShopPage extends StatelessWidget {
   const MitraShopPage({this.authService, super.key});
+
   final AuthService? authService;
-
-  @override
-  State<MitraShopPage> createState() => _MitraShopPageState();
-}
-
-class _MitraShopPageState extends State<MitraShopPage> {
-  late final MitraShopService _service;
-  final _search = TextEditingController();
-  List<ShopProduct> _products = const [];
-  bool _loading = true;
-  String? _error;
-  int? _adding;
-  String _category = 'Semua';
-
-  @override
-  void initState() {
-    super.initState();
-    _service = MitraShopService(widget.authService ?? defaultAuthService);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final products = await _service.products(search: _search.text);
-      if (mounted) setState(() => _products = products);
-    } catch (error) {
-      if (mounted) setState(() => _error = '$error');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _add(ShopProduct product) async {
-    setState(() => _adding = product.id);
-    try {
-      await _service.add(product.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${product.name} masuk ke keranjang')),
-      );
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
-      }
-    } finally {
-      if (mounted) setState(() => _adding = null);
-    }
-  }
-
+  
   @override
   Widget build(BuildContext context) {
     final categories = <String>{
@@ -394,52 +334,7 @@ class _ProductImagePlaceholder extends StatelessWidget {
   );
 }
 
-class _ShopNotice extends StatelessWidget {
-  const _ShopNotice({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.action,
-  });
-  final IconData icon;
-  final String title;
-  final String message;
-  final Widget? action;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: GreenLoopColors.border),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
-      children: [
-        CircleAvatar(
-          backgroundColor: GreenLoopColors.mint,
-          child: Icon(icon, color: GreenLoopColors.forest2),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.5,
-            color: GreenLoopColors.muted,
-          ),
-        ),
-        ?action,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ConsumerCatalogPage(authService: authService, mitraCheckout: true);
 }
-
-String _rupiah(int value) =>
-    'Rp ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
