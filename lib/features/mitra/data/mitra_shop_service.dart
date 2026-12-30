@@ -3,6 +3,8 @@ import 'dart:convert';
 import '../../../core/network/api_client.dart';
 import '../../../shared/format_labels.dart';
 import '../../auth/services/auth_service.dart';
+import '../../waste_reward/data/reward_service.dart'
+    show OwnedRewardVoucher, rewardWholesaleMinItems;
 
 class ShopProduct {
   const ShopProduct({
@@ -39,6 +41,24 @@ class ShopProduct {
   final int ratingCount;
   final int stock;
   final int weightGrams;
+
+  ShopProduct copyWith({int? favoriteCount, bool? isFavorited}) => ShopProduct(
+    id: id,
+    name: name,
+    category: category,
+    description: description,
+    imageUrl: imageUrl,
+    price: price,
+    priceB2c: priceB2c,
+    priceB2b: priceB2b,
+    favoriteCount: favoriteCount ?? this.favoriteCount,
+    isFavorited: isFavorited ?? this.isFavorited,
+    soldCount: soldCount,
+    averageRating: averageRating,
+    ratingCount: ratingCount,
+    stock: stock,
+    weightGrams: weightGrams,
+  );
 
   factory ShopProduct.fromJson(
     Map<String, dynamic> json,
@@ -366,6 +386,7 @@ class ConsumerCheckoutVoucher {
     required this.valueLabel,
     required this.minimumSubtotal,
     required this.isEligible,
+    this.kind = 'discount',
   });
 
   final int id;
@@ -375,6 +396,12 @@ class ConsumerCheckoutVoucher {
   final String valueLabel;
   final int minimumSubtotal;
   final bool isEligible;
+
+  /// `discount`, `shipping`, atau `wholesale`.
+  final String kind;
+
+  bool get isShipping => kind == 'shipping';
+  bool get isWholesale => kind == 'wholesale';
 
   factory ConsumerCheckoutVoucher.fromJson(Map<String, dynamic> json) =>
       ConsumerCheckoutVoucher(
@@ -756,6 +783,36 @@ class MitraShopService {
     return ShopVoucherPreview.fromJson(_decode(response));
   }
 
+  /// Voucher hasil tukar poin milik Mitra yang belum dipakai dan belum
+  /// kedaluwarsa. Potongannya tetap dihitung server lewat
+  /// [previewRewardVoucher].
+  Future<List<ConsumerCheckoutVoucher>> mitraCheckoutVouchers({
+    required int subtotal,
+    required int itemCount,
+  }) async {
+    final data = _decode(await _api.get('/api/rewards/'));
+    return (data['owned_vouchers'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(OwnedRewardVoucher.fromJson)
+        .where((voucher) => voucher.available && voucher.code.isNotEmpty)
+        .map(
+          (voucher) => ConsumerCheckoutVoucher(
+            id: voucher.id,
+            code: voucher.code,
+            title: voucher.title,
+            description: voucher.code,
+            valueLabel: voucher.valueLabel,
+            minimumSubtotal: voucher.minimumSubtotal,
+            kind: voucher.kind,
+            isEligible:
+                subtotal >= voucher.minimumSubtotal &&
+                (voucher.kind != 'wholesale' ||
+                    itemCount >= rewardWholesaleMinItems),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Future<List<ConsumerCheckoutVoucher>> consumerCheckoutVouchers({
     required int subtotal,
   }) async {
@@ -808,10 +865,7 @@ class MitraShopService {
   Future<void> cancelOrder(String orderId) async {
     try {
       _decode(
-        await _api.post(
-          '/katalog/api/orders/$orderId/cancel/',
-          body: const {},
-        ),
+        await _api.post('/katalog/api/orders/$orderId/cancel/', body: const {}),
       );
     } on ApiException catch (error) {
       if (error.statusCode < 500) rethrow;
@@ -850,9 +904,9 @@ class MitraShopService {
             );
             message =
                 (response.statusCode == 401 ||
-                        response.statusCode == 403 && missingCredentials)
-                    ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi checkout.'
-                    : value.trim();
+                    response.statusCode == 403 && missingCredentials)
+                ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi checkout.'
+                : value.trim();
             break;
           }
         }

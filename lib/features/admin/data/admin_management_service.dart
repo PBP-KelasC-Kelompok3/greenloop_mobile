@@ -34,7 +34,7 @@ class AdminCourierItem {
         vehicleType: '${json['vehicle_type'] ?? ''}',
         isApproved: json['is_approved'] == true,
         isOnDuty: json['is_on_duty'] == true,
-        isActive: json['is_active'] == true,
+        isActive: json['is_active'] != false,
       );
 }
 
@@ -166,7 +166,9 @@ class AdminManagementService {
       body: {'active': active},
     );
     return _decodeMap(response)['detail'] as String? ??
-        (active ? 'Akun kurir diaktifkan.' : 'Akun kurir dinonaktifkan.');
+        (active
+            ? 'Akun kurir diaktifkan kembali.'
+            : 'Akun kurir dinonaktifkan.');
   }
 
   Future<List<AdminProduct>> products() async {

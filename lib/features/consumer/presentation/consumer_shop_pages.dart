@@ -14,6 +14,8 @@ import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
 import '../../mitra/data/mitra_shop_service.dart';
 import '../../mitra/presentation/mitra_orders_page.dart';
+import '../../waste_reward/data/reward_service.dart'
+    show rewardWholesaleMinItems;
 import '../../../shared/theme/status_colors.dart';
 
 class ConsumerDashboardPage extends StatefulWidget {
@@ -363,10 +365,7 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                     onTap: widget.onOpenOrders,
                   ),
               const SizedBox(height: 18),
-              _consumerSectionHeading(
-                '\u{1F4AC}',
-                'Cerita dari konsumen',
-              ),
+              _consumerSectionHeading('\u{1F4AC}', 'Cerita dari konsumen'),
               const SizedBox(height: 9),
               if (_reviews.isEmpty)
                 const _DashboardNotice(
@@ -796,10 +795,15 @@ class ConsumerCatalogPage extends StatefulWidget {
   const ConsumerCatalogPage({
     required this.authService,
     this.mitraCheckout = false,
+    this.onLoginRequired,
     super.key,
   });
   final AuthService? authService;
   final bool mitraCheckout;
+
+  /// Diisi untuk tamu yang belum masuk: produk tetap bisa dilihat, sedangkan
+  /// aksi yang butuh akun (keranjang, favorit) memanggil ini.
+  final VoidCallback? onLoginRequired;
 
   @override
   State<ConsumerCatalogPage> createState() => _ConsumerCatalogPageState();
@@ -821,6 +825,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   String _category = 'Semua';
   String _sort = 'popular';
   bool _favoritesOnly = false;
+  final Set<int> _favoriteUpdates = <int>{};
+
+  bool get _isGuest => widget.onLoginRequired != null;
 
   @override
   void initState() {
@@ -843,7 +850,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
     try {
       final results = await Future.wait([
         _service.products(search: _search.text, sort: _sort),
-        _service.cart(),
+        if (!_isGuest) _service.cart(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -852,7 +859,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           for (final product in _products)
             if (product.category.trim().isNotEmpty) product.category.trim(),
         ]);
-        _cartCount = (results[1] as ShopCart).count;
+        if (!_isGuest) _cartCount = (results[1] as ShopCart).count;
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -867,6 +874,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   }
 
   Future<void> _add(ShopProduct product, {int quantity = 1}) async {
+    if (_isGuest) return widget.onLoginRequired!();
     try {
       await _service.add(product.id, quantity: quantity);
       if (mounted) {
@@ -893,11 +901,33 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           .showSnackBar(SnackBar(content: Text(value)));
 
   Future<void> _toggleFavorite(ShopProduct product) async {
+    if (_isGuest) return widget.onLoginRequired!();
+    if (_favoriteUpdates.contains(product.id)) return;
+    setState(() => _favoriteUpdates.add(product.id));
     try {
-      await _service.toggleFavorite(product.id);
-      await _load();
+      final response = await _service.toggleFavorite(product.id);
+      if (!mounted) return;
+      final index = _products.indexWhere((item) => item.id == product.id);
+      if (index < 0) return;
+      final favorited =
+          response['is_favorited'] as bool? ??
+          response['favorited'] as bool? ??
+          !product.isFavorited;
+      final count = response['favorite_count'];
+      setState(() {
+        _products[index] = _products[index].copyWith(
+          isFavorited: favorited,
+          favoriteCount: count is num
+              ? count.toInt()
+              : (_products[index].favoriteCount + (favorited ? 1 : -1))
+                    .clamp(0, 1 << 31)
+                    .toInt(),
+        );
+      });
     } catch (e) {
       if (mounted) _message('$e');
+    } finally {
+      if (mounted) setState(() => _favoriteUpdates.remove(product.id));
     }
   }
 
@@ -932,15 +962,17 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
         actions: [
           IconButton(
             tooltip: 'Keranjang ($_cartCount)',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => ConsumerCartPage(
-                  authService: widget.authService,
-                  mitraCheckout: widget.mitraCheckout,
-                ),
-              ),
-            ).then((_) => _load()),
+            onPressed:
+                widget.onLoginRequired ??
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ConsumerCartPage(
+                      authService: widget.authService,
+                      mitraCheckout: widget.mitraCheckout,
+                    ),
+                  ),
+                ).then((_) => _load()),
             icon: Badge(
               isLabelVisible: _cartCount > 0,
               label: Text('$_cartCount'),
@@ -1034,7 +1066,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                   label: const Text('Favorit', style: TextStyle(fontSize: 10)),
                   avatar: const Icon(Icons.favorite, size: 14),
                   selected: _favoritesOnly,
-                  onSelected: (value) => setState(() => _favoritesOnly = value),
+                  onSelected: (value) => _isGuest
+                      ? widget.onLoginRequired!()
+                      : setState(() => _favoritesOnly = value),
                   visualDensity: VisualDensity.compact,
                   showCheckmark: false,
                 ),
@@ -1091,18 +1125,18 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
               border: Border.all(color: GreenLoopColors.border),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.info_outline,
                   size: 15,
                   color: GreenLoopColors.forest2,
                 ),
-                SizedBox(width: 7),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Harga yang tampil adalah harga Konsumen. Ongkir dihitung saat checkout.',
-                    style: TextStyle(
+                    'Harga yang tampil adalah harga ${widget.mitraCheckout ? 'grosir khusus Mitra' : 'Konsumen'}. Ongkir dihitung saat checkout.',
+                    style: const TextStyle(
                       fontSize: 9,
                       height: 1.25,
                       color: GreenLoopColors.forest2,
@@ -1170,6 +1204,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                   final product = filteredProducts[index];
                                   return _ProductCard(
                                     product: product,
+                                    mitraCheckout: widget.mitraCheckout,
                                     onFavorite: () => _toggleFavorite(product),
                                     onOpen: () => showModalBottomSheet<void>(
                                       context: context,
@@ -1178,6 +1213,8 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                       builder: (_) => _ProductDetail(
                                         product: product,
                                         service: _service,
+                                        isGuest: _isGuest,
+                                        isMitra: widget.mitraCheckout,
                                         onAdd: (quantity) async {
                                           Navigator.pop(context);
                                           await _add(
@@ -1455,18 +1492,29 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   ConsumerCheckoutVoucher? _consumerVoucher;
   ShopVoucherPreview? _consumerVoucherPreview;
   bool _loadingConsumerVouchers = false, _applyingConsumerVoucher = false;
+  bool _voucherLoadFailed = false;
+  int _voucherGeneration = 0;
   String _fulfillmentMethod = 'courier';
   DateTime? _pickupDate;
   bool _searching = false, _quoting = false, _submitting = false;
   bool _checkoutOutcomeUncertain = false;
   String? _error;
 
+  int get _shippingCost =>
+      _fulfillmentMethod == 'courier' ? (_selected?.cost ?? 0) : 0;
+
+  int get _goodsDiscount => _consumerVoucherPreview?.goodsDiscount ?? 0;
+
+  /// Tidak pernah melebihi ongkir yang sedang tampil, sama seperti server.
+  int get _shippingDiscount => (_consumerVoucherPreview?.shippingDiscount ?? 0)
+      .clamp(0, _shippingCost)
+      .toInt();
+
   int get _totalDue {
-    final shipping = _fulfillmentMethod == 'courier'
-        ? (_selected?.cost ?? 0)
-        : 0;
-    final discount = _consumerVoucherPreview?.goodsDiscount ?? 0;
-    return (widget.cart.subtotal + shipping - discount)
+    return (widget.cart.subtotal +
+            _shippingCost -
+            _goodsDiscount -
+            _shippingDiscount)
         .clamp(0, 1 << 31)
         .toInt();
   }
@@ -1474,25 +1522,35 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   @override
   void initState() {
     super.initState();
-    if (!widget.mitraCheckout) _loadConsumerVouchers();
+    _loadConsumerVouchers();
   }
 
   Future<void> _loadConsumerVouchers() async {
-    setState(() => _loadingConsumerVouchers = true);
+    setState(() {
+      _loadingConsumerVouchers = true;
+      _voucherLoadFailed = false;
+    });
     try {
-      final vouchers = await widget.service.consumerCheckoutVouchers(
-        subtotal: widget.cart.subtotal,
-      );
+      final vouchers = widget.mitraCheckout
+          ? await widget.service.mitraCheckoutVouchers(
+              subtotal: widget.cart.subtotal,
+              itemCount: widget.cart.count,
+            )
+          : await widget.service.consumerCheckoutVouchers(
+              subtotal: widget.cart.subtotal,
+            );
       if (mounted) setState(() => _consumerVouchers = vouchers);
     } catch (_) {
       // The checkout remains usable when no consumer campaign is configured.
+      if (mounted) setState(() => _voucherLoadFailed = widget.mitraCheckout);
     } finally {
       if (mounted) setState(() => _loadingConsumerVouchers = false);
     }
   }
 
   Future<void> _applyConsumerVoucher(ConsumerCheckoutVoucher voucher) async {
-    if (!voucher.isEligible) return;
+    if (_voucherBlockedReason(voucher) != null) return;
+    final generation = ++_voucherGeneration;
     setState(() {
       _applyingConsumerVoucher = true;
       _consumerVoucher = voucher;
@@ -1502,12 +1560,16 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       final preview = await widget.service.previewRewardVoucher(
         code: voucher.code,
         subtotal: widget.cart.subtotal,
-        shippingCost: _selected?.cost ?? 0,
-        wholesaleOrder: false,
+        shippingCost: _shippingCost,
+        wholesaleOrder:
+            widget.mitraCheckout &&
+            widget.cart.count >= rewardWholesaleMinItems,
       );
-      if (mounted) setState(() => _consumerVoucherPreview = preview);
+      if (mounted && generation == _voucherGeneration) {
+        setState(() => _consumerVoucherPreview = preview);
+      }
     } catch (error) {
-      if (mounted) {
+      if (mounted && generation == _voucherGeneration) {
         setState(() {
           _consumerVoucher = null;
           _consumerVoucherPreview = null;
@@ -1515,12 +1577,41 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _applyingConsumerVoucher = false);
+      if (mounted && generation == _voucherGeneration) {
+        setState(() => _applyingConsumerVoucher = false);
+      }
     }
   }
 
+  /// Alasan voucher belum bisa dipakai di pesanan ini, atau null bila bisa.
+  String? _voucherBlockedReason(ConsumerCheckoutVoucher voucher) {
+    final missing = voucher.minimumSubtotal - widget.cart.subtotal;
+    if (missing > 0) {
+      return 'Tambah belanja ${_money(missing)} lagi · min. ${_money(voucher.minimumSubtotal)}';
+    }
+    if (voucher.isWholesale && widget.cart.count < rewardWholesaleMinItems) {
+      return 'Khusus pesanan grosir min. $rewardWholesaleMinItems produk';
+    }
+    if (voucher.isShipping) {
+      if (_fulfillmentMethod != 'courier') {
+        return 'Hanya untuk pengiriman dengan kurir';
+      }
+      if (_selected == null) return 'Pilih layanan kurir dulu';
+    }
+    return voucher.isEligible ? null : 'Belum bisa dipakai di pesanan ini';
+  }
+
+  void _selectShipping(ShopShippingOption? option) {
+    setState(() => _selected = option);
+    // Potongan ongkir bergantung pada tarif kurir, jadi minta hitungan baru.
+    final voucher = _consumerVoucher;
+    if (voucher != null && voucher.isShipping) _applyConsumerVoucher(voucher);
+  }
+
   void _removeConsumerVoucher() {
+    _voucherGeneration++;
     setState(() {
+      _applyingConsumerVoucher = false;
       _consumerVoucher = null;
       _consumerVoucherPreview = null;
     });
@@ -1637,7 +1728,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     final now = DateTime.now();
     final firstAvailableDate = _firstAvailablePickupDate(now);
     final selectedDate = _pickupDate;
-    final initialDate = selectedDate == null ||
+    final initialDate =
+        selectedDate == null ||
             selectedDate.isBefore(firstAvailableDate) ||
             selectedDate.weekday == DateTime.sunday
         ? firstAvailableDate
@@ -1669,8 +1761,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   DateTime _firstAvailablePickupDate(DateTime now) {
     var date = DateUtils.dateOnly(now);
-    if (date.weekday == DateTime.sunday ||
-        !_isWithinFactoryPickupHours(now)) {
+    if (date.weekday == DateTime.sunday || !_isWithinFactoryPickupHours(now)) {
       date = date.add(const Duration(days: 1));
     }
     while (date.weekday == DateTime.sunday) {
@@ -1680,6 +1771,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _setFulfillmentMethod(String method) {
+    // Voucher ongkir akan hangus tanpa potongan bila barang diambil sendiri.
+    if (method == 'self_pickup' && (_consumerVoucher?.isShipping ?? false)) {
+      _removeConsumerVoucher();
+    }
     setState(() {
       _fulfillmentMethod = method;
       _error = null;
@@ -1717,27 +1812,28 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         DateUtils.isSameDay(_pickupDate, DateTime.now()) &&
         !_isWithinFactoryPickupHours(DateTime.now())) {
       setState(
-        () => _error =
-            'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
+        () => _error = 'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
       );
       return;
     }
     if (_fulfillmentMethod == 'courier') {
       if (_destination == null) {
         setState(
-          () => _error =
-              'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
+          () => _error = 'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
         );
         return;
       }
       if (_address.text.trim().isEmpty) {
         setState(
-          () => _error = 'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
+          () => _error =
+              'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
         );
         return;
       }
       if (_shippingPoint == null) {
-        setState(() => _error = 'Tentukan dan konfirmasi titik alamat di peta.');
+        setState(
+          () => _error = 'Tentukan dan konfirmasi titik alamat di peta.',
+        );
         return;
       }
       if (_selected == null) {
@@ -1772,7 +1868,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             : null,
         shipping: _fulfillmentMethod == 'courier' ? _selected : null,
         pickupDate: _pickupDate,
-        voucherCode: widget.mitraCheckout ? '' : (_consumerVoucher?.code ?? ''),
+        voucherCode: _consumerVoucher?.code ?? '',
       );
       if (!mounted) return;
       final confirmedByUser =
@@ -1821,8 +1917,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       if (mounted) {
         setState(() {
           _error = '$e';
-          _checkoutOutcomeUncertain =
-              e is ApiException && e.statusCode >= 500;
+          _checkoutOutcomeUncertain = e is ApiException && e.statusCode >= 500;
         });
       }
     } finally {
@@ -2030,11 +2125,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                   key: const ValueKey('consumer-delivery-address-picker'),
                   initialPoint: _mapStart,
                   addressToLocate: _mapAddressQuery,
-                  searchLocations: (query) =>
-                      widget.service.searchMapLocations(
-                        query,
-                        region: _destination?.label ?? '',
-                      ),
+                  searchLocations: (query) => widget.service.searchMapLocations(
+                    query,
+                    region: _destination?.label ?? '',
+                  ),
                   onChanged: _onShippingPointChanged,
                 ),
                 if (_shippingPoint != null)
@@ -2075,7 +2169,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                 else if (_options.isNotEmpty)
                   RadioGroup<ShopShippingOption>(
                     groupValue: _selected,
-                    onChanged: (value) => setState(() => _selected = value),
+                    onChanged: _selectShipping,
                     child: Column(
                       children: _options
                           .map(
@@ -2122,101 +2216,110 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
           ),
         ],
         const SizedBox(height: 10),
-        if (!widget.mitraCheckout) ...[
-          _section(
-            'Promo untukmu',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Pilih satu voucher. Potongannya langsung terlihat di ringkasan.',
-                  style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
-                ),
-                const SizedBox(height: 8),
-                if (_loadingConsumerVouchers)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(10),
-                      child: CircularProgressIndicator(strokeWidth: 2),
+        _section(
+          widget.mitraCheckout ? 'Voucher kamu' : 'Promo untukmu',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Pilih satu voucher. Potongannya langsung terlihat di ringkasan.',
+                style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+              ),
+              const SizedBox(height: 8),
+              if (_loadingConsumerVouchers)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(10),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else if (_voucherLoadFailed)
+                TextButton.icon(
+                  onPressed: _loadConsumerVouchers,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Voucher belum dapat dimuat. Coba lagi'),
+                )
+              else if (_consumerVouchers.isEmpty)
+                Text(
+                  widget.mitraCheckout
+                      ? 'Belum ada voucher yang siap dipakai. Tukar poinmu di menu Reward.'
+                      : 'Belum ada voucher Konsumen yang aktif.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: GreenLoopColors.muted,
+                  ),
+                )
+              else
+                for (final voucher in _consumerVouchers)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    decoration: BoxDecoration(
+                      color: _voucherBlockedReason(voucher) == null
+                          ? const Color(0xFFF1F8F2)
+                          : GreenLoopColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _consumerVoucher?.id == voucher.id
+                            ? GreenLoopColors.forest2
+                            : GreenLoopColors.border,
+                      ),
                     ),
-                  )
-                else if (_consumerVouchers.isEmpty)
-                  const Text(
-                    'Belum ada voucher Konsumen yang aktif.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: GreenLoopColors.muted,
-                    ),
-                  )
-                else
-                  for (final voucher in _consumerVouchers)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 7),
-                      decoration: BoxDecoration(
-                        color: voucher.isEligible
-                            ? const Color(0xFFF1F8F2)
-                            : GreenLoopColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _consumerVoucher?.id == voucher.id
-                              ? GreenLoopColors.forest2
-                              : GreenLoopColors.border,
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        voucherTitleLabel(voucher.title, voucher.valueLabel),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      child: ListTile(
-                        dense: true,
-                        title: Text(
-                          voucherTitleLabel(voucher.title, voucher.valueLabel),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          voucher.isEligible
-                              ? (voucher.description.isEmpty
-                                    ? 'Min. belanja ${_money(voucher.minimumSubtotal)}'
-                                    : '${voucher.description} · min. ${_money(voucher.minimumSubtotal)}')
-                              : 'Tambah belanja ${_money(voucher.minimumSubtotal - widget.cart.subtotal)} lagi · min. ${_money(voucher.minimumSubtotal)}',
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                        trailing: _consumerVoucher?.id == voucher.id
-                            ? IconButton(
-                                tooltip: 'Hapus voucher',
-                                onPressed: _removeConsumerVoucher,
-                                icon: const Icon(Icons.close),
-                              )
-                            : TextButton(
-                                onPressed:
-                                    voucher.isEligible &&
-                                        !_applyingConsumerVoucher
-                                    ? () => _applyConsumerVoucher(voucher)
-                                    : null,
-                                child: Text(
-                                  _applyingConsumerVoucher &&
-                                          _consumerVoucher?.id == voucher.id
-                                      ? 'Memeriksa'
-                                      : 'Pakai',
-                                ),
+                      subtitle: Text(
+                        _voucherBlockedReason(voucher) ??
+                            [
+                              if (voucher.description.isNotEmpty)
+                                voucher.description,
+                              if (voucher.minimumSubtotal > 0 ||
+                                  !widget.mitraCheckout)
+                                '${voucher.description.isEmpty ? 'Min. belanja' : 'min.'} ${_money(voucher.minimumSubtotal)}',
+                            ].join(' · '),
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      trailing: _consumerVoucher?.id == voucher.id
+                          ? IconButton(
+                              tooltip: 'Hapus voucher',
+                              onPressed: _removeConsumerVoucher,
+                              icon: const Icon(Icons.close),
+                            )
+                          : TextButton(
+                              onPressed:
+                                  _voucherBlockedReason(voucher) == null &&
+                                      !_applyingConsumerVoucher
+                                  ? () => _applyConsumerVoucher(voucher)
+                                  : null,
+                              child: Text(
+                                _applyingConsumerVoucher &&
+                                        _consumerVoucher?.id == voucher.id
+                                    ? 'Memeriksa'
+                                    : 'Pakai',
                               ),
-                      ),
-                    ),
-                if (_consumerVoucherPreview != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Voucher ${voucherTitleLabel(_consumerVoucherPreview!.title)} diterapkan: -${_money(_consumerVoucherPreview!.goodsDiscount)}',
-                    style: const TextStyle(
-                      color: GreenLoopColors.forest2,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                            ),
                     ),
                   ),
-                ],
+              if (_consumerVoucherPreview != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Voucher ${voucherTitleLabel(_consumerVoucherPreview!.title)} diterapkan: -${_money(_goodsDiscount + _shippingDiscount)}',
+                  style: const TextStyle(
+                    color: GreenLoopColors.forest2,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
+        const SizedBox(height: 10),
         _section(
           'Ringkasan pembayaran',
           Column(
@@ -2233,11 +2336,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                     ? 'Pilih kurir'
                     : _money(_selected!.cost),
               ),
-              if ((_consumerVoucherPreview?.goodsDiscount ?? 0) > 0)
-                _priceRow(
-                  'Diskon voucher',
-                  '-${_money(_consumerVoucherPreview!.goodsDiscount)}',
-                ),
+              if (_goodsDiscount > 0)
+                _priceRow('Diskon voucher', '-${_money(_goodsDiscount)}'),
+              if (_shippingDiscount > 0)
+                _priceRow('Diskon ongkir', '-${_money(_shippingDiscount)}'),
               const Divider(),
               _priceRow('Total', _money(_totalDue), bold: true),
               const SizedBox(height: 6),
@@ -2290,14 +2392,17 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             Expanded(
               flex: 2,
               child: FilledButton.icon(
-                onPressed: _submitting ||
+                onPressed:
+                    _submitting ||
+                        _applyingConsumerVoucher ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? null
                     : _checkoutOutcomeUncertain
                     ? _checkOrdersBeforeRetry
                     : _submit,
-                icon: _submitting ||
+                icon:
+                    _submitting ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? const SizedBox(
@@ -3140,7 +3245,9 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                                     ),
                                     if (order.shippingAddress.isNotEmpty)
                                       Text(
-                                        orderAddressLabel(order.shippingAddress),
+                                        orderAddressLabel(
+                                          order.shippingAddress,
+                                        ),
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -3518,11 +3625,13 @@ class _TimelineStep extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
+    this.mitraCheckout = false,
     required this.onOpen,
     required this.onAdd,
     required this.onFavorite,
   });
   final ShopProduct product;
+  final bool mitraCheckout;
   final VoidCallback onOpen, onAdd;
   final VoidCallback onFavorite;
   @override
@@ -3632,16 +3741,32 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton.filled(
-                onPressed: product.stock > 0 ? onAdd : null,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add, size: 18),
-                style: IconButton.styleFrom(
-                  backgroundColor: GreenLoopColors.forest2,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(32, 32),
+              if (mitraCheckout)
+                FilledButton.icon(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  icon: const Icon(Icons.add_shopping_cart, size: 14),
+                  label: const Text('Keranjang'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    minimumSize: const Size(0, 32),
+                    textStyle: const TextStyle(
+                      fontFamily: GreenLoopTypography.fontFamily,
+                      fontSize: 10,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+              else
+                IconButton.filled(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add, size: 18),
+                  style: IconButton.styleFrom(
+                    backgroundColor: GreenLoopColors.forest2,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(32, 32),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
@@ -3655,9 +3780,15 @@ class _ProductDetail extends StatefulWidget {
     required this.product,
     required this.service,
     required this.onAdd,
+    this.isGuest = false,
+    this.isMitra = false,
   });
   final ShopProduct product;
   final MitraShopService service;
+  final bool isGuest;
+
+  /// Untuk Mitra, API mengirim harga grosir di [ShopProduct.price].
+  final bool isMitra;
   final ValueChanged<int> onAdd;
 
   @override
@@ -3677,7 +3808,8 @@ class _ProductDetailState extends State<_ProductDetail> {
   @override
   void initState() {
     super.initState();
-    _loadProductReviews();
+    // API ulasan hanya untuk akun yang sudah masuk.
+    if (!widget.isGuest) _loadProductReviews();
   }
 
   Future<void> _loadProductReviews() async {
@@ -3782,32 +3914,45 @@ class _ProductDetailState extends State<_ProductDetail> {
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _PurchaseTypeCard(
-                          title: 'Ritel',
-                          price: product.priceB2c ?? product.price,
-                          note: 'Harga Konsumen',
-                          selected: _retailSelected,
-                          enabled: true,
-                          onTap: () => setState(() => _retailSelected = true),
-                        ),
+                  if (widget.isMitra)
+                    SizedBox(
+                      width: double.infinity,
+                      child: _PurchaseTypeCard(
+                        title: 'Grosir',
+                        price: product.price,
+                        note: 'Harga khusus Mitra',
+                        selected: true,
+                        enabled: true,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _PurchaseTypeCard(
-                          title: 'Grosir',
-                          price: product.priceB2b,
-                          note: 'Daftar sebagai Mitra',
-                          selected: false,
-                          enabled: false,
-                          onTap: () => setState(() => _showPartnerNote = true),
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _PurchaseTypeCard(
+                            title: 'Ritel',
+                            price: product.priceB2c ?? product.price,
+                            note: 'Harga Konsumen',
+                            selected: _retailSelected,
+                            enabled: true,
+                            onTap: () => setState(() => _retailSelected = true),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _PurchaseTypeCard(
+                            title: 'Grosir',
+                            price: product.priceB2b,
+                            note: 'Daftar sebagai Mitra',
+                            selected: false,
+                            enabled: false,
+                            onTap: () =>
+                                setState(() => _showPartnerNote = true),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (_showPartnerNote) ...[
                     const SizedBox(height: 8),
                     const Text(
@@ -3850,13 +3995,15 @@ class _ProductDetailState extends State<_ProductDetail> {
                       color: GreenLoopColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  _ProductReviewsSection(
-                    reviews: _reviews,
-                    loading: _reviewsLoading,
-                    error: _reviewsError,
-                    onRetry: _loadProductReviews,
-                  ),
+                  if (!widget.isGuest) ...[
+                    const SizedBox(height: 20),
+                    _ProductReviewsSection(
+                      reviews: _reviews,
+                      loading: _reviewsLoading,
+                      error: _reviewsError,
+                      onRetry: _loadProductReviews,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -3871,28 +4018,32 @@ class _ProductDetailState extends State<_ProductDetail> {
                 ),
                 child: Row(
                   children: [
-                    _QuantityControl(
-                      value: _quantity,
-                      minus: () => setState(
-                        () => _quantity = (_quantity - 1)
-                            .clamp(1, maxQuantity)
-                            .toInt(),
+                    if (!widget.isGuest) ...[
+                      _QuantityControl(
+                        value: _quantity,
+                        minus: () => setState(
+                          () => _quantity = (_quantity - 1)
+                              .clamp(1, maxQuantity)
+                              .toInt(),
+                        ),
+                        plus: () => setState(
+                          () => _quantity = (_quantity + 1)
+                              .clamp(1, maxQuantity)
+                              .toInt(),
+                        ),
                       ),
-                      plus: () => setState(
-                        () => _quantity = (_quantity + 1)
-                            .clamp(1, maxQuantity)
-                            .toInt(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: FilledButton(
                         onPressed: product.stock > 0
                             ? () => onAdd(_quantity)
                             : null,
-                        child: const Text(
-                          'Tambah ke Keranjang',
-                          style: TextStyle(fontSize: 12),
+                        child: Text(
+                          widget.isGuest
+                              ? 'Masuk untuk Membeli'
+                              : 'Tambah ke Keranjang',
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),
@@ -4411,7 +4562,10 @@ String _month(int m) => const [
       'PAID' => ('Lunas', statusTone('PAID').foreground),
       'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
       'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
-      'COURIER_BOOKED' => ('Menunggu Kurir', statusTone('COURIER_BOOKED').foreground),
+      'COURIER_BOOKED' => (
+        'Menunggu Kurir',
+        statusTone('COURIER_BOOKED').foreground,
+      ),
       'SHIPPED' => ('Dalam Pengiriman', statusTone('SHIPPED').foreground),
       'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
       'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),

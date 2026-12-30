@@ -6,6 +6,7 @@ import '../../../core/widgets/gl_components.dart';
 import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../consumer/presentation/consumer_shop_pages.dart';
 import '../../home/presentation/demo_login.dart';
 import '../../home/presentation/role_navigation_page.dart';
 import '../../impact/data/live_impact_service.dart';
@@ -193,9 +194,11 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   void _openCatalog() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const PublicCatalogPage()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicCatalogPage(authService: _effectiveAuth),
+      ),
+    );
   }
 
   @override
@@ -1131,25 +1134,65 @@ class _ImpactStat extends StatelessWidget {
   );
 }
 
-/// Katalog publik dari link "Lihat Katalog" di M01. Isinya dibangun di
-/// commit katalog (M09); sementara menampilkan placeholder modul.
+/// Katalog publik dari link "Lihat Katalog" di M01. Tamu bisa melihat produk;
+/// membeli dan menyimpan favorit meminta masuk atau daftar dulu.
 class PublicCatalogPage extends StatelessWidget {
-  const PublicCatalogPage({super.key});
+  const PublicCatalogPage({this.authService, super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: GreenLoopColors.background,
-      body: SafeArea(
-        child: ModulePlaceholderPage(
-          title: 'Katalog',
-          module: 'E-Commerce',
-          icon: LucideIcons.box,
-          showBack: true,
+  final AuthService? authService;
+
+  Future<void> _askLogin(BuildContext context) async {
+    final page = await showModalBottomSheet<Widget>(
+      context: context,
+      backgroundColor: GreenLoopColors.surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Masuk dulu, yuk', style: _text(18, FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                'Kamu perlu akun untuk belanja dan menyimpan produk favorit.',
+                style: _text(
+                  13,
+                  FontWeight.w400,
+                  color: GreenLoopColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 18),
+              GreenLoopButton(
+                label: 'Masuk',
+                onPressed: () => Navigator.pop(
+                  sheetContext,
+                  LoginPage(authService: authService),
+                ),
+              ),
+              const SizedBox(height: 10),
+              GreenLoopButton(
+                label: 'Daftar Akun',
+                secondary: true,
+                onPressed: () => Navigator.pop(
+                  sheetContext,
+                  RegisterPage(authService: authService),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+    if (page == null || !context.mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
+
+  @override
+  Widget build(BuildContext context) => ConsumerCatalogPage(
+    authService: authService,
+    onLoginRequired: () => _askLogin(context),
+  );
 }
 
 // =====================================================

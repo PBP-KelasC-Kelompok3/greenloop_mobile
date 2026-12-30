@@ -83,18 +83,18 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     }
   }
 
-  Future<void> _toggleActive(AdminCourierItem courier) async {
-    final active = !courier.isActive;
+  Future<void> _setActive(AdminCourierItem courier) async {
+    final activate = !courier.isActive;
     final okay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          active ? 'Aktifkan akun Kurir?' : 'Nonaktifkan akun Kurir?',
+          activate ? 'Aktifkan akun kurir?' : 'Nonaktifkan akun kurir?',
         ),
         content: Text(
-          active
-              ? 'Akun ${courier.name} (@${courier.username}) dapat digunakan kembali.'
-              : 'Akun ${courier.name} (@${courier.username}) tidak dapat login. Riwayat penjemputannya tetap tersimpan.',
+          activate
+              ? 'Akun @${courier.username} dapat login kembali setelah diaktifkan.'
+              : 'Akun @${courier.username} tidak dapat login dan status bertugasnya akan dimatikan. Riwayat penjemputan tetap tersimpan. Jika masih ada penjemputan aktif, sistem akan menolak perubahan ini.',
         ),
         actions: [
           TextButton(
@@ -102,8 +102,11 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: activate
+                ? null
+                : FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () => Navigator.pop(context, true),
-            child: Text(active ? 'Aktifkan' : 'Nonaktifkan'),
+            child: Text(activate ? 'Aktifkan' : 'Nonaktifkan'),
           ),
         ],
       ),
@@ -113,7 +116,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     try {
       final message = await _service.setCourierActive(
         courier.id,
-        active: active,
+        active: activate,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -243,7 +246,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                   approved: _showApproved,
                   saving: _saving,
                   onApprove: () => _approve(courier),
-                  onToggleActive: () => _toggleActive(courier),
+                  onSetActive: () => _setActive(courier),
                 ),
           ],
         ),
@@ -282,13 +285,13 @@ class _CourierCard extends StatelessWidget {
     required this.approved,
     required this.saving,
     required this.onApprove,
-    required this.onToggleActive,
+    required this.onSetActive,
   });
   final AdminCourierItem courier;
   final bool approved;
   final bool saving;
   final VoidCallback onApprove;
-  final VoidCallback onToggleActive;
+  final VoidCallback onSetActive;
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 10),
@@ -347,25 +350,35 @@ class _CourierCard extends StatelessWidget {
               ? 'Nomor kendaraan belum diisi'
               : courier.plateNumber,
         ),
-        if (approved)
-          _line(
-            courier.isActive
-                ? Icons.check_circle_outline
-                : Icons.pause_circle_outline,
-            courier.isActive ? 'Akun aktif' : 'Akun nonaktif',
-          )
-        else
-          _line(
-            courier.isActive
-                ? Icons.hourglass_top_rounded
-                : Icons.pause_circle_outline,
-            courier.isActive ? 'Menunggu persetujuan' : 'Akun nonaktif',
-          ),
         _line(
           courier.isOnDuty ? Icons.work_outline : Icons.work_off_outlined,
           courier.isOnDuty ? 'Sedang bertugas' : 'Tidak bertugas',
         ),
-        if (!approved && courier.isActive) ...[
+        _line(
+          courier.isActive ? Icons.person_outline : Icons.person_off_outlined,
+          courier.isActive ? 'Akun aktif' : 'Akun nonaktif',
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: saving ? null : onSetActive,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: courier.isActive
+                  ? Colors.red.shade700
+                  : GreenLoopColors.forest2,
+            ),
+            icon: Icon(
+              courier.isActive
+                  ? Icons.person_off_outlined
+                  : Icons.person_add_alt_1_outlined,
+            ),
+            label: Text(
+              courier.isActive ? 'Nonaktifkan akun' : 'Aktifkan kembali',
+            ),
+          ),
+        ),
+        if (!approved) ...[
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
@@ -376,26 +389,6 @@ class _CourierCard extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: saving ? null : onToggleActive,
-            icon: Icon(
-              courier.isActive
-                  ? Icons.person_off_outlined
-                  : Icons.person_outline,
-            ),
-            label: Text(
-              courier.isActive ? 'Nonaktifkan akun' : 'Aktifkan akun',
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: courier.isActive
-                  ? const Color(0xFFB42318)
-                  : GreenLoopColors.forest2,
-            ),
-          ),
-        ),
       ],
     ),
   );
