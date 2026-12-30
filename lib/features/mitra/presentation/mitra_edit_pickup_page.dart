@@ -91,33 +91,42 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
   Future<void> _chooseDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    var initial = _date.isBefore(today) ? today : _date;
-    if (!widget.isDemo && initial.weekday == DateTime.sunday) {
-      initial = initial.add(const Duration(days: 1));
-    }
+    final firstAvailableDate = _firstDateWithAvailableSlot(today);
+    final initial = _hasAvailableSlot(_date) ? _date : firstAvailableDate;
     final selected = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: today,
       lastDate: DateTime(now.year + 1),
-      selectableDayPredicate: (day) =>
-          widget.isDemo || day.weekday != DateTime.sunday,
+      selectableDayPredicate: _hasAvailableSlot,
       helpText: 'Pilih tanggal penjemputan',
     );
     if (selected != null) setState(() => _date = selected);
   }
 
-  bool _isSlotAvailable(String slot) {
-    if (widget.isDemo) return true;
+  bool _isSlotAvailable(DateTime date, String slot) {
+    if (date.weekday == DateTime.sunday) return false;
     final time = slot.substring(0, 5).split(':');
     final start = DateTime(
-      _date.year,
-      _date.month,
-      _date.day,
+      date.year,
+      date.month,
+      date.day,
       int.parse(time[0]),
       int.parse(time[1]),
     );
     return !start.isBefore(DateTime.now().add(const Duration(minutes: 60)));
+  }
+
+  bool _hasAvailableSlot(DateTime date) =>
+      date.weekday != DateTime.sunday &&
+      _slots.any((slot) => _isSlotAvailable(date, slot));
+
+  DateTime _firstDateWithAvailableSlot(DateTime date) {
+    var candidate = date;
+    while (!_hasAvailableSlot(candidate)) {
+      candidate = candidate.add(const Duration(days: 1));
+    }
+    return candidate;
   }
 
   Future<void> _choosePhoto() async {
@@ -150,11 +159,11 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       _message('Pengajuan hanya dapat diedit sebelum diverifikasi admin.');
       return;
     }
-    if (!widget.isDemo && _date.weekday == DateTime.sunday) {
+    if (_date.weekday == DateTime.sunday) {
       _message('Penjemputan tidak tersedia pada hari Minggu.');
       return;
     }
-    if (!_isSlotAvailable(_slot)) {
+    if (!_isSlotAvailable(_date, _slot)) {
       _message('Pilih slot minimal satu jam dari sekarang.');
       return;
     }
@@ -396,7 +405,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
               _SlotChoice(
                 label: slotLabel(slot),
                 selected: _slot == slot,
-                enabled: _canEdit && _isSlotAvailable(slot),
+                enabled: _canEdit && _isSlotAvailable(_date, slot),
                 onTap: () => setState(() => _slot = slot),
               ),
           ],

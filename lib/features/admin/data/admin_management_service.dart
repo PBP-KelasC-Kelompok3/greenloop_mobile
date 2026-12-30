@@ -13,6 +13,7 @@ class AdminCourierItem {
     required this.vehicleType,
     required this.isApproved,
     required this.isOnDuty,
+    required this.isActive,
   });
   final int id;
   final String username;
@@ -22,6 +23,7 @@ class AdminCourierItem {
   final String vehicleType;
   final bool isApproved;
   final bool isOnDuty;
+  final bool isActive;
   factory AdminCourierItem.fromJson(Map<String, dynamic> json) =>
       AdminCourierItem(
         id: _int(json['id']),
@@ -32,6 +34,7 @@ class AdminCourierItem {
         vehicleType: '${json['vehicle_type'] ?? ''}',
         isApproved: json['is_approved'] == true,
         isOnDuty: json['is_on_duty'] == true,
+        isActive: json['is_active'] == true,
       );
 }
 
@@ -155,6 +158,15 @@ class AdminManagementService {
       body: const {},
     );
     return _decodeMap(response)['detail'] as String? ?? 'Kurir disetujui.';
+  }
+
+  Future<String> setCourierActive(int id, {required bool active}) async {
+    final response = await _api.post(
+      '/api/admin/couriers/$id/active/',
+      body: {'active': active},
+    );
+    return _decodeMap(response)['detail'] as String? ??
+        (active ? 'Akun kurir diaktifkan.' : 'Akun kurir dinonaktifkan.');
   }
 
   Future<List<AdminProduct>> products() async {

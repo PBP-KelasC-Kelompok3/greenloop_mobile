@@ -24,7 +24,8 @@ AuthService _courierAuth({
   String status = 'active',
   List<http.Request>? requests,
 }) {
-  final plan = jsonDecode(jsonEncode(testCourierPlanJson)) as Map<String, dynamic>;
+  final plan =
+      jsonDecode(jsonEncode(testCourierPlanJson)) as Map<String, dynamic>;
   plan['directions'] = const <Map<String, dynamic>>[];
   final stop = (plan['stops'] as List).first as Map<String, dynamic>;
   stop['status'] = status;
@@ -35,9 +36,7 @@ AuthService _courierAuth({
     apiClient: ApiClient(
       client: MockClient((request) async {
         requests?.add(request);
-        // Rute kosong sampai kurir mengambil penjemputan demo.
-        final taken = request.url.path.endsWith('/demo/take/');
-        final body = empty && !taken
+        final body = empty
             ? {...plan, 'stops': const <Object>[], 'targetId': null}
             : plan;
         return http.Response.bytes(
@@ -52,16 +51,11 @@ AuthService _courierAuth({
   );
 }
 
-const _demoFinish = 'Selesaikan Penjemputan (Mode Demo)';
-
 FilledButton _finishButton(
   WidgetTester tester, [
   String label = 'Selesai Pikap',
 ]) => tester.widget<FilledButton>(
-  find.ancestor(
-    of: find.text(label),
-    matching: find.bySubtype<FilledButton>(),
-  ),
+  find.ancestor(of: find.text(label), matching: find.bySubtype<FilledButton>()),
 );
 
 Future<void> _openRoute(WidgetTester tester, AuthService auth) async {
@@ -100,7 +94,11 @@ void main() {
   testWidgets('pickup demo bisa diselesaikan tanpa GPS', (tester) async {
     final requests = <http.Request>[];
     await _openRoute(tester, _courierAuth(demo: true, requests: requests));
-    expect(find.textContaining('Mode demo:'), findsOneWidget);
+    expect(find.textContaining('Mode Demo'), findsNothing);
+    expect(
+      find.textContaining('langsung diselesaikan dari mana saja'),
+      findsNothing,
+    );
     expect(find.textContaining('Lokasi kurir harus berada'), findsNothing);
 
     // Berat sudah terisi dari estimasi, jadi cukup satu ketukan.
@@ -109,53 +107,32 @@ void main() {
     await tester.enterText(find.byType(TextField), '9,5');
     await pumpFrames(tester);
     expect(find.text('= 47 Waste Points untuk mitra'), findsOneWidget);
-    _finishButton(tester, _demoFinish).onPressed!();
+    _finishButton(tester, 'Selesaikan Penjemputan').onPressed!();
     await pumpFrames(tester, count: 12);
 
     final finish = requests.singleWhere((r) => r.url.path.endsWith('/finish/'));
     expect(finish.bodyFields, {'weight_kg': '9.5'});
   });
 
-  testWidgets('kurir dengan rute kosong bisa mengambil penjemputan demo', (
+  testWidgets('kurir dengan rute kosong tidak melihat tombol ambil demo', (
     tester,
   ) async {
     final requests = <http.Request>[];
     await _openRoute(
       tester,
-      _courierAuth(demo: true, empty: true, status: 'pending', requests: requests),
+      _courierAuth(
+        demo: true,
+        empty: true,
+        status: 'pending',
+        requests: requests,
+      ),
     );
     expect(find.text('Rute belum tersedia'), findsOneWidget);
-
-    await tester.tap(find.text('Ambil Penjemputan (Mode Demo)'));
-    await pumpFrames(tester, count: 12);
-
+    expect(find.text('Ambil Penjemputan (Mode Demo)'), findsNothing);
     expect(
       requests.where((r) => r.url.path == '/api/courier/route/demo/take/'),
-      hasLength(1),
+      isEmpty,
     );
-    expect(find.text('Rute belum tersedia'), findsNothing);
-    expect(find.text(_demoFinish), findsOneWidget);
-  });
-
-  testWidgets('ambil penjemputan bertanya dulu saat masih ada tugas', (
-    tester,
-  ) async {
-    final requests = <http.Request>[];
-    await _openRoute(tester, _courierAuth(demo: true, requests: requests));
-    Iterable<http.Request> taken() =>
-        requests.where((r) => r.url.path.endsWith('/demo/take/'));
-
-    await tester.tap(find.text('Ambil Penjemputan (Mode Demo)'));
-    await pumpFrames(tester);
-    await tester.tap(find.text('Batal'));
-    await pumpFrames(tester);
-    expect(taken(), isEmpty);
-
-    await tester.tap(find.text('Ambil Penjemputan (Mode Demo)'));
-    await pumpFrames(tester);
-    await tester.tap(find.text('Ambil'));
-    await pumpFrames(tester);
-    expect(taken(), hasLength(1));
   });
 
   testWidgets('tombol ambil penjemputan tidak ada di luar mode demo', (
@@ -168,7 +145,9 @@ void main() {
   testWidgets('FAQ mengikuti mode demo', (tester) async {
     for (final demo in [false, true]) {
       await tester.pumpWidget(
-        MaterialApp(home: MitraFaqPage(key: ValueKey(demo), isDemo: demo)),
+        MaterialApp(
+          home: MitraFaqPage(key: ValueKey(demo), isDemo: demo),
+        ),
       );
       await tester.pump();
       expect(
@@ -202,11 +181,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('register-kota')), 'Bandung');
     await pumpFrames(tester);
     expect(find.byKey(const Key('register-provinsi')), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('register-kecamatan')), 'Coblong');
+    await tester.enterText(
+      find.byKey(const Key('register-kecamatan')),
+      'Coblong',
+    );
     expect(find.text('Coblong'), findsWidgets);
   });
 
-  testWidgets('slot yang sudah lewat hanya terbuka selama mode demo', (
+  testWidgets('slot yang sudah lewat tidak tersedia dalam mode apa pun', (
     tester,
   ) async {
     // Tanggal kemarin membuat semua slot sudah lewat, jam berapa pun tes berjalan.
@@ -241,7 +223,7 @@ void main() {
             )
             .first,
       );
-      expect(slot.onTap != null, demo);
+      expect(slot.onTap, isNull);
     }
   });
 }
