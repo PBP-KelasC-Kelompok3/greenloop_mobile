@@ -85,6 +85,9 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
 
   Future<void> _setActive(AdminCourierItem courier) async {
     final activate = !courier.isActive;
+    final courierIdentity = courier.name.trim().isEmpty
+        ? '@${courier.username}'
+        : '${courier.name} (@${courier.username})';
     final okay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -93,7 +96,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
         ),
         content: Text(
           activate
-              ? 'Akun @${courier.username} dapat login kembali setelah diaktifkan.'
+              ? 'Akun $courierIdentity dapat login kembali setelah diaktifkan.'
               : 'Akun @${courier.username} tidak dapat login dan status bertugasnya akan dimatikan. Riwayat penjemputan tetap tersimpan. Jika masih ada penjemputan aktif, sistem akan menolak perubahan ini.',
         ),
         actions: [

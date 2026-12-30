@@ -34,7 +34,7 @@ class AdminCourierItem {
         vehicleType: '${json['vehicle_type'] ?? ''}',
         isApproved: json['is_approved'] == true,
         isOnDuty: json['is_on_duty'] == true,
-        isActive: json['is_active'] != false,
+        isActive: json['is_active'] == true,
       );
 }
 
