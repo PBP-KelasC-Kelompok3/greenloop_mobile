@@ -486,47 +486,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
-  // Saat masih ada tugas berjalan, tanya dulu sebelum menambah tugas baru.
-  Future<void> _takeDemoPickup({required bool confirm}) async {
-    if (_service == null || _saving) return;
-    if (confirm) {
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Ambil penjemputan lain?'),
-          content: const Text(
-            'Rutemu masih punya penjemputan yang belum selesai. '
-            'Penjemputan baru akan ditambahkan ke rute.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Ambil'),
-            ),
-          ],
-        ),
-      );
-      if (accepted != true || !mounted) return;
-    }
-    setState(() => _saving = true);
-    try {
-      final plan = await _service.takeDemoPickup();
-      if (!mounted) return;
-      setState(() => _plan = plan);
-      _message('Penjemputan demo masuk ke rutemu.');
-    } on ApiException catch (error) {
-      if (mounted) _message(error.message);
-    } catch (_) {
-      if (mounted) _message('Gagal mengambil penjemputan. Coba lagi.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   // Validasi berat dan lokasi sebelum mengirim penyelesaian pickup.
   Future<void> _finishPickup(CourierStop stop, {String? weightInput}) async {
     final weight =
@@ -776,30 +735,6 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       if (stops.isNotEmpty && _plan!.directions.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _fullDirections(_plan!),
-                      ],
-                      if (_plan!.demoMode && _plan!.isApproved) ...[
-                        // Jauh dari tombol Selesaikan supaya tidak salah tekan.
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 44,
-                          child: OutlinedButton.icon(
-                            onPressed: _saving
-                                ? null
-                                : () => _takeDemoPickup(
-                                    confirm: active.isNotEmpty,
-                                  ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: _green,
-                              side: const BorderSide(color: _green),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: const Text('Ambil Penjemputan (Mode Demo)'),
-                          ),
-                        ),
                       ],
                     ] else ...[
                       const SizedBox(height: 17),

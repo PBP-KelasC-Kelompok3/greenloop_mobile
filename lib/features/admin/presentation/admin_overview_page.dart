@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
@@ -138,11 +137,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           children: [
             const Text('Beranda Admin', style: TextStyle(fontSize: 19)),
             const SizedBox(height: 2),
-            Text(
-              _auth.currentUser?.isDemo ?? false
-                  ? 'Mode Demo Aktif'
-                  : 'Area Pilot: Kota Depok',
-              style: const TextStyle(
+            const Text(
+              'Area Layanan: Kota Depok',
+              style: TextStyle(
                 fontSize: 12,
                 color: GreenLoopColors.muted,
                 fontWeight: FontWeight.w400,
