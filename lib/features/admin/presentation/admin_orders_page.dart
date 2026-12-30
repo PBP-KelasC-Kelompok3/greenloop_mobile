@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_management_service.dart';
 import 'admin_widgets.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class AdminOrdersPage extends StatefulWidget {
   const AdminOrdersPage({this.authService, super.key});
@@ -170,7 +172,10 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
   Widget build(BuildContext context) {
     final visible = _visibleOrders;
     final waiting = _orders
-        .where((order) => order.paymentStatus != 'PAID')
+        .where(
+          (order) =>
+              order.paymentStatus != 'PAID' && order.status != 'CANCELLED',
+        )
         .length;
     final active = _orders
         .where(
@@ -283,7 +288,9 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
                 title: _filter == 0
                     ? 'Belum ada pesanan'
                     : 'Tidak ada pesanan di filter ini',
-                detail: 'Pesanan dari Mitra dan Konsumen akan muncul di sini.',
+                detail: _filter == 2
+                    ? 'Pesanan masuk ke sini setelah paket dibawa kurir.'
+                    : 'Pesanan dari Mitra dan Konsumen akan muncul di sini.',
               )
             else
               for (final order in visible)
@@ -351,11 +358,15 @@ class _OrderCard extends StatelessWidget {
       'SHIPPED',
     }.contains(order.status);
     final isPickup = order.method == 'self_pickup';
-    final code = order.id.length > 10
-        ? order.id.substring(0, 10).toUpperCase()
-        : order.id.toUpperCase();
+    // Potongan pertama UUID sudah cukup untuk mengenali pesanan.
+    final address = orderAddressLabel(order.shippingAddress);
+    final recipientPoint = address.isNotEmpty
+        ? address
+        : order.destinationLabel.isNotEmpty
+        ? order.destinationLabel
+        : 'Titik di peta sudah disimpan';
     final delivery = isPickup
-        ? 'Ambil sendiri${order.pickupDate.isEmpty ? '' : ' · ${order.pickupDate}'}'
+        ? 'Ambil sendiri${order.pickupDate.isEmpty ? '' : ' · ${isoDateLabel(order.pickupDate)}'}'
         : '${order.courierName} ${order.courierService}'.trim();
 
     return Container(
@@ -373,10 +384,13 @@ class _OrderCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Pesanan #$code',
+                  orderCodeLabel(order.id),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
+              const SizedBox(width: 10),
               _StatusBadge(
                 label:
                     '${adminEmojiForStatus(order.status)} ${_statusLabel(order.status)}',
@@ -461,7 +475,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Titik alamat penerima: ${order.deliveryLatitude!.toStringAsFixed(6)}, ${order.deliveryLongitude!.toStringAsFixed(6)}',
+                    recipientPoint,
                     style: const TextStyle(
                       fontSize: 10,
                       color: GreenLoopColors.muted,
@@ -473,14 +487,14 @@ class _OrderCard extends StatelessWidget {
           ] else if (!isPickup && order.shippingAddress.isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
-              order.shippingAddress,
+              address,
               style: const TextStyle(
                 fontSize: 10,
                 color: GreenLoopColors.muted,
               ),
             ),
           ],
-          if (order.paymentStatus != 'PAID')
+          if (order.paymentStatus != 'PAID' && order.status != 'CANCELLED')
             const Padding(
               padding: EdgeInsets.only(top: 9),
               child: Text(
@@ -505,7 +519,7 @@ class _OrderCard extends StatelessWidget {
                   canCheckCarrier
                       ? order.trackingNumber.isEmpty
                             ? 'Masukkan resi simulasi'
-                            : 'Simulasikan paket terkirim'
+                            : 'Simulasikan Terkirim (Mode Demo)'
                       : _nextAction(next) ?? 'Perbarui pesanan',
                 ),
               ),
@@ -576,27 +590,13 @@ class _StatusBadge extends StatelessWidget {
   final String label;
   final String status;
 
-  (Color, Color) get _palette => switch (status) {
-    'PENDING' => (const Color(0xFFFFF1D8), const Color(0xFFA86608)),
-    'PAID' => (const Color(0xFFE2F3FA), const Color(0xFF19759A)),
-    'PROCESSING' => (const Color(0xFFF0E9FC), const Color(0xFF7547A5)),
-    'PACKED' => (const Color(0xFFFFE9DC), const Color(0xFFB75B2D)),
-    'COURIER_BOOKED' => (const Color(0xFFE7EEFF), const Color(0xFF4C62B8)),
-    'SHIPPED' => (const Color(0xFFE0F3F2), const Color(0xFF197C78)),
-    'DELIVERED' => (const Color(0xFFE4F3E7), const Color(0xFF31804A)),
-    'READY_FOR_PICKUP' => (const Color(0xFFFCEAF2), const Color(0xFFAD4375)),
-    'PICKED_UP' => (const Color(0xFFEAF4E4), const Color(0xFF557A32)),
-    'CANCELLED' => (const Color(0xFFFBE6E5), const Color(0xFFC43E39)),
-    _ => (const Color(0xFFF0F2EF), GreenLoopColors.muted),
-  };
-
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = _palette;
+    final tone = statusTone(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: background,
+        color: tone.background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -604,7 +604,7 @@ class _StatusBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w700,
-          color: foreground,
+          color: tone.foreground,
         ),
       ),
     );

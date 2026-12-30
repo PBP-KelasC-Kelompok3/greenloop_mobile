@@ -472,7 +472,6 @@ class DummyData {
   static const consumerInitials = 'NP';
   static const consumerUsername = 'nadiaputri';
   static const consumerEmail = 'nadia.putri@gmail.com';
-  static const consumerJoined = '2 Nov 2026';
   static const consumerAddress = 'Jl. Kenanga No. 8, Sukmajaya, Kota Depok';
 
   /// Pesanan yang dilacak di M14.

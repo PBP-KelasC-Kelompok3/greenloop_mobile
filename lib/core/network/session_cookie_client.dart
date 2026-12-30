@@ -20,8 +20,9 @@ class SessionCookieClient extends http.BaseClient {
   final Map<SessionCookieName, String> _pendingWrites = {};
   final Set<SessionCookieName> _pendingDeletes = {};
 
+  // Uri.replace(query: null) keeps the query, so build the origin from scratch.
   static Uri _originOf(Uri uri) =>
-      uri.replace(path: '', query: null, fragment: null);
+      Uri(scheme: uri.scheme, host: uri.host, port: uri.port);
 
   bool _isApiOrigin(Uri uri) => _originOf(uri) == _apiOrigin;
 

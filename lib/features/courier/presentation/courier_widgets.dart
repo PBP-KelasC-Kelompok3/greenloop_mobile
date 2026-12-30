@@ -293,3 +293,48 @@ class _StatCard extends StatelessWidget {
     ),
   );
 }
+
+/// Tanda memuat yang memberi penjelasan kalau server lambat menjawab.
+class _SlowLoading extends StatefulWidget {
+  const _SlowLoading();
+
+  @override
+  State<_SlowLoading> createState() => _SlowLoadingState();
+}
+
+class _SlowLoadingState extends State<_SlowLoading> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 60),
+    child: Column(
+      children: [
+        const CircularProgressIndicator(color: _green),
+        if (_slow) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'Server sedang lambat, data masih dimuat. Tunggu sebentar, ya.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, fontSize: 12),
+          ),
+        ],
+      ],
+    ),
+  );
+}

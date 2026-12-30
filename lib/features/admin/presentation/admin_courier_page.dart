@@ -84,6 +84,48 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     }
   }
 
+  Future<void> _setActive(AdminCourierItem courier) async {
+    final activate = !courier.isActive;
+    final okay = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(activate ? 'Aktifkan akun kurir?' : 'Nonaktifkan akun kurir?'),
+        content: Text(
+          activate
+              ? 'Akun @${courier.username} dapat login kembali setelah diaktifkan.'
+              : 'Akun @${courier.username} tidak dapat login dan status bertugasnya akan dimatikan. Riwayat penjemputan tetap tersimpan. Jika masih ada penjemputan aktif, sistem akan menolak perubahan ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: activate
+                ? null
+                : FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(activate ? 'Aktifkan' : 'Nonaktifkan'),
+          ),
+        ],
+      ),
+    );
+    if (okay != true) return;
+    setState(() => _saving = true);
+    try {
+      final message = await _service.setCourierActive(courier.id, active: activate);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pending = _couriers.where((item) => !item.isApproved).toList();
@@ -131,7 +173,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                 Expanded(
                   child: _countCard(
                     'Menunggu verifikasi',
-                    pending.length,
+                    _loading ? null : pending.length,
                     Icons.hourglass_top_rounded,
                   ),
                 ),
@@ -139,7 +181,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                 Expanded(
                   child: _countCard(
                     'Disetujui',
-                    approved.length,
+                    _loading ? null : approved.length,
                     Icons.verified_outlined,
                   ),
                 ),
@@ -150,11 +192,11 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  label: Text('Menunggu (${pending.length})'),
+                  label: Text(_loading ? 'Menunggu' : 'Menunggu (${pending.length})'),
                 ),
                 ButtonSegment(
                   value: true,
-                  label: Text('Disetujui (${approved.length})'),
+                  label: Text(_loading ? 'Disetujui' : 'Disetujui (${approved.length})'),
                 ),
               ],
               selected: {_showApproved},
@@ -194,6 +236,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
                   approved: _showApproved,
                   saving: _saving,
                   onApprove: () => _approve(courier),
+                  onSetActive: () => _setActive(courier),
                 ),
           ],
         ),
@@ -201,7 +244,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     );
   }
 
-  Widget _countCard(String label, int count, IconData icon) => Container(
+  Widget _countCard(String label, int? count, IconData icon) => Container(
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -214,7 +257,7 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
         Icon(icon, color: GreenLoopColors.forest2),
         const SizedBox(height: 7),
         Text(
-          '$count',
+          '${count ?? '–'}',
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         Text(
@@ -232,11 +275,13 @@ class _CourierCard extends StatelessWidget {
     required this.approved,
     required this.saving,
     required this.onApprove,
+    required this.onSetActive,
   });
   final AdminCourierItem courier;
   final bool approved;
   final bool saving;
   final VoidCallback onApprove;
+  final VoidCallback onSetActive;
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 10),
@@ -298,6 +343,22 @@ class _CourierCard extends StatelessWidget {
         _line(
           courier.isOnDuty ? Icons.work_outline : Icons.work_off_outlined,
           courier.isOnDuty ? 'Sedang bertugas' : 'Tidak bertugas',
+        ),
+        _line(
+          courier.isActive ? Icons.person_outline : Icons.person_off_outlined,
+          courier.isActive ? 'Akun aktif' : 'Akun nonaktif',
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: saving ? null : onSetActive,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: courier.isActive ? Colors.red.shade700 : GreenLoopColors.forest2,
+            ),
+            icon: Icon(courier.isActive ? Icons.person_off_outlined : Icons.person_add_alt_1_outlined),
+            label: Text(courier.isActive ? 'Nonaktifkan akun' : 'Aktifkan kembali'),
+          ),
         ),
         if (!approved) ...[
           const SizedBox(height: 8),

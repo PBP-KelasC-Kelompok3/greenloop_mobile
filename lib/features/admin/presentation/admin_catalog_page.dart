@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/data/product_categories.dart';
 import '../../auth/services/auth_service.dart';
@@ -214,7 +215,7 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.visibility_outlined, size: 14),
-                  label: const Text('Preview', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                  label: const Text('Pratinjau', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -291,14 +292,14 @@ class _ProductCard extends StatelessWidget {
     child: Row(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(9),
           child: product.imageUrl == null
               ? _productPlaceholder()
               : Image.network(
                   product.imageUrl!,
                   width: 52,
                   height: 52,
-                  fit: BoxFit.contain,
+                  fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => _productPlaceholder(),
                 ),
         ),
@@ -329,7 +330,7 @@ class _ProductCard extends StatelessWidget {
               ],
               const SizedBox(height: 2),
               Text(
-                'B2C ${_formatPrice(product.priceB2c)}  ·  B2B ${_formatPrice(product.priceB2b)}',
+                'Ritel ${_formatPrice(product.priceB2c)}  ·  Grosir ${_formatPrice(product.priceB2b)}',
                 style: const TextStyle(
                   color: GreenLoopColors.forest2,
                   fontSize: 9,
@@ -415,8 +416,8 @@ class _CatalogPreview extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Preview Katalog', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              Text('Pratinjau produk berdasarkan data Admin', style: TextStyle(fontSize: 11, color: GreenLoopColors.muted)),
+              Text('Pratinjau Katalog', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text('Produk seperti yang tersimpan di katalog', style: TextStyle(fontSize: 11, color: GreenLoopColors.muted)),
             ]),
           ),
         ),
@@ -533,10 +534,14 @@ class _ProductFormState extends State<_ProductForm> {
     text: widget.product?.description ?? '',
   );
   late final _priceB2c = TextEditingController(
-    text: widget.product == null ? '' : '${widget.product!.priceB2c}',
+    text: widget.product == null
+        ? ''
+        : ThousandsInputFormatter.format('${widget.product!.priceB2c}'),
   );
   late final _priceB2b = TextEditingController(
-    text: widget.product == null ? '' : '${widget.product!.priceB2b}',
+    text: widget.product == null
+        ? ''
+        : ThousandsInputFormatter.format('${widget.product!.priceB2b}'),
   );
   late final _stock = TextEditingController(
     text: widget.product == null ? '' : '${widget.product!.stock}',
@@ -546,6 +551,9 @@ class _ProductFormState extends State<_ProductForm> {
   );
   late String _category = _initialCategory;
   final _otherCategory = TextEditingController();
+
+  /// Jenisnya memang tersimpan sebagai 'Lainnya', jadi nama boleh kosong.
+  bool get _savedAsOther => widget.product?.category == 'Lainnya';
 
   String get _initialCategory {
     final current = widget.product?.category ?? '';
@@ -573,7 +581,7 @@ class _ProductFormState extends State<_ProductForm> {
       value == null || value.trim().isEmpty ? 'Wajib diisi' : null;
 
   String? _positive(String? value) {
-    final number = int.tryParse(value ?? '');
+    final number = int.tryParse((value ?? '').replaceAll('.', ''));
     return number == null || number < 1 ? 'Masukkan angka lebih dari 0' : null;
   }
 
@@ -599,11 +607,13 @@ class _ProductFormState extends State<_ProductForm> {
       fields: {
         'name': _name.text.trim(),
         'category': _category == 'Lainnya'
-            ? _otherCategory.text.trim()
+            ? _otherCategory.text.trim().isEmpty
+                  ? 'Lainnya'
+                  : _otherCategory.text.trim()
             : _category,
         'description': _description.text.trim(),
-        'price_b2c': _priceB2c.text.trim(),
-        'price_b2b': _priceB2b.text.trim(),
+        'price_b2c': _priceB2c.text.replaceAll('.', '').trim(),
+        'price_b2b': _priceB2b.text.replaceAll('.', '').trim(),
         'stock': _stock.text.trim(),
         'weight_grams': _weight.text.trim(),
       },
@@ -669,7 +679,7 @@ class _ProductFormState extends State<_ProductForm> {
                 onPressed: _saving ? null : _pickImage,
                 style: TextButton.styleFrom(backgroundColor: GreenLoopColors.green100, foregroundColor: GreenLoopColors.forest2, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7)),
                 icon: const Icon(Icons.upload_outlined, size: 13),
-                label: Text(_filename == null ? 'Ganti Foto' : 'Dipilih', style: const TextStyle(fontSize: 10)),
+                label: Text(_filename != null ? 'Dipilih' : widget.product?.imageUrl == null ? 'Pilih Foto' : 'Ganti Foto', style: const TextStyle(fontSize: 10)),
               ),
             ]),
           ),
@@ -680,7 +690,11 @@ class _ProductFormState extends State<_ProductForm> {
           _formLabel('Jenis Produk'),
           DropdownButtonFormField<String>(
             initialValue: _category,
-            style: const TextStyle(fontSize: 12, color: GreenLoopColors.ink),
+            style: const TextStyle(
+              fontFamily: GreenLoopTypography.fontFamily,
+              fontSize: 12,
+              color: GreenLoopColors.ink,
+            ),
             decoration: _formDecoration('Jenis sabun / produk'),
             items: [
               ...greenLoopProductCategories.map((category) => DropdownMenuItem(value: category, child: Text(category))),
@@ -691,16 +705,16 @@ class _ProductFormState extends State<_ProductForm> {
           ),
           if (_category == 'Lainnya') ...[
             const SizedBox(height: 7),
-            TextFormField(controller: _otherCategory, style: const TextStyle(fontSize: 12), decoration: _formDecoration('Nama jenis produk'), validator: (value) => value == null || value.trim().isEmpty ? 'Isi jenis produk' : null),
+            TextFormField(controller: _otherCategory, style: const TextStyle(fontSize: 12), decoration: _formDecoration(_savedAsOther ? 'Nama jenis produk (opsional)' : 'Nama jenis produk'), validator: (value) => _savedAsOther ? null : value == null || value.trim().isEmpty ? 'Isi jenis produk' : null),
           ],
           const SizedBox(height: 8),
           _formLabel('Deskripsi'),
           TextFormField(controller: _description, maxLines: 3, style: const TextStyle(fontSize: 12, height: 1.3), decoration: _formDecoration('Deskripsi produk'), validator: _required),
           const SizedBox(height: 9),
           Row(children: [
-            Expanded(child: _labeledInput('Harga B2C (Rp)', _priceB2c, validator: _positive)),
+            Expanded(child: _labeledInput('Harga Ritel (Rp)', _priceB2c, validator: _positive, thousands: true)),
             const SizedBox(width: 7),
-            Expanded(child: _labeledInput('Harga B2B (Rp)', _priceB2b, validator: _positive)),
+            Expanded(child: _labeledInput('Harga Grosir (Rp)', _priceB2b, validator: _positive, thousands: true)),
           ]),
           const SizedBox(height: 8),
           Row(children: [
@@ -770,13 +784,14 @@ class _ProductFormState extends State<_ProductForm> {
     isDense: true,
   );
 
-  Widget _labeledInput(String label, TextEditingController controller, {String? Function(String?)? validator, IconData? icon}) => Column(
+  Widget _labeledInput(String label, TextEditingController controller, {String? Function(String?)? validator, IconData? icon, bool thousands = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       _formLabel(label),
       TextFormField(
         controller: controller,
         keyboardType: TextInputType.number,
+        inputFormatters: thousands ? const [ThousandsInputFormatter()] : null,
         style: const TextStyle(fontSize: 11),
         decoration: _formDecoration(label).copyWith(prefixIcon: icon == null ? null : Icon(icon, size: 13), prefixIconConstraints: const BoxConstraints(minWidth: 30)),
         validator: validator,

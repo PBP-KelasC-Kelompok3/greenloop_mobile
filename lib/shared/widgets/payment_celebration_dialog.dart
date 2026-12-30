@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../format_labels.dart';
 import '../theme/greenloop_theme.dart';
 
 /// Dialog sukses pembayaran yang dipakai bersama oleh checkout Mitra dan Consumer.
@@ -82,7 +83,7 @@ class _PaymentCelebrationDialogState extends State<PaymentCelebrationDialog>
           ),
           const SizedBox(height: 5),
           Text(
-            'Pesanan #GL-${widget.orderId.toUpperCase()} sudah dibayar. Kami akan menyiapkannya untukmu.',
+            'Pesanan ${orderCodeLabel(widget.orderId)} sudah dibayar. Kami akan menyiapkannya untukmu.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 11,

@@ -249,6 +249,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
       });
       _newPasswordController.clear();
       _confirmPasswordController.clear();
+      // Kolom yang baru dikosongkan jangan langsung dianggap salah isi.
+      _passwordFormKey.currentState?.reset();
       _message('Kata sandi berhasil diganti.');
     } catch (e) {
       if (mounted) setState(() => _saving = false);
@@ -358,11 +360,23 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
-                          child: OutlinedButton(
+                          height: 48,
+                          child: FilledButton.icon(
                             onPressed: _logout,
-                            child: const Text('Keluar dari akun'),
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Keluar'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFCE9E8),
+                              foregroundColor: const Color(0xFFB3261E),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        DeleteAccountAction(authService: widget.authService),
                       ],
                     ),
                   )
@@ -603,28 +617,25 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      DeleteAccountAction(
-                        authService: widget.authService,
-                        foregroundColor: _green,
-                        outlined: true,
-                      ),
-                      const SizedBox(height: 6),
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
+                        height: 48,
+                        child: FilledButton.icon(
                           onPressed: _logout,
-                          icon: const Icon(Icons.logout, size: 18),
+                          icon: const Icon(Icons.logout),
                           label: const Text('Keluar'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: GreenLoopColors.red,
-                            side: BorderSide(color: GreenLoopColors.red),
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFCE9E8),
+                            foregroundColor: const Color(0xFFB3261E),
+                            elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      DeleteAccountAction(authService: widget.authService),
                     ],
                   ),
           ),
@@ -653,42 +664,41 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
     padding: EdgeInsets.only(bottom: last ? 0 : 12),
     child: Row(
       children: [
+        Text(label, style: const TextStyle(color: _muted, fontSize: 13)),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 13),
-          ),
-        ),
-        Flexible(
-          child: statusBadge
-              ? Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF5EC),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: statusBadge
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF5EC),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      '${value ?? '—'}',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: valueColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : Text(
                     '${value ?? '—'}',
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       color: valueColor,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                )
-              : Text(
-                  '${value ?? '—'}',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: valueColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          ),
         ),
       ],
     ),
@@ -717,7 +727,8 @@ class _CourierProfilePageState extends State<CourierProfilePage> {
           initiallyExpanded: expanded,
           onExpansionChanged: onChanged,
           tilePadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          // Ruang di atas untuk label kolom pertama yang mengambang.
+          childrenPadding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
           leading: Container(
             width: 40,
             height: 40,

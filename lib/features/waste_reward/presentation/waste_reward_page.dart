@@ -14,6 +14,7 @@ import 'widgets/redeem_confirm_sheet.dart';
 import 'widgets/reward_common.dart';
 import 'widgets/reward_search_field.dart';
 import 'widgets/reward_visuals.dart';
+import 'widgets/tier_benefits_card.dart';
 import 'widgets/voucher_check_sheet.dart';
 import 'widgets/voucher_offer_card.dart';
 import 'widgets/voucher_redeemed_sheet.dart';
@@ -215,6 +216,13 @@ class _WasteRewardPageState extends State<WasteRewardPage> {
             lifetimePoints: summary.lifetimePoints,
             membership: summary.membership,
           ),
+          if (summary.tierBenefits.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            TierBenefitsCard(
+              benefits: summary.tierBenefits,
+              currentTier: summary.membership.tier,
+            ),
+          ],
           const SizedBox(height: 12),
           RewardSearchField(onChanged: _controller.setQuery),
           const SizedBox(height: 12),

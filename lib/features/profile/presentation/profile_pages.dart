@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_pages.dart'
@@ -71,7 +72,7 @@ class ProfilePage extends StatelessWidget {
                 subtitle: subtitle.isEmpty
                     ? (isMitra ? 'Profil usaha mitra' : 'Data akun GreenLoop')
                     : subtitle,
-                badge: isMitra ? 'Mitra B2B' : role.label,
+                badge: isMitra ? 'Mitra' : role.label,
               ),
               if (isMitra) ...[
                 const SizedBox(height: 10),
@@ -155,7 +156,7 @@ class ProfilePage extends StatelessWidget {
                   label: const Text('Keluar'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFFCE9E8),
-                    foregroundColor: const Color(0xFFE9534F),
+                    foregroundColor: const Color(0xFFB3261E),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -252,7 +253,7 @@ class ProfilePage extends StatelessWidget {
         case 'Bantuan & FAQ':
           Navigator.of(
             context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const MitraFaqPage()));
+          ).push(MaterialPageRoute<void>(builder: (_) => MitraFaqPage(isDemo: auth.currentUser?.isDemo ?? false)));
           return;
       }
     }
@@ -421,13 +422,13 @@ class _MitraAddressCard extends StatelessWidget {
     final point = hasPoint
         ? LatLng(latitude, longitude)
         : const LatLng(-6.3627, 106.82715);
-    final address = [
+    final address = addressLabel([
       profile?.addressDetail,
       profile?.kelurahan,
       profile?.kecamatan,
       profile?.kota,
       profile?.provinsi,
-    ].where((part) => part?.trim().isNotEmpty == true).join(', ');
+    ]);
 
     return Container(
       padding: const EdgeInsets.all(10),

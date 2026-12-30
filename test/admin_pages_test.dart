@@ -107,6 +107,30 @@ void main() {
     expect(find.byType(AdminOrdersPage), findsOneWidget);
   });
 
+  testWidgets('pesanan batal tidak dihitung sebagai menunggu bayar', (
+    tester,
+  ) async {
+    final authService = await _adminAuthService(
+      orders: [
+        for (final (id, status) in [('A', 'PENDING'), ('B', 'CANCELLED')])
+          {
+            'order_id': id,
+            'payment_status': 'PENDING',
+            'status': status,
+            'fulfillment_method': 'courier',
+            'amount': 90000,
+            'items': <Map<String, Object?>>[],
+          },
+      ],
+    );
+    await _pump(tester, AdminOrdersPage(authService: authService));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('#GL-B'), findsOneWidget);
+    // Kartu 'Pesanan aktif' dan 'Menunggu bayar' sama-sama 1.
+    expect(find.text('1'), findsNWidgets(2));
+  });
+
   testWidgets('halaman pesanan Admin menampilkan data dari API',
       (tester) async {
     final authService = await _adminAuthService(
@@ -128,12 +152,12 @@ void main() {
 
     await _pump(tester, AdminOrdersPage(authService: authService));
     for (var frame = 0;
-        frame < 10 && find.text('Pesanan #ORDER-1').evaluate().isEmpty;
+        frame < 10 && find.text('#GL-ORDER-1').evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(find.text('Pesanan #ORDER-1'), findsOneWidget);
+    expect(find.text('#GL-ORDER-1'), findsOneWidget);
     expect(find.textContaining('Sabun Cair'), findsOneWidget);
     expect(find.text('Mulai proses'), findsOneWidget);
   });
@@ -159,7 +183,7 @@ void main() {
     await _pump(tester, AdminOrdersPage(authService: authService));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Pesanan #M34-1'), findsOneWidget);
+    expect(find.text('#GL-M34-1'), findsOneWidget);
     await tester.tap(find.text('Mulai proses'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Tandai sudah dikemas'));
@@ -182,7 +206,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Resi: SIM-GL-0001'), findsOneWidget);
-    expect(find.text('Simulasikan paket terkirim'), findsOneWidget);
+    expect(find.text('Simulasikan Terkirim (Mode Demo)'), findsOneWidget);
   });
 
   testWidgets('M37 membuka M35, lalu M36 menambah voucher', (tester) async {
@@ -282,6 +306,7 @@ void main() {
           'code': createdPayload!['code'],
           'title': createdPayload!['title'],
           'kind': createdPayload!['kind'],
+          'min_tier': createdPayload!['min_tier'],
           'value_label': createdPayload!['value_label'],
           'points_cost': createdPayload!['points_cost'],
           'description': createdPayload!['description'],
@@ -327,8 +352,12 @@ void main() {
     }
 
     await enterField('Judul Voucher', 'Diskon Rp50.000');
-    await enterField('Nilai (label)', 'Rp50.000');
+    await enterField('Nilai potongan', 'Rp50.000');
     await enterField('Biaya Poin Mitra', '900');
+    await tester.ensureVisible(find.text('Gold+'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gold+'));
+    await tester.pump();
     await tester.tap(find.text('Simpan Voucher'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminVoucherFormPage), findsNothing);
@@ -336,9 +365,10 @@ void main() {
     expect(createdPayload, containsPair('code', 'diskon-50k'));
     expect(createdPayload, containsPair('value_label', 'Rp50.000'));
     expect(createdPayload, containsPair('points_cost', 900));
+    expect(createdPayload, containsPair('min_tier', 'Gold'));
 
     expect(find.text('5 aktif · 1 diarsipkan'), findsOneWidget);
-    expect(find.text('Diskon Rp50.000'), findsOneWidget);
-    expect(find.text('Diskon · Khusus Mitra · 900 poin · 30 hari'), findsOneWidget);
+    expect(find.text('Diskon Rp 50.000'), findsOneWidget);
+    expect(find.text('Diskon · Khusus Mitra · Level Gold+ · 900 poin · 30 hari'), findsOneWidget);
   });
 }

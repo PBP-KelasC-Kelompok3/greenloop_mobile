@@ -118,6 +118,9 @@ class FakeCourierService extends CourierService {
   }
 
   @override
+  Future<void> changePassword(Map<String, dynamic> data) async {}
+
+  @override
   Future<Map<String, dynamic>> fetchCourierProfile() async =>
       profileData ??
       {
@@ -192,6 +195,21 @@ AuthService testCourierAuthService({List<http.Request>? requests}) =>
               headers: {'content-type': 'application/json'},
             );
           }
+          if (request.url.path == '/api/auth/profile/') {
+            return http.Response(
+              jsonEncode({
+                'user': {'id': 1, 'username': 'kurir_uji'},
+                'role': 'courier',
+                'courier_profile': {
+                  'plate_number': 'B 1234 KZT',
+                  'vehicle_type': 'Pickup Bak',
+                  'is_approved': true,
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           if (request.url.path == '/api/courier/dashboard/') {
             return http.Response.bytes(
               utf8.encode(
@@ -201,7 +219,7 @@ AuthService testCourierAuthService({List<http.Request>? requests}) =>
                     {'label': 'Tugas hari ini', 'value': '1'},
                     {'label': 'Selesai', 'value': '0'},
                   ],
-                  'chart_title': 'Limbah terkumpul per hari',
+                  'chart_title': 'Limbah terkumpul minggu ini',
                   'chart': {
                     'subtitle': '2 Des – 8 Des',
                     'bars': [

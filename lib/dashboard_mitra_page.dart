@@ -5,7 +5,31 @@ import 'features/auth/services/auth_service.dart';
 import 'features/mitra/data/mitra_dashboard_service.dart';
 import 'features/mitra/data/mitra_pickup_service.dart';
 import 'features/waste_reward/data/reward_service.dart';
+import 'shared/format_labels.dart';
 import 'shared/theme/greenloop_theme.dart';
+import 'shared/theme/status_colors.dart';
+
+/// Berat aktual pickup selesai per minggu kalender (Senin–Minggu) selama
+/// 8 minggu terakhir. Indeks 7 adalah minggu ini, indeks 0 tujuh minggu lalu.
+List<double> weeklyPickupWeights(
+  Iterable<MitraPickupItem> pickups,
+  DateTime now,
+) {
+  // Tanggal UTC menjaga selisih hari tetap bulat di zona waktu mana pun.
+  DateTime mondayOf(DateTime date) =>
+      DateTime.utc(date.year, date.month, date.day - (date.weekday - 1));
+
+  final weights = List<double>.filled(8, 0);
+  final currentMonday = mondayOf(now);
+  for (final pickup in pickups) {
+    final weight = pickup.actualWeight;
+    if (pickup.status != 'COMPLETED' || weight == null) continue;
+    final weeksAgo =
+        currentMonday.difference(mondayOf(pickup.pickupDate)).inDays ~/ 7;
+    if (weeksAgo >= 0 && weeksAgo < 8) weights[7 - weeksAgo] += weight;
+  }
+  return weights;
+}
 
 class DashboardMitraPage extends StatefulWidget {
   const DashboardMitraPage({
@@ -85,16 +109,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
           final latest = pickups.reduce((a, b) => a.id >= b.id ? a : b);
           latestPickup = MitraActivePickup.fromHistory(latest);
         }
-        final today = DateUtils.dateOnly(DateTime.now());
-        final monday = today.subtract(Duration(days: today.weekday - DateTime.monday));
-        for (final pickup in pickups) {
-          if (pickup.status != 'COMPLETED' || pickup.actualWeight == null) continue;
-          final date = DateUtils.dateOnly(pickup.pickupDate);
-          final daysSinceCurrentWeek = monday.difference(date).inDays;
-          if (daysSinceCurrentWeek < 0) continue;
-          final weeksAgo = (daysSinceCurrentWeek ~/ 7) + 1;
-          if (weeksAgo <= 8) weeklyWeights[8 - weeksAgo] += pickup.actualWeight!;
-        }
+        weeklyWeights = weeklyPickupWeights(pickups, DateTime.now());
       } catch (_) {
         // Keep dashboard data usable if the pickup-history request fails.
       }
@@ -108,8 +123,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
       setState(() {
         _summary = summary;
         _weeklyWeights = weeklyWeights;
-        // Keep the latest pickup card populated after completion. A newer
-        // active request from the dashboard API replaces the previous one.
+        // The cancellation notice needs the latest pickup, active or not.
         _displayPickup = displayedPickup;
         _loading = false;
       });
@@ -177,7 +191,11 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                     ],
                   ),
                   Text(
-                    'Mitra B2B${location.isEmpty ? '' : ' · $location'}',
+                    [
+                      'Mitra',
+                      if (location.isNotEmpty) location,
+                      if (profile?.isDemo ?? false) 'Mode Demo Aktif',
+                    ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -189,9 +207,9 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ),
             ),
             IconButton(
-              tooltip: 'Notifikasi',
-              onPressed: () {},
-              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: 'Riwayat penjemputan',
+              onPressed: widget.onShowHistory,
+              icon: const Icon(Icons.history_rounded),
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
                 side: const BorderSide(color: GreenLoopColors.border),
@@ -239,7 +257,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Pickup ${_displayPickup!.code} dibatalkan',
+                                  'Penjemputan ${_displayPickup!.code} dibatalkan',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
@@ -346,7 +364,11 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
               ],
             ),
             _ActivePickupCard(
-              pickup: _displayPickup,
+              // Yang sudah selesai atau ditolak ada di riwayat.
+              pickup: switch (_displayPickup?.status) {
+                'COMPLETED' || 'REJECTED' || 'CANCELLED' => null,
+                _ => _displayPickup,
+              },
               loading: _loading,
               onTap: widget.onShowHistory,
             ),
@@ -377,7 +399,7 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                         'LIVE',
                         style: TextStyle(
                           fontSize: 9,
-                          color: Color(0xFFD9534F),
+                          color: GreenLoopColors.red,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -398,14 +420,14 @@ class _DashboardMitraPageState extends State<DashboardMitraPage> {
                 ),
                 _ImpactCard(
                   icon: Icons.water_drop_outlined,
-                  label: 'CO₂e dicegah',
+                  label: 'CO2e dicegah',
                   value: _loading || _summary == null
                       ? '—'
                       : '${_formatNumber(_summary!.co2SavedKg)} kg',
                 ),
                 _ImpactCard(
                   icon: Icons.local_shipping_outlined,
-                  label: 'Pickup selesai',
+                  label: 'Penjemputan',
                   value: _loading || _summary == null
                       ? '—'
                       : '${_summary!.completedPickups}',
@@ -610,7 +632,8 @@ class _PointsCard extends StatelessWidget {
                     for (var i = 0; i < tiers.length; i++)
                       Expanded(
                         child: Text(
-                          '${tiers[i].key} · ${_formatInteger(tiers[i].value)}',
+                          // Selalu dua baris supaya keempat level sejajar.
+                          '${tiers[i].key}\n${_formatInteger(tiers[i].value)}',
                           textAlign: i == 0
                               ? TextAlign.start
                               : i == tiers.length - 1
@@ -769,7 +792,7 @@ class _WeeklyWasteChart extends StatelessWidget {
             const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Setoran 8 Minggu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               SizedBox(height: 2),
-              Text('Berat aktual pickup selesai · Senin–Minggu', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
+              Text('Berat aktual, Senin–Minggu', style: TextStyle(fontSize: 10, color: GreenLoopColors.muted)),
             ])),
             const Icon(Icons.eco_outlined, size: 18, color: Color(0xFF85B68D)),
           ]),
@@ -843,7 +866,7 @@ class _ImpactCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: switch (label) {
                 'Limbah' => const Color(0xFFE5F2E3),
-                'CO₂e dicegah' => const Color(0xFFE4F0FC),
+                'CO2e dicegah' => const Color(0xFFE4F0FC),
                 _ => const Color(0xFFFFF0D9),
               },
               borderRadius: BorderRadius.circular(9),
@@ -944,12 +967,15 @@ class _ActivePickupCard extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    _PickupStatusPill(status: pickup!.statusLabel),
+                    _PickupStatusPill(
+                      label: pickup!.statusLabel,
+                      status: pickup!.status,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${_dateLabel(pickup!.pickupDate)} · ${pickup!.timeSlot} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
+                  '${dateLabel(pickup!.pickupDate)} · ${slotLabel(pickup!.timeSlot)} WIB · ${_formatNumber(pickup!.estimatedWeight)} kg',
                   style: const TextStyle(
                     color: GreenLoopColors.muted,
                     fontSize: 11,
@@ -1017,121 +1043,120 @@ class _DashboardPickupProgress extends StatelessWidget {
         color: const Color(0xFFF5F8F3),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: SizedBox(
-        height: 43,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final lineInset = constraints.maxWidth / 8 + 10;
-            return Stack(
-              children: [
-                Positioned(
-                  left: lineInset,
-                  right: lineInset,
-                  top: 9,
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < labels.length - 1; index++)
-                        Expanded(
-                          child: Container(
-                            height: 2,
-                            color: index < completed
-                                ? GreenLoopColors.circleGreen
-                                : GreenLoopColors.border,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      // Tinggi mengikuti label: di ponsel teks minimal 12 px dan bisa dua baris.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final lineInset = constraints.maxWidth / 8 + 10;
+          return Stack(
+            children: [
+              Positioned(
+                left: lineInset,
+                right: lineInset,
+                top: 9,
+                child: Row(
                   children: [
-                    for (var index = 0; index < labels.length; index++)
+                    for (var index = 0; index < labels.length - 1; index++)
                       Expanded(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: _stopped && index == 0
-                                    ? GreenLoopColors.red100
-                                    : index < completed
-                                    ? GreenLoopColors.circleGreen
-                                    : index == completed && !_stopped
-                                    ? const Color(0xFFDCEFE0)
-                                    : Colors.white,
-                                border: index == completed && !_stopped
-                                    ? Border.all(
-                                        color: GreenLoopColors.circleGreen,
-                                        width: 1.4,
-                                      )
-                                    : null,
-                              ),
-                              child: Icon(
-                                _stopped && index == 0
-                                    ? Icons.close
-                                    : index < completed
-                                    ? Icons.check
-                                    : icons[index],
-                                size: 11,
-                                color: _stopped && index == 0
-                                    ? GreenLoopColors.red
-                                    : index < completed
-                                    ? Colors.white
-                                    : index == completed
-                                    ? GreenLoopColors.circleGreen
-                                    : GreenLoopColors.muted,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              labels[index],
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: TextStyle(
-                                fontSize: 7,
-                                height: 1.15,
-                                fontWeight: index == completed && !_stopped
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: index < completed
-                                    ? GreenLoopColors.forest2
-                                    : index == completed && !_stopped
-                                    ? GreenLoopColors.circleGreen
-                                    : GreenLoopColors.muted,
-                              ),
-                            ),
-                          ],
+                        child: Container(
+                          height: 2,
+                          color: index < completed
+                              ? GreenLoopColors.circleGreen
+                              : GreenLoopColors.border,
                         ),
                       ),
                   ],
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var index = 0; index < labels.length; index++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _stopped && index == 0
+                                  ? GreenLoopColors.red100
+                                  : index < completed
+                                  ? GreenLoopColors.circleGreen
+                                  : index == completed && !_stopped
+                                  ? const Color(0xFFDCEFE0)
+                                  : Colors.white,
+                              border: index == completed && !_stopped
+                                  ? Border.all(
+                                      color: GreenLoopColors.circleGreen,
+                                      width: 1.4,
+                                    )
+                                  : null,
+                            ),
+                            child: Icon(
+                              _stopped && index == 0
+                                  ? Icons.close
+                                  : index < completed
+                                  ? Icons.check
+                                  : icons[index],
+                              size: 11,
+                              color: _stopped && index == 0
+                                  ? GreenLoopColors.red
+                                  : index < completed
+                                  ? Colors.white
+                                  : index == completed
+                                  ? GreenLoopColors.circleGreen
+                                  : GreenLoopColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            labels[index],
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: TextStyle(
+                              fontSize: 7,
+                              height: 1.15,
+                              fontWeight: index == completed && !_stopped
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: index < completed
+                                  ? GreenLoopColors.forest2
+                                  : index == completed && !_stopped
+                                  ? GreenLoopColors.circleGreen
+                                  : GreenLoopColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _PickupStatusPill extends StatelessWidget {
-  const _PickupStatusPill({required this.status});
+  const _PickupStatusPill({required this.label, required this.status});
 
+  final String label;
   final String status;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: GreenLoopColors.mint,
+      color: statusTone(status).background,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
-      status,
-      style: const TextStyle(
-        color: GreenLoopColors.forest2,
+      label,
+      style: TextStyle(
+        color: statusTone(status).foreground,
         fontSize: 9,
         fontWeight: FontWeight.w700,
       ),
@@ -1173,14 +1198,9 @@ class _DashboardErrorCard extends StatelessWidget {
   );
 }
 
-String _formatNumber(double value) => value == value.roundToDouble()
-    ? value.toInt().toString()
-    : value.toStringAsFixed(1);
+String _formatNumber(double value) => decimalLabel(value);
 
 String _formatInteger(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),
   (_) => '.',
 );
-
-String _dateLabel(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';

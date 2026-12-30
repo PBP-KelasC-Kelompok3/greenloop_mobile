@@ -63,7 +63,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
         : _cart!.items.isEmpty
         ? _notice(
             'Keranjang masih kosong',
-            'Pilih produk dari katalog Admin untuk mulai membuat pesanan.',
+            'Pilih produk dari katalog GreenLoop untuk mulai membuat pesanan.',
           )
         : Column(
             children: [
@@ -82,7 +82,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
                     _summaryRow('Subtotal produk', _rupiah(_cart!.subtotal)),
                     const SizedBox(height: 4),
                     const Text(
-                      'Ongkir dihitung setelah alamat tujuan dipilih. Harga dan stok mengikuti katalog Admin.',
+                      'Ongkir dihitung setelah alamat tujuan dipilih. Harga dan stok mengikuti katalog GreenLoop.',
                       style: TextStyle(
                         fontSize: 12,
                         color: GreenLoopColors.muted,
@@ -104,7 +104,7 @@ class _MitraCartPageState extends State<MitraCartPage> {
                   ),
                   child: SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: () async {
                         final changed = await Navigator.push<bool>(
                           context,

@@ -7,6 +7,8 @@ import '../../../core/widgets/greenloop_widgets.dart';
 import '../../../shared/dummy/dummy_data.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../home/presentation/role_navigation_page.dart';
+import '../../waste_reward/presentation/widgets/reward_common.dart'
+    show formatShortDate;
 import '../services/auth_service.dart';
 import 'auth_pages.dart';
 
@@ -21,7 +23,6 @@ class CourierPendingPage extends StatefulWidget {
     this.email,
     this.plateNumber,
     this.vehicleType,
-    this.registeredAt = '18 Nov 2026',
     super.key,
   });
 
@@ -30,7 +31,6 @@ class CourierPendingPage extends StatefulWidget {
   final String? email;
   final String? plateNumber;
   final String? vehicleType;
-  final String registeredAt;
 
   @override
   State<CourierPendingPage> createState() => _CourierPendingPageState();
@@ -118,6 +118,7 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
   @override
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
+    final registeredAt = user?.user.dateJoined;
     final rows = [
       (
         'Nama',
@@ -141,7 +142,8 @@ class _CourierPendingPageState extends State<CourierPendingPage> {
           DummyData.courier.vehicleType,
         ),
       ),
-      ('Didaftarkan', widget.registeredAt),
+      if (registeredAt != null)
+        ('Didaftarkan', formatShortDate(registeredAt, withYear: true)),
     ];
 
     return Scaffold(

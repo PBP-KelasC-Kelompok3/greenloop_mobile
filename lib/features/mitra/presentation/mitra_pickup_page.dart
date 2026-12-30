@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/mitra_pickup_service.dart';
@@ -59,6 +60,9 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     );
   }
 
+  bool get _isDemo =>
+      (widget.authService ?? defaultAuthService).currentUser?.isDemo ?? false;
+
   double get _weight => double.tryParse(_weightController.text) ?? 0;
   String get _recommendedVehicle => _weight <= 20 ? 'Motor Box' : 'Pickup Bak';
   @override
@@ -72,7 +76,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     var initialDate = _date ?? today;
-    if (initialDate.weekday == DateTime.sunday) {
+    if (!_isDemo && initialDate.weekday == DateTime.sunday) {
       initialDate = initialDate.add(const Duration(days: 1));
     }
     final selected = await showDatePicker(
@@ -80,7 +84,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
       initialDate: initialDate,
       firstDate: today,
       lastDate: DateTime(now.year + 1),
-      selectableDayPredicate: (day) => day.weekday != DateTime.sunday,
+      selectableDayPredicate: (day) =>
+          _isDemo || day.weekday != DateTime.sunday,
       helpText: 'Pilih tanggal penjemputan',
     );
     if (selected == null) return;
@@ -91,6 +96,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   }
 
   bool _isSlotAvailable(DateTime date, String slot) {
+    // Pemilih tanggal sudah menolak hari yang lewat.
+    if (_isDemo) return true;
     final parts = slot.substring(0, 5).split(':');
     final startsAt = DateTime(
       date.year,
@@ -211,16 +218,18 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         style: IconButton.styleFrom(foregroundColor: GreenLoopColors.ink),
       ),
       titleSpacing: 8,
-      title: const Column(
+      title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Ajukan Penjemputan',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           Text(
-            'Smart Pick-Up Scheduler',
-            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+            _isDemo
+                ? 'Mode demo: lokasi, tanggal, dan jam bebas'
+                : 'Smart Pick-Up Scheduler',
+            style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
           ),
         ],
       ),
@@ -283,6 +292,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
                       fontWeight: FontWeight.w600,
                     ),
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
@@ -320,14 +331,14 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           const SizedBox(height: 4),
           const Text(
             'Minimal estimasi berat penjemputan 5 kg.',
-            style: TextStyle(color: Colors.red, fontSize: 10),
+            style: TextStyle(color: GreenLoopColors.red, fontSize: 10),
           ),
         ],
         if (_weight > 120) ...[
           const SizedBox(height: 4),
           const Text(
             'Maksimal berat satu pengajuan 120 kg.',
-            style: TextStyle(color: Colors.red, fontSize: 10),
+            style: TextStyle(color: GreenLoopColors.red, fontSize: 10),
           ),
         ],
         const SizedBox(height: 13),
@@ -343,7 +354,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           children: [
             for (final slot in _slots)
               _SlotTile(
-                text: '$slot WIB',
+                text: '${slotLabel(slot)} WIB',
                 selected: _slot == slot,
                 enabled: _date != null && _isSlotAvailable(_date!, slot),
                 onTap: () => setState(() => _slot = slot),
@@ -402,7 +413,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
         Row(
           children: [
             const Expanded(child: _FieldLabel('Foto limbah')),
-            const _SmallBadge(text: 'wajib', color: Color(0xFFD74444)),
+            const _SmallBadge(text: 'wajib', color: Color(0xFFB3261E)),
           ],
         ),
         const SizedBox(height: 6),
@@ -777,7 +788,7 @@ class _PhotoPicker extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Upload foto limbah',
+                          'Unggah foto limbah',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

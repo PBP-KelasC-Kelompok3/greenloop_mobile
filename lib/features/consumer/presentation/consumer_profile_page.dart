@@ -9,6 +9,8 @@ import '../../auth/presentation/auth_pages.dart';
 import '../../auth/presentation/delete_account_action.dart';
 import '../../auth/services/auth_service.dart';
 import '../../profile/presentation/profile_pages.dart';
+import '../../waste_reward/presentation/widgets/reward_common.dart'
+    show formatShortDate;
 
 TextStyle _text(
   double size,
@@ -65,6 +67,7 @@ class ConsumerProfilePage extends StatelessWidget {
         final name = _or(user?.displayName, DummyData.consumerName);
         final email = _or(user?.email, DummyData.consumerEmail);
         final username = _or(user?.username, DummyData.consumerUsername);
+        final joined = user?.dateJoined;
         final initials = user == null
             ? DummyData.consumerInitials
             : _initials(name);
@@ -96,6 +99,7 @@ class ConsumerProfilePage extends StatelessWidget {
                         ),
                       ),
                       child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
                           Positioned(
                             right: -32,
@@ -297,16 +301,17 @@ class ConsumerProfilePage extends StatelessWidget {
                           ),
                           (
                             LucideIcons.shieldCheck,
-                            'Role',
+                            'Peran',
                             'Konsumen',
                             GLTone.lime,
                           ),
-                          (
-                            LucideIcons.calendarDays,
-                            'Bergabung',
-                            DummyData.consumerJoined,
-                            GLTone.amber,
-                          ),
+                          if (joined != null)
+                            (
+                              LucideIcons.calendarDays,
+                              'Bergabung',
+                              formatShortDate(joined, withYear: true),
+                              GLTone.amber,
+                            ),
                         ]) ...[
                           Padding(
                             padding: const EdgeInsets.only(bottom: 9),
@@ -390,93 +395,37 @@ class ConsumerProfilePage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(13, 12, 13, 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF8F6),
-                      border: Border.all(color: const Color(0xFFF1D6D1)),
-                      borderRadius: BorderRadius.circular(17),
+                  OutlinedButton.icon(
+                    onPressed: () => _logout(context),
+                    icon: const Icon(LucideIcons.logOut, size: 16),
+                    label: Text(
+                      'Keluar dari akun',
+                      style: _text(
+                        13,
+                        FontWeight.w600,
+                        color: GreenLoopColors.red,
+                        height: 1.2,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const GLIconTile(
-                              icon: LucideIcons.shieldAlert,
-                              tone: GLTone.red,
-                              size: 30,
-                              iconSize: 14,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Pengaturan akun',
-                                    style: _text(12, FontWeight.w700),
-                                  ),
-                                  Text(
-                                    'Kelola keamanan akunmu',
-                                    style: _text(
-                                      10,
-                                      FontWeight.w400,
-                                      color: GreenLoopColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        DeleteAccountAction(authService: _auth),
-                      ],
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GreenLoopColors.red,
+                      backgroundColor: GreenLoopColors.red100.withValues(
+                        alpha: .55,
+                      ),
+                      side: const BorderSide(
+                        color: Color(0xFFEBC9C4),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      minimumSize: const Size(double.infinity, 48),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  DeleteAccountAction(authService: _auth),
                 ],
               ),
                 ),
-              ),
-            ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _logout(context),
-                      icon: const Icon(LucideIcons.logOut, size: 16),
-                      label: Text(
-                        'Keluar dari akun',
-                        style: _text(
-                          13,
-                          FontWeight.w600,
-                          color: GreenLoopColors.red,
-                          height: 1.2,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GreenLoopColors.red,
-                        backgroundColor: GreenLoopColors.red100.withValues(
-                          alpha: .55,
-                        ),
-                        side: const BorderSide(
-                          color: Color(0xFFEBC9C4),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        minimumSize: const Size(double.infinity, 48),
-                      ),
-                    ),
-                  ),
-                ),
-            ),
               ),
             ),
           ],

@@ -133,14 +133,16 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         automaticallyImplyLeading: false,
         toolbarHeight: 68,
         titleSpacing: 16,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Dashboard Admin', style: TextStyle(fontSize: 19)),
-            SizedBox(height: 2),
+            const Text('Beranda Admin', style: TextStyle(fontSize: 19)),
+            const SizedBox(height: 2),
             Text(
-              'Area Pilot: Kota Depok',
-              style: TextStyle(
+              _auth.currentUser?.isDemo ?? false
+                  ? 'Mode Demo Aktif'
+                  : 'Area Pilot: Kota Depok',
+              style: const TextStyle(
                 fontSize: 12,
                 color: GreenLoopColors.muted,
                 fontWeight: FontWeight.w400,
@@ -152,11 +154,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           IconButton(
             tooltip: 'Perbarui ringkasan',
             onPressed: _loading ? null : _load,
-            icon: Badge(
-              isLabelVisible: (_pendingPickups ?? 0) > 0,
-              smallSize: 7,
-              child: const Icon(Icons.notifications_none_rounded, size: 21),
-            ),
+            icon: const Icon(Icons.refresh_rounded, size: 21),
           ),
           const SizedBox(width: 8),
         ],
@@ -270,7 +268,16 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         ? 'Memuat ringkasan operasional...'
         : pending == null || newCouriers == null
         ? 'Ringkasan belum dapat dimuat. Tarik layar ke bawah untuk mencoba lagi.'
+        : pending == 0 && newCouriers == 0
+        ? 'Semua foto limbah dan pendaftar kurir sudah diperiksa.'
+        : pending == 0
+        ? 'Ada $newCouriers pendaftar kurir baru.'
+        : newCouriers == 0
+        ? 'Ada $pending foto limbah menunggu verifikasi.'
         : 'Ada $pending foto limbah menunggu verifikasi dan $newCouriers pendaftar kurir baru.';
+
+    // Tombol membuka halaman yang disebut di ringkasan.
+    final courierFirst = pending == 0 && (newCouriers ?? 0) > 0;
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -280,6 +287,8 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Stack(
+        // Hiasan boleh melewati padding; kartu yang memotong tepinya.
+        clipBehavior: Clip.none,
         children: [
           Positioned(
             right: -42,
@@ -327,7 +336,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               SizedBox(
                 height: 34,
                 child: FilledButton(
-                  onPressed: onVerify,
+                  onPressed: courierFirst ? widget.onCouriers : onVerify,
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     backgroundColor: GreenLoopColors.lime,
@@ -336,18 +345,22 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Verifikasi Sekarang',
-                        style: TextStyle(
+                        courierFirst
+                            ? 'Lihat Pendaftar'
+                            : pending == 0
+                            ? 'Lihat Penjemputan'
+                            : 'Verifikasi Sekarang',
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(width: 5),
-                      Icon(Icons.chevron_right, size: 17),
+                      const SizedBox(width: 5),
+                      const Icon(Icons.chevron_right, size: 17),
                     ],
                   ),
                 ),

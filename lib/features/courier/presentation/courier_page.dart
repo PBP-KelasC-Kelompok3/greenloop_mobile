@@ -10,11 +10,14 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/services/auth_service.dart';
+import '../data/courier_location.dart';
 import '../data/courier_service.dart';
 import 'courier_secondary_pages.dart';
+import 'courier_weight_check.dart';
 
 part 'courier_dashboard_sections.dart';
 part 'courier_route_sections.dart';
@@ -59,8 +62,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   bool _loading = true;
   bool _saving = false;
   bool _refreshingLocation = false;
+  bool _refreshingDashboardWeather = false;
   String? _error;
   Map<String, dynamic>? _dashboard;
+  String? _dashboardError;
+  DateTime? _dashboardLoadedAt;
   String _dashboardRange = '365';
   StreamSubscription<Position>? _positionSubscription;
   Position? _lastRoutePosition;
@@ -100,8 +106,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   }
 
   // Perbarui rute setelah kurir berpindah cukup jauh atau cukup lama.
-  Future<void> _onRoutePosition(Position position) async {
+  Future<void> _onRoutePosition(Position devicePosition) async {
     if (_service == null || !mounted) return;
+    final position = courierDisplayPosition(devicePosition);
     final previous = _lastRoutePosition;
     final insideDepok = _isInsideDepok(position.latitude, position.longitude);
     final previousInsideDepok =
@@ -157,11 +164,20 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
   // Ambil statistik terpisah agar gangguan rekap tidak memutus data rute.
   Future<void> _loadDashboard() async {
     if (_service == null) return;
+    if (_dashboardError != null) setState(() => _dashboardError = null);
     try {
       final data = await _service.fetchDashboard(range: _dashboardRange);
-      if (mounted) setState(() => _dashboard = data);
+      if (mounted) {
+        setState(() {
+          _dashboard = data;
+          _dashboardLoadedAt = DateTime.now();
+        });
+      }
     } catch (error) {
       // Dashboard route stats remain available if analytics are temporarily offline.
+      if (mounted) {
+        setState(() => _dashboardError = 'Statistik belum dapat dimuat.');
+      }
       if (error is ApiException &&
           (error.statusCode == 401 || error.statusCode == 403)) {
         final message = await _service.userFacingError(error);
@@ -169,6 +185,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
     }
   }
+
+  static const _planTimeout = Duration(seconds: 90);
 
   // Muat plan awal dan bedakan error API dari gangguan koneksi umum.
   Future<void> _load() async {
@@ -184,7 +202,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       _error = null;
     });
     try {
-      final plan = await _service.fetchPlan();
+      final plan = await _service.fetchPlan().timeout(_planTimeout);
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -196,7 +214,9 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       // gone. Read it again after the route data is ready to restore distance
       // and proximity verification without requiring a manual map refresh.
       if (widget.mode == CourierPageMode.route) {
-        unawaited(_refreshFromLocation());
+        unawaited(_refreshFromLocation(automatic: true));
+      } else if (widget.mode == CourierPageMode.dashboard) {
+        unawaited(_refreshWeatherForCurrentLocation());
       }
     } on ApiException catch (error) {
       final message = await _service.userFacingError(error);
@@ -214,8 +234,43 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     }
   }
 
+  // Ambil cuaca dashboard berdasarkan GPS terkini; kegagalan memakai cuaca default server.
+  Future<void> _refreshWeatherForCurrentLocation() async {
+    if (_service == null || _refreshingDashboardWeather) return;
+    _refreshingDashboardWeather = true;
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever ||
+          !await Geolocator.isLocationServiceEnabled()) {
+        return;
+      }
+      final position = courierDisplayPosition(
+        await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 12),
+          ),
+        ),
+      );
+      final plan = await _service.fetchPlan(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (mounted) setState(() => _plan = plan);
+    } catch (_) {
+      // Keep the server's default weather card when GPS or the request fails.
+    } finally {
+      _refreshingDashboardWeather = false;
+    }
+  }
+
   // Minta izin lokasi, ambil posisi terbaru, lalu hitung ulang rute.
-  Future<void> _refreshFromLocation() async {
+  // Saat berjalan otomatis, kendala izin cukup ditulis di kartu halaman rute.
+  Future<void> _refreshFromLocation({bool automatic = false}) async {
     if (_refreshingLocation) return;
     if (_service == null) {
       _message('Layanan kurir belum tersedia. Coba buka ulang halaman rute.');
@@ -238,6 +293,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                 : 'Izin lokasi diperlukan untuk menghitung ulang rute.';
           });
         }
+        if (automatic) return;
         if (blockedForever || kIsWeb) {
           _showLocationSettingsPrompt();
         } else {
@@ -247,16 +303,19 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
 
       if (!await Geolocator.isLocationServiceEnabled()) {
-        _message(
-          'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.',
-        );
+        const note =
+            'Aktifkan layanan lokasi perangkat untuk menghitung ulang rute.';
+        if (mounted) setState(() => _locationNote = note);
+        if (!automatic) _message(note);
         return;
       }
       if (mounted) setState(() => _locationDeniedForever = false);
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
+      final position = courierDisplayPosition(
+        await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 20),
+          ),
         ),
       );
       _positionSubscription ??= Geolocator.getPositionStream(
@@ -302,9 +361,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       }
     } on ApiException catch (error) {
       final message = await _service.userFacingError(error);
-      if (mounted) _message(message);
+      if (mounted && !automatic) _message(message);
     } catch (error) {
-      if (mounted) _message('Lokasi/rute gagal diperbarui: $error');
+      if (mounted && !automatic) {
+        _message('Lokasi/rute gagal diperbarui: $error');
+      }
     } finally {
       if (mounted) setState(() => _refreshingLocation = false);
     }
@@ -312,6 +373,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
 
   bool _isInsideDepok(double latitude, double longitude) {
     final points = _plan?.boundary ?? const <List<double>>[];
+    // Server tidak mengirim batas selama mode demo: kurir boleh di mana saja.
+    if (points.isEmpty && _plan?.demoMode == true) return true;
     if (points.length < 3) return false;
     var inside = false;
     for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -339,6 +402,8 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
           content: const Text(
             'Izin lokasi diblokir. Aktifkan dari pengaturan.',
           ),
+          // Tanpa ini pesan bertombol menetap dan ikut ke halaman lain.
+          persist: false,
           action: SnackBarAction(
             label: kIsWeb ? 'Info' : 'Pengaturan',
             onPressed: _openLocationSettings,
@@ -384,7 +449,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       });
       _message(
         value
-            ? 'Status aktif. Sistem akan menugaskan pickup yang sesuai.'
+            ? 'Status aktif. Sistem akan menugaskan penjemputan yang sesuai.'
             : 'Status bertugas dinonaktifkan.',
       );
     } on ApiException catch (error) {
@@ -417,7 +482,48 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _message('Pickup gagal dimulai. Periksa koneksi lalu coba lagi.');
+      _message('Penjemputan gagal dimulai. Periksa koneksi lalu coba lagi.');
+    }
+  }
+
+  // Saat masih ada tugas berjalan, tanya dulu sebelum menambah tugas baru.
+  Future<void> _takeDemoPickup({required bool confirm}) async {
+    if (_service == null || _saving) return;
+    if (confirm) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Ambil penjemputan lain?'),
+          content: const Text(
+            'Rutemu masih punya penjemputan yang belum selesai. '
+            'Penjemputan baru akan ditambahkan ke rute.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ambil'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+    }
+    setState(() => _saving = true);
+    try {
+      final plan = await _service.takeDemoPickup();
+      if (!mounted) return;
+      setState(() => _plan = plan);
+      _message('Penjemputan demo masuk ke rutemu.');
+    } on ApiException catch (error) {
+      if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) _message('Gagal mengambil penjemputan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -436,49 +542,63 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
       _message('Masukkan berat aktual antara 0,1 sampai 5.000 kg.');
       return;
     }
+    if (!await confirmPickupWeight(
+          context,
+          weight: parsedWeight,
+          estimate: stop.estimatedKg.toDouble(),
+        ) ||
+        !mounted) {
+      return;
+    }
 
     setState(() => _saving = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _saving = false;
-            _locationDeniedForever = true;
-          });
-          _showLocationSettingsPrompt();
+      var position = _lastRoutePosition;
+      // Pickup demo tidak perlu verifikasi lokasi.
+      if (!stop.isDemo) {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          throw Exception('Aktifkan layanan lokasi perangkat lalu coba lagi.');
         }
-        return;
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.deniedForever) {
+          if (mounted) {
+            setState(() {
+              _saving = false;
+              _locationDeniedForever = true;
+            });
+            _showLocationSettingsPrompt();
+          }
+          return;
+        }
+        if (permission == LocationPermission.denied) {
+          throw Exception(
+            'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
+          );
+        }
+        final cachedPosition = _lastRoutePosition;
+        final cachedAt = _lastRouteFetchAt;
+        position =
+            cachedPosition != null &&
+                !isDepokPlaceholder(cachedPosition) &&
+                cachedAt != null &&
+                DateTime.now().difference(cachedAt) <=
+                    const Duration(seconds: 60)
+            ? cachedPosition
+            : await Geolocator.getCurrentPosition(
+                locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  timeLimit: Duration(seconds: 25),
+                ),
+              );
       }
-      if (permission == LocationPermission.denied) {
-        throw Exception(
-          'Izin lokasi diperlukan untuk memverifikasi kamu berada di titik mitra.',
-        );
-      }
-      final cachedPosition = _lastRoutePosition;
-      final cachedAt = _lastRouteFetchAt;
-      final position =
-          cachedPosition != null &&
-              cachedAt != null &&
-              DateTime.now().difference(cachedAt) <= const Duration(seconds: 60)
-          ? cachedPosition
-          : await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                timeLimit: Duration(seconds: 25),
-              ),
-            );
       final plan = await _service!.finishPickup(
         id: stop.id,
         weightKg: weight.replaceAll(',', '.'),
-        latitude: position.latitude,
-        longitude: position.longitude,
+        latitude: position?.latitude,
+        longitude: position?.longitude,
       );
       if (!mounted) return;
       setState(() {
@@ -486,7 +606,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
         _saving = false;
       });
       _message(
-        'Pickup ${stop.code} selesai. Berat aktual dan poin sudah dicatat.',
+        'Penjemputan ${stop.code} selesai. Berat aktual dan poin sudah dicatat.',
       );
       _loadDashboard();
     } on ApiException catch (error) {
@@ -547,7 +667,10 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
             constraints: const BoxConstraints(maxWidth: double.infinity),
             child: RefreshIndicator(
               color: _green,
-              onRefresh: _load,
+              onRefresh: () => Future.wait([
+                _load(),
+                if (widget.mode == CourierPageMode.dashboard) _loadDashboard(),
+              ]),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
                 children: [
@@ -555,12 +678,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                   const SizedBox(height: 15),
                   if (_error != null) _errorCard(_error!),
                   if (_loading && _plan == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 60),
-                      child: Center(
-                        child: CircularProgressIndicator(color: _green),
-                      ),
-                    )
+                    const _SlowLoading()
                   else if (_plan != null) ...[
                     if (widget.mode == CourierPageMode.route) _dutyCard(_plan!),
                     if (widget.mode == CourierPageMode.dashboard) ...[
@@ -575,10 +693,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                         estimated,
                         weighed,
                       ),
-                      if (_dashboard != null) ...[
-                        const SizedBox(height: 18),
-                        _analyticsSection(_dashboard!),
-                      ],
+                      const SizedBox(height: 18),
+                      if (_dashboard != null)
+                        _analyticsSection(_dashboard!)
+                      else
+                        _analyticsPlaceholder(),
                       const SizedBox(height: 18),
                       _routePreview(_plan!, stops, completed.length),
                       if (_dashboard?['summary'] is List) ...[
@@ -641,11 +760,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       if (stops.isEmpty)
                         _emptyCard(
                           'Rute belum tersedia',
-                          'Tugas akan muncul setelah ada pickup yang disetujui admin dan dialokasikan kepadamu.',
+                          'Tugas akan muncul setelah ada penjemputan yang disetujui admin dan dialokasikan kepadamu.',
                         )
                       else if (active.isEmpty)
                         _emptyCard(
-                          'Semua pickup selesai',
+                          'Semua penjemputan selesai',
                           'Semua titik penjemputan pada rute hari ini sudah selesai.',
                         )
                       else
@@ -658,6 +777,30 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                         const SizedBox(height: 12),
                         _fullDirections(_plan!),
                       ],
+                      if (_plan!.demoMode && _plan!.isApproved) ...[
+                        // Jauh dari tombol Selesaikan supaya tidak salah tekan.
+                        const SizedBox(height: 32),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _takeDemoPickup(
+                                    confirm: active.isNotEmpty,
+                                  ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _green,
+                              side: const BorderSide(color: _green),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Ambil Penjemputan (Mode Demo)'),
+                          ),
+                        ),
+                      ],
                     ] else ...[
                       const SizedBox(height: 17),
                       _sectionTitle(
@@ -667,7 +810,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
                       const SizedBox(height: 9),
                       if (completed.isEmpty)
                         _emptyCard(
-                          'Belum ada pickup selesai',
+                          'Belum ada penjemputan selesai',
                           'Berat aktual dan Waste Points akan tercatat setelah proses penjemputan diselesaikan.',
                         )
                       else
@@ -686,7 +829,5 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     );
   }
 
-  String _kg(double value) => value
-      .toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
-      .replaceAll('.', ',');
+  String _kg(double value) => decimalLabel(value);
 }

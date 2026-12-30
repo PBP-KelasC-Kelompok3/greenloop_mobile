@@ -346,7 +346,7 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
                   decoration: const InputDecoration(
                     isDense: true,
                     prefixIcon: Icon(Icons.search),
-                    hintText: 'Cari nama jalan, gedung, atau patokan',
+                    hintText: 'Cari jalan atau gedung',
                   ),
                 ),
               ),
@@ -445,7 +445,9 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
             _label.isEmpty ? 'Geser peta sampai pin tepat di depan alamat.' : _label,
             style: const TextStyle(fontSize: 12, color: GreenLoopColors.muted),
           ),
-          Text('Koordinat: ${_center.latitude.toStringAsFixed(6)}, ${_center.longitude.toStringAsFixed(6)}',
+          // Koordinat hanya berguna selama nama jalannya belum terbaca.
+          if (_label.isEmpty)
+            Text('Koordinat: ${_center.latitude.toStringAsFixed(6)}, ${_center.longitude.toStringAsFixed(6)}',
               style: const TextStyle(fontSize: 11, color: GreenLoopColors.muted)),
           if (_confirmed)
             const Padding(

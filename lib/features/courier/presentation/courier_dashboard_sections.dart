@@ -16,6 +16,36 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     return Icons.eco_outlined;
   }
 
+  // Server kadang butuh lama; beri tahu kurir daripada bagian ini kosong.
+  Widget _analyticsPlaceholder() => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: _line),
+    ),
+    child: Row(
+      children: [
+        if (_dashboardError == null)
+          const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: _green),
+          )
+        else
+          const Icon(Icons.cloud_off_outlined, color: _green, size: 20),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _dashboardError ?? 'Memuat statistik…',
+            style: const TextStyle(color: _muted, fontSize: 12),
+          ),
+        ),
+        if (_dashboardError != null)
+          TextButton(onPressed: _loadDashboard, child: const Text('Coba lagi')),
+      ],
+    ),
+  );
+
   // Grafik dan ringkasan statistik mengikuti rentang yang dipilih kurir.
   Widget _analyticsSection(Map<String, dynamic> data) {
     final kpis = data['kpis'] as List? ?? const [];
@@ -250,11 +280,15 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
                                   for (final raw in bars)
                                     if (raw is Map)
                                       Expanded(
-                                        child: Center(
+                                        // Label tanggal lebih lebar dari
+                                        // batangnya dan boleh melewatinya.
+                                        child: OverflowBox(
+                                          minWidth: 0,
+                                          maxWidth: 80,
                                           child: Text(
                                             '${raw['label'] ?? ''}',
                                             maxLines: 1,
-                                            overflow: TextOverflow.clip,
+                                            softWrap: false,
                                             style: const TextStyle(
                                               color: _muted,
                                               fontSize: 9,
@@ -316,10 +350,13 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
   // Sapaan dan badge status dashboard mengikuti informasi di web.
   Widget _heading(UserProfile? user, CourierPlan? plan) {
     final name = user?.user.displayName ?? 'Kurir';
-    final updated = _dashboard?['updated_display']?.toString().trim();
-    final liveLabel = updated == null || updated.isEmpty
+    // Jam perangkat saat data diterima; jam server bisa berbeda beberapa menit.
+    final updated = _dashboardLoadedAt?.toUtc().add(const Duration(hours: 7));
+    final liveLabel = updated == null
         ? 'Live'
-        : 'Live · $updated';
+        : 'Live · ${dateLabel(updated)}, '
+              '${'${updated.hour}'.padLeft(2, '0')}.'
+              '${'${updated.minute}'.padLeft(2, '0')} WIB';
     final vehicle = _vehicleDisplayName(plan?.vehicleType ?? '');
     final plate = plan?.plateNumber.trim() ?? '';
     final vehicleLabel = [
@@ -374,10 +411,9 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
                 label: plan?.isOnDuty == true
                     ? 'Sedang Bertugas'
                     : 'Tidak Bertugas',
-                background: plan?.isOnDuty == true
-                    ? _accent
-                    : const Color(0xFFE8F3E9),
-                foreground: _darkGreen,
+                background: plan?.isOnDuty == true ? _accent : Colors.white,
+                foreground: plan?.isOnDuty == true ? _darkGreen : _muted,
+                borderColor: plan?.isOnDuty == true ? null : _line,
               ),
               if (vehicleLabel.isNotEmpty)
                 _statusBadge(
@@ -410,10 +446,12 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     required Color background,
     required Color foreground,
     Color? dotColor,
+    Color? borderColor,
   }) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     decoration: BoxDecoration(
       color: background,
+      border: borderColor == null ? null : Border.all(color: borderColor),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Row(
@@ -435,6 +473,15 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
     ),
   );
 
+  // Nama ikon mengikuti kode cuaca yang dikirim server.
+  IconData _weatherIcon(CourierWeather weather) => switch (weather.icon) {
+    'sun' => Icons.wb_sunny_rounded,
+    'cloud-sun' => Icons.wb_cloudy_outlined,
+    'cloud-fog' => Icons.foggy,
+    'cloud-lightning' => Icons.thunderstorm_rounded,
+    _ => weather.isRaining ? Icons.cloudy_snowing : Icons.cloud_rounded,
+  };
+
   // Kartu cuaca memakai ikon dan label yang sudah dipetakan model.
   Widget _weatherCard(CourierWeather weather) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -449,12 +496,16 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF2D8),
+            color: weather.icon == 'sun'
+                ? const Color(0xFFFFF2D8)
+                : const Color(0xFFE6F0F7),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
-            weather.isRaining ? Icons.cloudy_snowing : Icons.wb_sunny_rounded,
-            color: const Color(0xFFE89A1C),
+            _weatherIcon(weather),
+            color: weather.icon == 'sun'
+                ? const Color(0xFFE89A1C)
+                : const Color(0xFF4F7FA8),
             size: 21,
           ),
         ),
@@ -464,7 +515,7 @@ extension _CourierDashboardSections on _CourierDashboardPageState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Depok · ${weather.temperature}° ${weather.description}',
+                '${weather.location ?? 'Depok'} · ${weather.temperature}° ${weather.description}',
                 style: const TextStyle(
                   color: _ink,
                   fontSize: 12,

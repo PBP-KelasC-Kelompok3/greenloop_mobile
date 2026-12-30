@@ -8,7 +8,6 @@ import 'package:greenloop_mobile/core/network/api_client.dart';
 import 'package:greenloop_mobile/core/network/session_cookie_store.dart';
 import 'package:greenloop_mobile/core/widgets/gl_components.dart';
 import 'package:greenloop_mobile/core/widgets/greenloop_widgets.dart';
-import 'package:greenloop_mobile/features/admin/presentation/admin_dashboard_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_overview_page.dart';
 import 'package:greenloop_mobile/features/admin/presentation/admin_profile_page.dart';
 import 'package:greenloop_mobile/features/auth/presentation/auth_pages.dart';
@@ -141,7 +140,6 @@ Widget _logoutPageFor(String pageName, AuthService authService) =>
     switch (pageName) {
       'AdminProfilePage' => AdminProfilePage(authService: authService),
       'AdminOverviewPage' => AdminOverviewPage(authService: authService),
-      'AdminDashboardPage' => AdminDashboardPage(authService: authService),
       'CourierPendingPage' => CourierPendingPage(authService: authService),
       'ConsumerProfilePage' => Scaffold(
         body: ConsumerProfilePage(authService: authService),
@@ -151,12 +149,9 @@ Widget _logoutPageFor(String pageName, AuthService authService) =>
 
 Future<void> _tapLogoutOnPage(WidgetTester tester, String pageName) async {
   final hasRepeatingAdminAnimation =
-      pageName == 'AdminDashboardPage' ||
       pageName == 'AdminOverviewPage' ||
       pageName == 'AdminProfilePage';
-  final logoutButton = pageName == 'AdminDashboardPage'
-      ? find.byTooltip('Keluar')
-      : pageName == 'ConsumerProfilePage'
+  final logoutButton = pageName == 'ConsumerProfilePage'
       ? find.text('Keluar dari akun')
       : find.text('Keluar');
   if (logoutButton.evaluate().isEmpty) {
@@ -618,7 +613,7 @@ void main() {
 
     expect(find.text('Live Impact'), findsOneWidget);
     expect(find.text('1.250 kg'), findsOneWidget);
-    expect(find.text('625 kg CO₂e'), findsOneWidget);
+    expect(find.text('625 kg CO2e'), findsOneWidget);
     expect(find.textContaining('12.480'), findsNothing);
 
     final loginButton = find.text('Masuk ke akun');
@@ -853,7 +848,6 @@ void main() {
   for (final pageName in [
     'AdminProfilePage',
     'AdminOverviewPage',
-    'AdminDashboardPage',
     'CourierPendingPage',
     'ConsumerProfilePage',
   ]) {
@@ -881,8 +875,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: _logoutPageFor(pageName, authService)),
         );
-        if (pageName == 'AdminDashboardPage' ||
-            pageName == 'AdminOverviewPage' ||
+        if (pageName == 'AdminOverviewPage' ||
             pageName == 'AdminProfilePage') {
           // These dashboards include continuously floating decorative icons.
           await tester.pump(const Duration(milliseconds: 500));
@@ -895,8 +888,7 @@ void main() {
         expect(authService.isAuthenticated, isFalse);
         expect(find.text(outcome.message), findsOneWidget);
         final destination =
-            pageName == 'AdminOverviewPage' ||
-                pageName == 'AdminDashboardPage'
+            pageName == 'AdminOverviewPage'
             ? find.byType(LoginPage)
             : find.byType(WelcomePage);
         for (var frame = 0;

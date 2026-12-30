@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 
 
 import '../../../core/network/api_client.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
-import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
 import '../data/admin_pickup_service.dart';
 import 'admin_widgets.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({this.authService, super.key});
@@ -27,6 +28,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     'Diproses': 'SCHEDULED',
     'Selesai': 'COMPLETED',
     'Ditolak': 'REJECTED',
+    'Dibatalkan': 'CANCELLED',
   };
 
   late final AdminPickupService _service;
@@ -135,22 +137,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Future<void> _logout() async {
-    late final String message;
-    try {
-      message = logoutResultMessage(await _auth.logout());
-    } catch (_) {
-      message = logoutUnconfirmedMessage;
-    }
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => LoginPage(authService: _auth)),
-      (route) => false,
-    );
-    messenger.showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final pending = _items.where((item) => item.status == 'PENDING').length;
@@ -168,7 +154,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           children: [
             Row(
               children: [
-                Text('Sampah', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text('Pikap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 SizedBox(width: 6),
                 AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
               ],
@@ -188,11 +174,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             tooltip: 'Muat ulang',
             onPressed: _load,
             icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Keluar',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout),
           ),
           const SizedBox(width: 6),
         ],
@@ -253,15 +234,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+            Wrap(
+                spacing: 7,
+                runSpacing: 7,
                 children: _filters.entries.map((entry) {
                   final selected = _filter == entry.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: ChoiceChip(
+                  return ChoiceChip(
                       label: Text(
                         '${adminEmojiForStatus(entry.value)} ${entry.key}',
                         style: const TextStyle(
@@ -270,6 +248,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                       ),
                       selected: selected,
+                      // Tanda centang mengubah lebar dan menggeser filter lain.
+                      showCheckmark: false,
                       onSelected: (_) => setState(() => _filter = entry.value),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: const VisualDensity(
@@ -277,10 +257,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         vertical: -2,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
                   );
                 }).toList(),
-              ),
             ),
             const SizedBox(height: 8),
             if (_loading)
@@ -451,7 +429,7 @@ class _PickupCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              '${_dateLabel(item.pickupDate)} · ${item.timeSlot}',
+              '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
               style: const TextStyle(
                 color: GreenLoopColors.muted,
                 fontSize: 11,
@@ -459,7 +437,7 @@ class _PickupCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${item.wasteTypeLabel} · ${_weightLabel(item.estimatedWeight)} kg',
+              '${item.wasteTypeLabel} · ${kgLabel(item.estimatedWeight)}',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 3),
@@ -479,8 +457,12 @@ class _PickupCard extends StatelessWidget {
                   photoUrl: item.photoUrl!,
                   width: double.infinity,
                   height: 132,
+                  fallback: const _NoPhotoText(),
                 ),
               ),
+            ] else ...[
+              const SizedBox(height: 3),
+              const _NoPhotoText(),
             ],
             if (item.status == 'PENDING') ...[
               const SizedBox(height: 9),
@@ -578,26 +560,25 @@ class _PickupDetailsSheet extends StatelessWidget {
             _DetailLine(label: 'Nama usaha', value: item.businessName),
           if (item.mitraEmail.isNotEmpty)
             _DetailLine(label: 'Email', value: item.mitraEmail),
-          _DetailLine(label: 'Alamat', value: item.address),
+          _DetailLine(label: 'Alamat', value: addressLabel([item.address])),
           _DetailLine(label: 'Jenis limbah', value: item.wasteTypeLabel),
           _DetailLine(
             label: 'Estimasi berat',
-            value: '${_weightLabel(item.estimatedWeight)} kg',
+            value: kgLabel(item.estimatedWeight),
           ),
           _DetailLine(
             label: 'Jadwal',
-            value: '${_dateLabel(item.pickupDate)} · ${item.timeSlot}',
+            value: '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
           ),
-          _DetailLine(label: 'Armada', value: item.vehicle),
+          _DetailLine(label: 'Armada pilihan mitra', value: item.vehicle),
           _DetailLine(
             label: 'Catatan mitra',
             value: item.notes.isEmpty ? 'Tidak ada catatan' : item.notes,
           ),
           if (item.latitude != null && item.longitude != null)
-            _DetailLine(
+            const _DetailLine(
               label: 'Titik peta',
-              value:
-                  '${item.latitude!.toStringAsFixed(5)}, ${item.longitude!.toStringAsFixed(5)}',
+              value: 'Sudah ditentukan mitra',
             ),
           if (item.courierName != null)
             _DetailLine(label: 'Kurir', value: item.courierName!),
@@ -619,7 +600,7 @@ class _PickupDetailsSheet extends StatelessWidget {
                 icon: const Icon(Icons.close),
                 label: const Text('Tolak pengajuan'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFC74242),
+                  foregroundColor: const Color(0xFFB3261E),
                 ),
               ),
             ),
@@ -664,23 +645,17 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      'PENDING' => const Color(0xFFB9750C),
-      'REJECTED' || 'CANCELLED' => const Color(0xFFC74242),
-      'COMPLETED' => GreenLoopColors.forest2,
-      'APPROVED' => const Color(0xFF4A82C4),
-      _ => GreenLoopColors.textInk,
-    };
+    final tone = statusTone(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: tone.background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: tone.foreground,
           fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
@@ -743,12 +718,16 @@ class _AuthenticatedPickupPhoto extends StatefulWidget {
     required this.photoUrl,
     required this.height,
     required this.width,
+    this.fallback = const _NoPhoto(),
   });
 
   final AdminPickupService service;
   final String photoUrl;
   final double height;
   final double width;
+
+  /// Pengganti saat file foto tidak bisa dimuat.
+  final Widget fallback;
 
   @override
   State<_AuthenticatedPickupPhoto> createState() =>
@@ -774,28 +753,38 @@ class _AuthenticatedPickupPhotoState extends State<_AuthenticatedPickupPhoto> {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: widget.width,
-    height: widget.height,
-    child: FutureBuilder<List<int>>(
-      future: _photo,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final bytes = snapshot.data;
-        if (snapshot.hasError || bytes == null || bytes.isEmpty) {
-          return const _NoPhoto();
-        }
-        return Image.memory(
-          Uint8List.fromList(bytes),
+  Widget build(BuildContext context) => FutureBuilder<List<int>>(
+    future: _photo,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return SizedBox(
           width: widget.width,
           height: widget.height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _NoPhoto(),
+          child: const Center(child: CircularProgressIndicator()),
         );
-      },
-    ),
+      }
+      final bytes = snapshot.data;
+      if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+        return widget.fallback;
+      }
+      return Image.memory(
+        Uint8List.fromList(bytes),
+        width: widget.width,
+        height: widget.height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => widget.fallback,
+      );
+    },
+  );
+}
+
+class _NoPhotoText extends StatelessWidget {
+  const _NoPhotoText();
+
+  @override
+  Widget build(BuildContext context) => const Text(
+    'Foto limbah tidak tersedia',
+    style: TextStyle(color: GreenLoopColors.muted, fontSize: 11),
   );
 }
 
@@ -821,10 +810,3 @@ class _NoPhoto extends StatelessWidget {
     ),
   );
 }
-
-String _dateLabel(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-String _weightLabel(double weight) => weight == weight.roundToDouble()
-    ? weight.toInt().toString()
-    : weight.toStringAsFixed(1);

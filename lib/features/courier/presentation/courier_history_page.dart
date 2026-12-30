@@ -53,7 +53,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     } catch (_) {
       if (mounted) {
         const message =
-            'Riwayat pikap gagal dimuat. Periksa koneksi lalu coba lagi.';
+            'Riwayat penjemputan gagal dimuat. Periksa koneksi lalu coba lagi.';
         setState(() {
           _loading = false;
           _error = message;
@@ -147,7 +147,7 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Text(
-                          'Riwayat Pikap',
+                          'Riwayat Penjemputan',
                           style: TextStyle(
                             color: _ink,
                             fontSize: 21,
@@ -156,7 +156,9 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${items.length} penjemputan ditangani',
+                          _data == null
+                              ? 'Penjemputan yang kamu tangani'
+                              : '${items.length} penjemputan ditangani',
                           style: const TextStyle(color: _muted, fontSize: 13),
                         ),
                       ],
@@ -226,7 +228,9 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
                                         borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(
-                                        entry.$1 == 'all'
+                                        _data == null
+                                            ? '–'
+                                            : entry.$1 == 'all'
                                             ? '${counts.values.fold<int>(0, (sum, n) => sum + (n as int))}'
                                             : '${counts[entry.$1] ?? 0}',
                                         style: const TextStyle(
@@ -326,23 +330,24 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
       ),
     );
 
+    String actualLabel(Map<String, dynamic> row) {
+      final actual = row['actual_kg'];
+      return actual == null || '$actual'.isEmpty || actual == 0
+          ? '–'
+          : kgLabel(actual);
+    }
+
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final rows = items.whereType<Map>().map((raw) {
       final row = Map<String, dynamic>.from(raw);
-      final actual = row['actual_kg'];
-      final actualText = actual == null || '$actual'.isEmpty || actual == 0
-          ? '–'
-          : '${'$actual'.replaceAll('.', ',')} kg';
       return DataRow(
         cells: [
           cell('${row['code'] ?? '—'}', 0, strong: true),
-          cell(
-            '${_historyDate(row['date_display'] ?? row['date'])} · ${row['slot'] ?? '—'}',
-            1,
-          ),
+          cell(_whenLabel(row), 1),
           cell('${row['partner'] ?? '—'}', 2),
           cell('${row['area'] ?? '—'}', 3),
-          cell('${row['est_kg'] ?? '—'} kg', 4),
-          cell(actualText, 5),
+          cell(kgLabel(row['est_kg']), 4),
+          cell(actualLabel(row), 5),
           cell('${row['vehicle'] ?? '—'}', 6),
           DataCell(_statusBadge(_status('${row['status'] ?? ''}'))),
         ],
@@ -361,32 +366,42 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              controller: _tableScrollController,
-              child: DataTable(
-                horizontalMargin: 16,
-                columnSpacing: 18,
-                headingRowHeight: 44,
-                dataRowMinHeight: 58,
-                dataRowMaxHeight: 66,
-                headingRowColor: const WidgetStatePropertyAll(
-                  Color(0xFFF6F8F5),
+            if (narrow)
+              for (final (index, raw) in items.whereType<Map>().indexed) ...[
+                if (index > 0)
+                  const Divider(height: 1, color: Color(0xFFE3E9E0)),
+                _historyRow(
+                  Map<String, dynamic>.from(raw),
+                  actualLabel(Map<String, dynamic>.from(raw)),
                 ),
-                dividerThickness: 0.7,
-                columns: [
-                  DataColumn(label: heading('ID', 0)),
-                  DataColumn(label: heading('Tanggal & Slot', 1)),
-                  DataColumn(label: heading('Mitra', 2)),
-                  DataColumn(label: heading('Area', 3)),
-                  DataColumn(label: heading('Estimasi', 4)),
-                  DataColumn(label: heading('Berat Aktual', 5)),
-                  DataColumn(label: heading('Armada', 6)),
-                  DataColumn(label: heading('Status', 7)),
-                ],
-                rows: rows,
+              ]
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                controller: _tableScrollController,
+                child: DataTable(
+                  horizontalMargin: 16,
+                  columnSpacing: 18,
+                  headingRowHeight: 44,
+                  dataRowMinHeight: 58,
+                  dataRowMaxHeight: 66,
+                  headingRowColor: const WidgetStatePropertyAll(
+                    Color(0xFFF6F8F5),
+                  ),
+                  dividerThickness: 0.7,
+                  columns: [
+                    DataColumn(label: heading('ID', 0)),
+                    DataColumn(label: heading('Tanggal & Slot', 1)),
+                    DataColumn(label: heading('Mitra', 2)),
+                    DataColumn(label: heading('Area', 3)),
+                    DataColumn(label: heading('Estimasi', 4)),
+                    DataColumn(label: heading('Berat Aktual', 5)),
+                    DataColumn(label: heading('Armada', 6)),
+                    DataColumn(label: heading('Status', 7)),
+                  ],
+                  rows: rows,
+                ),
               ),
-            ),
             const Divider(height: 1, color: Color(0xFFC0CCBB)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -413,13 +428,81 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
+  // Di ponsel satu penjemputan jadi satu blok, tanpa menggeser ke samping.
+  Widget _historyRow(Map<String, dynamic> row, String actual) => Padding(
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                '${row['partner'] ?? '—'}',
+                style: const TextStyle(
+                  color: _ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _statusBadge(_status('${row['status'] ?? ''}')),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          '${row['code'] ?? '—'} · ${_whenLabel(row)}',
+          style: const TextStyle(color: _muted, fontSize: 12),
+        ),
+        if ('${row['area'] ?? ''}'.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            addressLabel(['${row['area']}']),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _muted, fontSize: 12),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          children: [
+            for (final (label, value) in [
+              ('Estimasi', kgLabel(row['est_kg'])),
+              ('Aktual', actual),
+              ('Armada', '${row['vehicle'] ?? '—'}'),
+            ])
+              Text.rich(
+                TextSpan(
+                  text: '$label ',
+                  style: const TextStyle(color: _muted, fontSize: 12),
+                  children: [
+                    TextSpan(
+                      text: value,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   // Samakan warna dan label status dari kode API untuk riwayat.
   Widget _statusBadge(String status) {
     final (background, foreground) = switch (status) {
       'Selesai' => (const Color(0xFFE6F2E4), const Color(0xFF2E6B3A)),
       'Dalam perjalanan' => (_ink, const Color(0xFFC8F0D2)),
-      'Dibatalkan' => (const Color(0xFFFDE8E8), const Color(0xFFD6372F)),
-      _ => (const Color(0xFFE8F0FE), const Color(0xFF2F6FDB)),
+      'Dibatalkan' => (const Color(0xFFFBE6E5), const Color(0xFFB3261E)),
+      _ => (const Color(0xFFE3EFFA), const Color(0xFF1D5FA8)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -550,25 +633,13 @@ class _CourierHistoryPageState extends State<CourierHistoryPage> {
     );
   }
 
-  // Ubah tanggal ISO dari API menjadi format singkat untuk tabel.
-  String _historyDate(Object? raw) {
-    final parsed = DateTime.tryParse('$raw');
-    if (parsed == null) return '${raw ?? '—'}';
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    return '${parsed.day} ${months[parsed.month - 1]}';
+  String _whenLabel(Map<String, dynamic> row) {
+    final date = isoDateLabel('${row['date'] ?? row['date_display'] ?? '—'}');
+    // Untuk yang selesai, tanggalnya hari penyelesaian, bukan jadwal, jadi
+    // jam jadwal tidak ditulis di sebelahnya.
+    if (row['status'] == 'done') return date;
+    final slot = slotLabel('${row['slot'] ?? ''}');
+    return [date, if (slot.isNotEmpty) slot].join(' · ');
   }
 
   // Petakan status internal API ke label yang terlihat di aplikasi.

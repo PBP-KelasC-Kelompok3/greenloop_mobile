@@ -26,6 +26,9 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
     super.dispose();
   }
 
+  // Sama dengan server: berat per 0,1 kg, hasil poin dibulatkan ke bawah.
+  int get _points => (_weight * 10).round() * widget.stop.pointsPerKg ~/ 10;
+
   // Pakai koma sebagai pemisah desimal sesuai format yang umum di Indonesia.
   String _formatWeight(double value) =>
       value.toStringAsFixed(1).replaceAll('.', ',');
@@ -167,7 +170,7 @@ class _CourierFinishPickupPageState extends State<CourierFinishPickupPage> {
             borderRadius: BorderRadius.circular(15),
           ),
           child: Text(
-            'Mitra mendapat +${(_weight * 5).floor()} poin · 5 poin/kg',
+            'Mitra mendapat +$_points poin · ${widget.stop.pointsPerKg} poin/kg',
             style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
           ),
         ),

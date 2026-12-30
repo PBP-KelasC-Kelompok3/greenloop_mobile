@@ -137,7 +137,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       (distanceText.isEmpty
                           ? 'Petunjuk langkah belum tersedia.'
                           : instruction),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
@@ -241,7 +241,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       ],
                     ),
                     child: Text(
-                      '$completedCount dari ${stops.length} titik selesai · Depok',
+                      stops.isEmpty
+                          ? 'Belum ada tugas'
+                          : '$completedCount dari ${stops.length} titik selesai${_plan?.demoMode == true ? '' : ' · Depok'}',
                       style: const TextStyle(
                         color: _ink,
                         fontSize: 11,
@@ -267,7 +269,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                nextStop == null
+                                stops.isEmpty
+                                    ? 'Rute hari ini'
+                                    : nextStop == null
                                     ? 'Semua titik selesai'
                                     : 'Berikutnya · ${nextStop.slot}',
                                 style: const TextStyle(
@@ -277,7 +281,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                nextStop == null
+                                stops.isEmpty
+                                    ? 'Belum ada penjemputan'
+                                    : nextStop == null
                                     ? 'Kerja bagus hari ini!'
                                     : nextStop.name,
                                 maxLines: 1,
@@ -631,7 +637,13 @@ extension _CourierRouteSections on _CourierDashboardPageState {
 
   // Gunakan satu controller per tugas agar input berat tetap tersimpan saat rebuild.
   TextEditingController _weightInputFor(CourierStop stop) =>
-      _weightInputs.putIfAbsent(stop.id, TextEditingController.new);
+      _weightInputs.putIfAbsent(
+        stop.id,
+        // Mode demo: berat terisi dari estimasi, tetap bisa diubah.
+        () => TextEditingController(
+          text: stop.isDemo ? _kg(stop.estimatedKg) : '',
+        ),
+      );
 
   double? _distanceToStop(CourierStop stop) {
     final position = _lastRoutePosition;
@@ -850,12 +862,10 @@ extension _CourierRouteSections on _CourierDashboardPageState {
       decoration: BoxDecoration(
         color: active ? const Color(0xFFEAF5EC) : Colors.white,
         borderRadius: BorderRadius.circular(13),
-        border: Border(
-          bottom: BorderSide(color: const Color(0xFFE8F0E8)),
-          left: active
-              ? const BorderSide(color: _accent, width: 3)
-              : BorderSide.none,
-        ),
+        // Satu warna saja: Flutter menolak borderRadius pada border beda warna.
+        border: active
+            ? const Border(left: BorderSide(color: _accent, width: 3))
+            : const Border(bottom: BorderSide(color: Color(0xFFE8F0E8))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -905,10 +915,80 @@ extension _CourierRouteSections on _CourierDashboardPageState {
   // Kartu detail mitra menyediakan aksi mulai atau selesaikan pickup.
   Widget _routeStopCard(CourierStop stop, int index, int total) {
     final weightController = _weightInputFor(stop);
+    final weight =
+        double.tryParse(weightController.text.replaceAll(',', '.')) ?? 0;
+    final points = (weight * 10).round() * stop.pointsPerKg ~/ 10;
     final distance = _distanceToStop(stop);
     final canStart = !_saving && !stop.isActive;
-    final canFinish = stop.isActive && distance != null && distance <= 100;
-    const finishLabel = 'Selesai Pikap';
+    final canFinish =
+        stop.isActive && (stop.isDemo || (distance != null && distance <= 100));
+    final finishLabel = stop.isDemo
+        ? 'Selesaikan Penjemputan (Mode Demo)'
+        : 'Selesai Pikap';
+    // Label mode demo panjang, jadi di mode demo kedua tombol ditumpuk.
+    final startButton = SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: OutlinedButton.icon(
+        onPressed: !canStart ? null : () => _startPickup(stop),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: canStart ? _green : Colors.transparent,
+          foregroundColor: canStart ? Colors.white : GreenLoopColors.muted,
+          disabledForegroundColor: GreenLoopColors.muted,
+          side: BorderSide(
+            color: canStart ? _green : GreenLoopColors.fieldBorder,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        icon: const Icon(Icons.near_me_outlined, size: 16),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Mulai Perjalanan',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+    final finishButton = SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: FilledButton.icon(
+        onPressed: !_saving && canFinish
+            ? () => _finishPickup(stop, weightInput: weightController.text)
+            : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: _green,
+          disabledBackgroundColor: const Color(0xFFEEF1EC),
+          foregroundColor: Colors.white,
+          disabledForegroundColor: GreenLoopColors.muted,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        icon: _saving
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.check_rounded, size: 16),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _saving ? 'Menyimpan...' : finishLabel,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -947,19 +1027,23 @@ extension _CourierRouteSections on _CourierDashboardPageState {
           if (stop.address.isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
-              stop.address,
+              addressLabel([stop.address]),
               style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
             ),
           ],
           const SizedBox(height: 14),
-          Row(
-            children: [
-              _routeFact('Slot', stop.slot),
-              const SizedBox(width: 8),
-              _routeFact('Estimasi', '${_kg(stop.estimatedKg)} kg'),
-              const SizedBox(width: 8),
-              _routeFact('Armada', stop.vehicle),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Tanggal dan jam ditulis di dua baris supaya tidak terpotong.
+                _routeFact('Slot', stop.slot.replaceFirst(' · ', '\n')),
+                const SizedBox(width: 8),
+                _routeFact('Estimasi', '${_kg(stop.estimatedKg)} kg'),
+                const SizedBox(width: 8),
+                _routeFact('Armada', stop.vehicle),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           _pickupPhoto(stop),
@@ -999,19 +1083,21 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
               ),
               onChanged: (_) => _update(() {}),
             ),
             const SizedBox(height: 7),
-            const Text(
-              'Isi berat untuk melihat Waste Points.',
-              style: TextStyle(
+            Text(
+              points > 0
+                  ? '= $points Waste Points untuk mitra'
+                  : 'Isi berat untuk melihat Waste Points.',
+              style: const TextStyle(
                 color: _green,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -1019,93 +1105,28 @@ extension _CourierRouteSections on _CourierDashboardPageState {
             ),
             const SizedBox(height: 8),
             Text(
-              distance == null
+              stop.isDemo
+                  ? stop.isActive
+                        ? 'Mode demo: penjemputan bisa langsung diselesaikan tanpa pindah ke lokasi mitra.'
+                        : 'Mode demo: tekan Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.'
+                  : distance == null
                   ? 'Aktifkan lokasi agar kedatangan di lokasi mitra bisa diverifikasi.'
-                  : 'Selesaikan pickup setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
+                  : 'Selesaikan penjemputan setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
               style: const TextStyle(color: _ink, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: OutlinedButton.icon(
-                      onPressed: !canStart ? null : () => _startPickup(stop),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: canStart
-                            ? _green
-                            : const Color(0xFF809B90),
-                        side: BorderSide(
-                          color: canStart ? _green : const Color(0xFF809B90),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: const Icon(Icons.near_me_outlined, size: 16),
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Mulai Perjalanan',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: FilledButton.icon(
-                      onPressed: !_saving && canFinish
-                          ? () => _finishPickup(
-                              stop,
-                              weightInput: weightController.text,
-                            )
-                          : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _green,
-                        disabledBackgroundColor: _green.withValues(alpha: .6),
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white.withValues(
-                          alpha: .6,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: _saving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.check_rounded, size: 16),
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          _saving ? 'Menyimpan...' : finishLabel,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            if (stop.isDemo) ...[
+              startButton,
+              const SizedBox(height: 9),
+              finishButton,
+            ] else
+              Row(
+                children: [
+                  Expanded(child: startButton),
+                  const SizedBox(width: 9),
+                  Expanded(child: finishButton),
+                ],
+              ),
           ],
         ],
       ),
@@ -1159,7 +1180,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 Text(
                   hasPhoto
                       ? 'Ketuk foto untuk melihat ukuran penuh'
-                      : 'Mitra belum mengunggah foto untuk pickup ini.',
+                      : 'Mitra belum mengunggah foto untuk penjemputan ini.',
                   style: const TextStyle(
                     color: _muted,
                     fontSize: 11,
@@ -1252,7 +1273,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
           const SizedBox(height: 3),
           Text(
             value,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: _ink,

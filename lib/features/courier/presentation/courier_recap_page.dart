@@ -17,6 +17,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
   String _start = '';
   String _end = '';
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   int _page = 1;
   int _requestGeneration = 0;
 
@@ -72,8 +73,39 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  // Cari otomatis setelah jeda singkat agar setiap ketikan tidak mengirim request.
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      _query = value.trim();
+      _page = 1;
+      _load();
+    });
+  }
+
+  // Enter menjalankan pencarian langsung tanpa menunggu debounce.
+  void _submitSearch(String value) {
+    _searchDebounce?.cancel();
+    _query = value.trim();
+    _page = 1;
+    _load();
+  }
+
+  // Tombol X mengosongkan query dan memuat lagi periode yang sedang aktif.
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    _query = '';
+    _page = 1;
+    setState(() {});
+    _load();
   }
 
   // Pilih tanggal awal/akhir dan aktifkan rentang kustom.
@@ -137,24 +169,39 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                   color: GreenLoopColors.forest,
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: Row(
+                // Rentang tanggal di baris sendiri supaya tinggi kotak tetap.
+                child: Column(
                   children: [
-                    Expanded(
-                      child: _darkMetric(
-                        '${summary['total_kg'] ?? 0} kg',
-                        _periodLabel,
-                      ),
+                    Text(
+                      _periodLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _bg, fontSize: 12),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _darkMetric('${summary['count'] ?? 0}', 'Pikap'),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _darkMetric(
-                        '${summary['points'] ?? 0}',
-                        'Poin mitra',
-                      ),
+                    const SizedBox(height: 9),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _darkMetric(
+                            kgLabel(summary['total_kg'] ?? 0),
+                            'Total berat',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _darkMetric(
+                            '${summary['count'] ?? 0}',
+                            'Pikap',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _darkMetric(
+                            '${summary['points'] ?? 0}',
+                            'Waste Points',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -216,7 +263,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                       child: _dateRangeButton(
                         label: _start.isEmpty
                             ? 'Dari tanggal'
-                            : _displayDate(_start),
+                            : isoDateLabel(_start),
                         onPressed: () => _pickDate(start: true),
                       ),
                     ),
@@ -225,7 +272,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                       child: _dateRangeButton(
                         label: _end.isEmpty
                             ? 'Sampai tanggal'
-                            : _displayDate(_end),
+                            : isoDateLabel(_end),
                         onPressed: () => _pickDate(start: false),
                       ),
                     ),
@@ -235,22 +282,20 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
               const SizedBox(height: 8),
               TextField(
                 controller: _searchController,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  labelText: 'Cari nama mitra',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.search),
-                    onPressed: () {
-                      _query = _searchController.text.trim();
-                      _page = 1;
-                      _load();
-                    },
-                  ),
+                  hintText: 'Cari nama mitra',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close),
+                          onPressed: _clearSearch,
+                        ),
                 ),
-                onSubmitted: (v) {
-                  _query = v;
-                  _page = 1;
-                  _load();
-                },
+                onChanged: _onSearchChanged,
+                onSubmitted: _submitSearch,
               ),
               const SizedBox(height: 12),
               const SizedBox(height: 12),
@@ -267,12 +312,14 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                 for (final raw in items)
                   if (raw is Map) _logCard(Map<String, dynamic>.from(raw)),
                 if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(22),
+                  Padding(
+                    padding: const EdgeInsets.all(22),
                     child: Text(
-                      'Belum ada catatan pada periode ini.',
+                      _query.trim().isEmpty
+                          ? 'Belum ada catatan pada periode ini.'
+                          : 'Tidak ada mitra bernama “${_query.trim()}” pada periode ini.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: _muted),
+                      style: const TextStyle(color: _muted),
                     ),
                   ),
                 if ((pagination['pages'] as int? ?? 1) > 1)
@@ -335,12 +382,6 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
   // Label tanggal pada kartu ringkasan mengikuti filter periode aktif.
   String get _periodLabel {
     final today = DateTime.now();
-    const monthNames = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-    ];
-    String format(DateTime date) =>
-        '${date.day} ${monthNames[date.month - 1]} ${date.year}';
     final responseFilters = _data?['filters'];
     if (responseFilters is Map && responseFilters['period'] == _period) {
       final label = _data?['period_label']?.toString().trim();
@@ -348,28 +389,28 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     }
     switch (_period) {
       case 'today':
-        return format(DateTime(today.year, today.month, today.day));
+        return dateLabel(DateTime(today.year, today.month, today.day));
       case 'week':
         final start = DateTime(
           today.year,
           today.month,
           today.day,
         ).subtract(Duration(days: today.weekday - DateTime.monday));
-        return '${format(start)} – ${format(start.add(const Duration(days: 6)))}';
+        return '${dateLabel(start)} – ${dateLabel(start.add(const Duration(days: 6)))}';
       case 'month':
         final start = DateTime(today.year, today.month, 1);
         final end = DateTime(today.year, today.month + 1, 0);
-        return '${format(start)} – ${format(end)}';
+        return '${dateLabel(start)} – ${dateLabel(end)}';
       case 'all':
         return 'Semua periode';
       case 'custom':
         final start = DateTime.tryParse(_start);
         final end = DateTime.tryParse(_end);
         if (start != null && end != null) {
-          return '${format(start)} – ${format(end)}';
+          return '${dateLabel(start)} – ${dateLabel(end)}';
         }
-        if (start != null) return 'Mulai ${format(start)}';
-        if (end != null) return 'Sampai ${format(end)}';
+        if (start != null) return 'Mulai ${dateLabel(start)}';
+        if (end != null) return 'Sampai ${dateLabel(end)}';
         return 'Pilih tanggal';
       default:
         return 'Periode ini';
@@ -411,22 +452,10 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ),
   );
 
-  // Tanggal ISO ditampilkan dengan format lokal yang lebih mudah dibaca.
-  String _displayDate(String value) {
-    final date = DateTime.tryParse(value);
-    if (date == null) return value;
-    return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}';
-  }
-
   // Satu kartu riwayat berat dari hasil rekap API.
   Widget _logCard(Map<String, dynamic> item) {
-    final status = '${item['status'] ?? ''}';
-    final actual = item['actual_kg'];
-    final date = _displayDate('${item['date'] ?? ''}');
-    final slot = '${item['slot'] ?? ''}';
-    final weight = actual == null || '$actual'.isEmpty
-        ? '${item['est_kg']} kg estimasi'
-        : '$actual kg aktual';
+    final date = isoDateLabel('${item['collected_at'] ?? ''}');
+    final notes = '${item['notes'] ?? ''}';
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(13),
@@ -448,24 +477,13 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${item['partner'] ?? 'Mitra'}',
+                      '${item['partner_name'] ?? 'Mitra'}',
                       style: const TextStyle(
                         color: _ink,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
                     ),
-                    if ('${item['area'] ?? ''}'.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        '${item['area']}',
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 11,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -485,7 +503,7 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
                 ),
               ),
               const SizedBox(width: 6),
-              _historyStatus(status),
+              _doneBadge(),
             ],
           ),
           const Padding(
@@ -497,23 +515,16 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
             runSpacing: 7,
             children: [
               _historyDetail(
-                Icons.confirmation_number_outlined,
-                '${item['code']}',
+                Icons.scale_outlined,
+                '${kgLabel(item['weight_kg'])} aktual',
               ),
-              if (slot.isNotEmpty)
-                _historyDetail(Icons.access_time_rounded, slot),
-              _historyDetail(Icons.scale_outlined, weight),
-              if ('${item['vehicle'] ?? ''}'.isNotEmpty)
-                _historyDetail(
-                  Icons.local_shipping_outlined,
-                  '${item['vehicle']}',
-                ),
+              _historyDetail(Icons.eco_outlined, '${item['points']} poin'),
             ],
           ),
-          if ('${item['note'] ?? ''}'.isNotEmpty) ...[
+          if (notes.isNotEmpty) ...[
             const SizedBox(height: 9),
             Text(
-              'Catatan mitra: ${item['note']}',
+              'Catatan: $notes',
               style: const TextStyle(color: _muted, fontSize: 11),
             ),
           ],
@@ -538,29 +549,18 @@ class _CourierRecapPageState extends State<CourierRecapPage> {
     ],
   );
 
-  // Badge konsisten untuk status pickup pada kartu rekap.
-  Widget _historyStatus(String status) {
-    final (label, foreground, background) = switch (status) {
-      'scheduled' => (
-        'Dijadwalkan',
-        const Color(0xFF2F6FDB),
-        const Color(0xFFE8F0FE),
-      ),
-      'ongoing' => ('Dalam perjalanan', _green, _bg),
-      'done' => ('Selesai', _green, _bg),
-      'cancelled' => ('Dibatalkan', _danger, const Color(0xFFFDE8E8)),
-      _ => ('Semua', _muted, _bg),
-    };
+  // API rekap hanya mengirim timbangan dari pickup yang sudah selesai.
+  Widget _doneBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: background,
+        color: _bg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label,
+        'Selesai',
         style: TextStyle(
-          color: foreground,
+          color: _green,
           fontWeight: FontWeight.w700,
           fontSize: 10,
         ),

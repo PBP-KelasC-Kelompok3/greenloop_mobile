@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../data/mitra_pickup_service.dart';
 
@@ -10,11 +11,13 @@ class MitraEditPickupPage extends StatefulWidget {
   const MitraEditPickupPage({
     required this.item,
     required this.service,
+    this.isDemo = false,
     super.key,
   });
 
   final MitraPickupItem item;
   final MitraPickupService service;
+  final bool isDemo;
 
   @override
   State<MitraEditPickupPage> createState() => _MitraEditPickupPageState();
@@ -89,7 +92,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     var initial = _date.isBefore(today) ? today : _date;
-    if (initial.weekday == DateTime.sunday) {
+    if (!widget.isDemo && initial.weekday == DateTime.sunday) {
       initial = initial.add(const Duration(days: 1));
     }
     final selected = await showDatePicker(
@@ -97,13 +100,15 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       initialDate: initial,
       firstDate: today,
       lastDate: DateTime(now.year + 1),
-      selectableDayPredicate: (day) => day.weekday != DateTime.sunday,
+      selectableDayPredicate: (day) =>
+          widget.isDemo || day.weekday != DateTime.sunday,
       helpText: 'Pilih tanggal penjemputan',
     );
     if (selected != null) setState(() => _date = selected);
   }
 
   bool _isSlotAvailable(String slot) {
+    if (widget.isDemo) return true;
     final time = slot.substring(0, 5).split(':');
     final start = DateTime(
       _date.year,
@@ -145,7 +150,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       _message('Pengajuan hanya dapat diedit sebelum diverifikasi admin.');
       return;
     }
-    if (_date.weekday == DateTime.sunday) {
+    if (!widget.isDemo && _date.weekday == DateTime.sunday) {
       _message('Penjemputan tidak tersedia pada hari Minggu.');
       return;
     }
@@ -389,7 +394,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
           children: [
             for (final slot in _slots)
               _SlotChoice(
-                label: _normalizeSlot(slot),
+                label: slotLabel(slot),
                 selected: _slot == slot,
                 enabled: _canEdit && _isSlotAvailable(slot),
                 onTap: () => setState(() => _slot = slot),

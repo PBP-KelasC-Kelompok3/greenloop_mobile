@@ -7,11 +7,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
+import '../../../shared/format_labels.dart';
+import '../../../shared/widgets/cancel_order_dialog.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
 import '../../mitra/data/mitra_shop_service.dart';
 import '../../mitra/presentation/mitra_orders_page.dart';
+import '../../../shared/theme/status_colors.dart';
 
 class ConsumerDashboardPage extends StatefulWidget {
   const ConsumerDashboardPage({
@@ -90,6 +93,8 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
           mainAxisSize: MainAxisSize.min,
           children: const [Text('Beranda')],
         ),
+        // Sejajar dengan tepi kartu di bawahnya.
+        actionsPadding: const EdgeInsets.only(right: 10),
         actions: [
           IconButton.filledTonal(
             onPressed: _load,
@@ -206,7 +211,7 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'PILIHAN RAMAH LINGKUNGAN  ?',
+                                  'PILIHAN RAMAH LINGKUNGAN',
                                   style: TextStyle(
                                     color: GreenLoopColors.leaf,
                                     fontSize: 9,
@@ -343,6 +348,11 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                   body: 'Pesananmu akan muncul di sini setelah checkout.',
                   action: TextButton(
                     onPressed: widget.onOpenCatalog,
+                    // Tulisan sejajar dengan teks di atasnya.
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      minimumSize: const Size(0, 40),
+                    ),
                     child: const Text('Mulai belanja'),
                   ),
                 )
@@ -356,8 +366,6 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
               _consumerSectionHeading(
                 '\u{1F4AC}',
                 'Cerita dari konsumen',
-                action: 'Ulasan terbaru',
-                onTap: _load,
               ),
               const SizedBox(height: 9),
               if (_reviews.isEmpty)
@@ -540,7 +548,7 @@ class _ConsumerDashboardOrder extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '#GL-${order.id.toUpperCase()}',
+                    orderCodeLabel(order.id),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 11,
@@ -768,17 +776,17 @@ Widget _consumerSectionHeading(
 
 String _orderFilterEmoji(String filter) => switch (filter) {
   'Belum Bayar' => '\u{1F4B3}',
-  'Diproses' => '\u{1F9F9}',
+  'Diproses' => '\u{23F3}',
   'Dikirim' => '\u{1F69A}',
   'Terkirim' => '\u{1F4E6}',
   _ => '\u{1F6CD}',
 };
 
 Color _orderFilterColor(String filter) => switch (filter) {
-  'Belum Bayar' => const Color(0xFFD18A20),
-  'Diproses' => const Color(0xFF6E63B6),
-  'Dikirim' => const Color(0xFF25899A),
-  'Terkirim' => const Color(0xFF27834A),
+  'Belum Bayar' => const Color(0xFF8A5300),
+  'Diproses' => const Color(0xFF1D5FA8),
+  'Dikirim' => const Color(0xFF1D5FA8),
+  'Terkirim' => const Color(0xFF1B6A3C),
   _ => GreenLoopColors.forest2,
 };
 
@@ -804,6 +812,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   final _search = TextEditingController();
   Timer? _debounce;
   List<ShopProduct> _products = const [];
+
+  /// Tetap lengkap saat hasil pencarian kosong, supaya pilihan tidak hilang.
+  final Set<String> _categories = {};
   int _cartCount = 0;
   bool _loading = true;
   String? _error;
@@ -838,6 +849,10 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
       if (!mounted) return;
       setState(() {
         _products = results[0] as List<ShopProduct>;
+        _categories.addAll([
+          for (final product in _products)
+            if (product.category.trim().isNotEmpty) product.category.trim(),
+        ]);
         _cartCount = (results[1] as ShopCart).count;
       });
     } catch (e) {
@@ -910,10 +925,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = <String>{
-      for (final product in _products)
-        if (product.category.trim().isNotEmpty) product.category.trim(),
-    }.toList()..sort();
+    final categories = _categories.toList()..sort();
     final visibleProducts = _category == 'Semua'
         ? _products
         : _products.where((product) => product.category == _category).toList();
@@ -930,7 +942,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           children: [
             const Text('Katalog Produk', style: TextStyle(fontSize: 16)),
             Text(
-              'Sabun eco-enzyme · ${_products.length} produk',
+              'Sabun eco-enzyme · ${filteredProducts.length} produk',
               style: const TextStyle(
                 fontSize: 10,
                 color: GreenLoopColors.muted,
@@ -971,7 +983,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                     onChanged: _searchChanged,
                     textInputAction: TextInputAction.search,
                     decoration: const InputDecoration(
-                      hintText: 'Cari sabun, pouch, paket...',
+                      hintText: 'Cari produk sabun',
                       prefixIcon: Icon(Icons.search, size: 19),
                       contentPadding: EdgeInsets.symmetric(vertical: 10),
                     ),
@@ -1037,11 +1049,8 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 FilterChip(
                   label: const Text('Favorit', style: TextStyle(fontSize: 10)),
@@ -1061,7 +1070,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                         value: _sort,
                         isDense: true,
                         style: const TextStyle(
+                          fontFamily: GreenLoopTypography.fontFamily,
                           fontSize: 10,
+                          fontWeight: FontWeight.w600,
                           color: GreenLoopColors.ink,
                         ),
                         items: const [
@@ -1128,7 +1139,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                 ? _empty('Katalog belum dapat dimuat', _error!, retry: _load)
-                : _products.isEmpty
+                : _products.isEmpty && _search.text.trim().isEmpty
                 ? _empty(
                     'Produk belum tersedia',
                     'Produk yang diterbitkan Admin akan tampil di sini.',
@@ -1137,12 +1148,22 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                     onRefresh: _load,
                     child: filteredProducts.isEmpty
                         ? ListView(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             children: [
-                              const SizedBox(height: 70),
-                              _inlineEmpty(
-                                'Produk tidak ditemukan',
-                                'Coba kategori atau kata pencarian lain.',
-                              ),
+                              const SizedBox(height: 50),
+                              if (_favoritesOnly &&
+                                  _search.text.trim().isEmpty &&
+                                  _category == 'Semua')
+                                _inlineEmpty(
+                                  'Belum ada produk favorit',
+                                  'Tekan ikon hati di produk untuk menyimpannya di sini.',
+                                  icon: Icons.favorite_border,
+                                )
+                              else
+                                _inlineEmpty(
+                                  'Produk tidak ditemukan',
+                                  'Coba kategori atau kata pencarian lain.',
+                                ),
                             ],
                           )
                         : LayoutBuilder(
@@ -1164,7 +1185,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 12,
                                       mainAxisSpacing: 12,
-                                      childAspectRatio: columns >= 3 ? .9 : .83,
+                                      childAspectRatio: columns >= 3 ? .8 : .62,
                                     ),
                                 itemCount: filteredProducts.length,
                                 itemBuilder: (context, index) {
@@ -1295,7 +1316,7 @@ class _ConsumerCartPageState extends State<ConsumerCartPage> {
           const Text('Keranjang', style: TextStyle(fontSize: 16)),
           if (_cart != null)
             Text(
-              '${_cart!.count} produk · ${(_cart!.weightGrams / 1000).toStringAsFixed(2)} kg',
+              '${_cart!.count} produk · ${gramsLabel(_cart!.weightGrams)}',
               style: const TextStyle(
                 fontSize: 10,
                 color: GreenLoopColors.muted,
@@ -1410,6 +1431,10 @@ class _ConsumerCartPageState extends State<ConsumerCartPage> {
                           ).then((success) {
                             if (success == true) _load();
                           }),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                        backgroundColor: GreenLoopColors.forest2,
+                      ),
                       child: const Text('Lanjut ke Checkout'),
                     ),
                   ),
@@ -1537,8 +1562,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     _timer?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
+      // Titik yang sudah dikunci tetap dipakai walau wilayah ongkir diganti.
       _destination = null;
-      _shippingPoint = null;
       _options = const [];
       _selected = null;
       _quoting = false;
@@ -1584,7 +1609,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _onDestinationInput(String query) {
-    setState(() => _mapAddressQuery = query);
+    if (_shippingPoint == null) setState(() => _mapAddressQuery = query);
     _search(query);
   }
 
@@ -1643,6 +1668,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     final picked = await showDatePicker(
       context: context,
       useRootNavigator: false,
+      helpText: 'Pilih tanggal pengambilan',
       initialDate: initialDate,
       firstDate: firstAvailableDate,
       lastDate: firstAvailableDate.add(const Duration(days: 365)),
@@ -1772,10 +1798,9 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         voucherCode: widget.mitraCheckout ? '' : (_consumerVoucher?.code ?? ''),
       );
       if (!mounted) return;
-      final confirmedByUser = await _showPaymentLink(
-        context,
-        result.paymentUrl,
-      );
+      final confirmedByUser =
+          result.alreadyPaid ||
+          await _showPaymentLink(context, result.paymentUrl);
       if (!mounted) return;
       if (confirmedByUser && result.orderId.isNotEmpty) {
         try {
@@ -2037,7 +2062,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
-                      'Pin tersimpan bersama alamat: ${_shippingPoint!.coordinates}',
+                      'Titik peta tersimpan bersama alamat.',
                       style: const TextStyle(
                         fontSize: 11,
                         color: GreenLoopColors.forest2,
@@ -2086,9 +2111,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                                 ),
                               ),
                               subtitle: Text(
-                                option.eta.isEmpty
-                                    ? option.description
-                                    : '${option.eta} hari · ${option.description}',
+                                [
+                                  option.eta,
+                                  option.description,
+                                ].where((part) => part.isNotEmpty).join(' · '),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: GreenLoopColors.textInk,
@@ -2124,7 +2150,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Pilih voucher Konsumen. Potongan dan minimal belanja divalidasi server.',
+                  'Pilih satu voucher. Potongannya langsung terlihat di ringkasan.',
                   style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
                 ),
                 const SizedBox(height: 8),
@@ -2161,7 +2187,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                       child: ListTile(
                         dense: true,
                         title: Text(
-                          '${voucher.title} · ${voucher.valueLabel}',
+                          voucherTitleLabel(voucher.title, voucher.valueLabel),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -2199,7 +2225,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                 if (_consumerVoucherPreview != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Voucher ${_consumerVoucherPreview!.title} diterapkan: -${_money(_consumerVoucherPreview!.goodsDiscount)}',
+                    'Voucher ${voucherTitleLabel(_consumerVoucherPreview!.title)} diterapkan: -${_money(_consumerVoucherPreview!.goodsDiscount)}',
                     style: const TextStyle(
                       color: GreenLoopColors.forest2,
                       fontSize: 11,
@@ -2237,7 +2263,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
               _priceRow('Total', _money(_totalDue), bold: true),
               const SizedBox(height: 6),
               const Text(
-                'Pembayaran diproses melalui halaman Midtrans Sandbox.',
+                'Pembayaran diproses lewat halaman Midtrans.',
                 style: TextStyle(
                   color: GreenLoopColors.muted,
                   fontSize: 11,
@@ -2449,6 +2475,8 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
             ),
           ],
         ),
+        // Sejajar dengan tepi kartu di bawahnya.
+        actionsPadding: const EdgeInsets.only(right: 10),
         actions: [
           IconButton.filledTonal(
             onPressed: _load,
@@ -2526,10 +2554,26 @@ class _ConsumerOrdersScreenState extends State<_ConsumerOrdersScreen> {
       return _empty('Pesanan gagal dimuat', _error!, retry: _load);
     }
     if (shown.isEmpty) {
-      return _empty(
-        'Belum ada pesanan',
-        'Pesanan yang dibuat dari akun ini akan muncul di sini.',
-      );
+      final (title, message) = switch (_filter) {
+        'Belum Bayar' => (
+          'Tidak ada yang belum dibayar',
+          'Pesanan yang menunggu pembayaran muncul di sini.',
+        ),
+        'Diproses' => (
+          'Tidak ada yang sedang diproses',
+          'Pesanan yang sudah dibayar dan disiapkan muncul di sini.',
+        ),
+        'Dikirim' => (
+          'Tidak ada yang sedang dikirim',
+          'Pesanan yang sudah dibawa kurir muncul di sini.',
+        ),
+        'Terkirim' => (
+          'Belum ada pesanan terkirim',
+          'Pesanan yang sudah kamu terima muncul di sini.',
+        ),
+        _ => ('Belum ada pesanan', 'Pesananmu akan muncul di sini.'),
+      };
+      return _empty(title, message);
     }
     return RefreshIndicator(
       onRefresh: _load,
@@ -2589,7 +2633,7 @@ class _ConsumerOrderCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '#GL-${order.id.toUpperCase()}',
+                    orderCodeLabel(order.id),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2734,6 +2778,49 @@ class _ConsumerOrderCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (order.canSimulatePayment)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      try {
+                        await service.simulatePayment(order.id);
+                        if (context.mounted) {
+                          _showMessage(context, 'Pembayaran disimulasikan.');
+                        }
+                      } catch (e) {
+                        if (context.mounted) _showMessage(context, '$e');
+                      }
+                      if (context.mounted) onChanged();
+                    },
+                    child: const Text('Simulasikan Pembayaran (Mode Demo)'),
+                  ),
+                ),
+              ),
+            if (order.canCancel)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    if (!await confirmCancelOrder(context)) return;
+                    try {
+                      await service.cancelOrder(order.id);
+                      if (context.mounted) {
+                        _showMessage(context, 'Pesanan dibatalkan.');
+                      }
+                    } catch (e) {
+                      if (context.mounted) _showMessage(context, '$e');
+                    }
+                    if (context.mounted) onChanged();
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const Text('Batalkan pesanan'),
+                ),
+              ),
           ],
         ),
       ),
@@ -3076,7 +3163,7 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                                     ),
                                     if (order.shippingAddress.isNotEmpty)
                                       Text(
-                                        order.shippingAddress,
+                                        orderAddressLabel(order.shippingAddress),
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -3087,7 +3174,7 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                                     if (order.deliveryLatitude != null &&
                                         order.deliveryLongitude != null)
                                       Text(
-                                        'Titik pin: ${order.deliveryLatitude!.toStringAsFixed(6)}, ${order.deliveryLongitude!.toStringAsFixed(6)}',
+                                        'Titik peta tersimpan',
                                         style: const TextStyle(
                                           fontSize: 10,
                                           color: GreenLoopColors.forest2,
@@ -3481,7 +3568,7 @@ class _ProductCard extends StatelessWidget {
                     color: GreenLoopColors.mint,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: _ProductImage(url: product.imageUrl, size: 78),
+                  child: _ProductImage(url: product.imageUrl),
                 ),
                 Positioned(
                   top: 2,
@@ -3515,8 +3602,8 @@ class _ProductCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10,
-              height: 1.2,
+              fontSize: 14,
+              height: 1.25,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -3532,17 +3619,27 @@ class _ProductCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             _money(product.priceB2c ?? product.price),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+              color: GreenLoopColors.forest2,
+            ),
           ),
-          Text(
-            '${product.ratingCount > 0 ? '★ ${product.averageRating.toStringAsFixed(1)} · ${product.ratingCount} ulasan' : 'Belum ada rating'}  ·  ${product.soldCount} terjual  ·  ♥ ${product.favoriteCount}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 8, color: GreenLoopColors.muted),
-          ),
+          for (final line in [
+            product.ratingCount > 0
+                ? '★ ${product.averageRating.toStringAsFixed(1).replaceAll('.', ',')} · ${product.ratingCount} ulasan'
+                : 'Belum ada rating',
+            '${product.soldCount} terjual · ♥ ${product.favoriteCount}',
+          ])
+            Text(
+              line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 8, color: GreenLoopColors.muted),
+            ),
           if (product.priceB2b != null)
             Text(
-              'Grosir B2B ${_money(product.priceB2b!)}',
+              'Grosir ${_money(product.priceB2b!)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 8, color: GreenLoopColors.muted),
@@ -3593,6 +3690,7 @@ class _ProductDetail extends StatefulWidget {
 class _ProductDetailState extends State<_ProductDetail> {
   int _quantity = 1;
   bool _retailSelected = true;
+  bool _showPartnerNote = false;
   bool _reviewsLoading = true;
   String? _reviewsError;
   List<ShopReview> _reviews = const [];
@@ -3638,13 +3736,19 @@ class _ProductDetailState extends State<_ProductDetail> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              height: 205,
+              height: 230,
               width: double.infinity,
-              color: GreenLoopColors.green100,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                color: GreenLoopColors.green100,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+              ),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  _ProductImage(url: product.imageUrl, size: 124),
+                  Positioned.fill(
+                    child: _ProductImage(url: product.imageUrl, radius: 0),
+                  ),
                   Positioned(
                     top: 8,
                     left: 12,
@@ -3706,7 +3810,7 @@ class _ProductDetailState extends State<_ProductDetail> {
                     children: [
                       Expanded(
                         child: _PurchaseTypeCard(
-                          title: 'Ritel (B2C)',
+                          title: 'Ritel',
                           price: product.priceB2c ?? product.price,
                           note: 'Harga Konsumen',
                           selected: _retailSelected,
@@ -3717,16 +3821,27 @@ class _ProductDetailState extends State<_ProductDetail> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _PurchaseTypeCard(
-                          title: 'Grosir (B2B)',
+                          title: 'Grosir',
                           price: product.priceB2b,
-                          note: 'Khusus Mitra',
+                          note: 'Daftar sebagai Mitra',
                           selected: false,
                           enabled: false,
-                          onTap: _showPartnerPromo,
+                          onTap: () => setState(() => _showPartnerNote = true),
                         ),
                       ),
                     ],
                   ),
+                  if (_showPartnerNote) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Harga Grosir khusus Mitra. Daftar sebagai Mitra untuk menikmati harga ini.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: GreenLoopColors.forest2,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -3813,17 +3928,6 @@ class _ProductDetailState extends State<_ProductDetail> {
       ),
     );
   }
-
-  void _showPartnerPromo() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Harga Grosir khusus Mitra. Daftar sebagai Mitra untuk menikmati harga ini.',
-        ),
-        duration: Duration(seconds: 4),
-      ),
-    );
-  }
 }
 
 class _ProductReviewsSection extends StatelessWidget {
@@ -3863,7 +3967,7 @@ class _ProductReviewsSection extends StatelessWidget {
                 size: 18,
               ),
               Text(
-                '${average.toStringAsFixed(1)} · ${reviews.length} ulasan',
+                '${average.toStringAsFixed(1).replaceAll('.', ',')} · ${reviews.length} ulasan',
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
@@ -3991,7 +4095,7 @@ class _PurchaseTypeCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                price == null ? 'Belum tersedia' : _money(price!),
+                price == null ? 'Khusus Mitra' : _money(price!),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -4021,16 +4125,19 @@ class _PurchaseTypeCard extends StatelessWidget {
 }
 
 class _ProductImage extends StatelessWidget {
-  const _ProductImage({required this.url, required this.size});
+  const _ProductImage({required this.url, this.size, this.radius = 12});
   final String? url;
-  final double size;
+
+  /// Kosong berarti memenuhi ruang yang tersedia.
+  final double? size;
+  final double radius;
   @override
   Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
+    width: size ?? double.infinity,
+    height: size ?? double.infinity,
     decoration: BoxDecoration(
       color: GreenLoopColors.green100,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(radius),
     ),
     child: url == null
         ? const Icon(
@@ -4039,10 +4146,11 @@ class _ProductImage extends StatelessWidget {
             color: GreenLoopColors.forest2,
           )
         : ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(radius),
             child: Image.network(
               url!,
-              fit: BoxFit.contain,
+              // Semua foto mengisi kotak yang sama, apa pun bentuk aslinya.
+              fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const Icon(
                 Icons.eco_outlined,
                 size: 38,
@@ -4119,17 +4227,17 @@ Widget _empty(String title, String message, {VoidCallback? retry}) => ListView(
   ],
 );
 
-Widget _inlineEmpty(String title, String message) => Container(
+Widget _inlineEmpty(
+  String title,
+  String message, {
+  IconData icon = Icons.search_off_outlined,
+}) => Container(
   margin: const EdgeInsets.only(top: 10),
   padding: const EdgeInsets.all(22),
   decoration: _cardDecoration(),
   child: Column(
     children: [
-      const Icon(
-        Icons.search_off_outlined,
-        size: 30,
-        color: GreenLoopColors.forest2,
-      ),
+      Icon(icon, size: 30, color: GreenLoopColors.forest2),
       const SizedBox(height: 8),
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
@@ -4185,7 +4293,7 @@ Widget _section(String title, Widget child) => Container(
     children: [
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
-      child,
+      Material(type: MaterialType.transparency, child: child),
     ],
   ),
 );
@@ -4322,15 +4430,15 @@ String _month(int m) => const [
 ][m.clamp(1, 12).toInt()];
 (String, Color) _orderStatus(ShopOrder order, [String? statusOverride]) =>
     switch (statusOverride ?? order.status) {
-      'PENDING' => ('Belum Bayar', const Color(0xFFB87400)),
-      'PAID' => ('Lunas', const Color(0xFF3976C5)),
-      'PROCESSING' => ('Diproses', const Color(0xFFCE7A16)),
-      'PACKED' => ('Dikemas', const Color(0xFF8055B8)),
-      'COURIER_BOOKED' => ('Menunggu Kurir', const Color(0xFF5570B8)),
-      'SHIPPED' => ('Dalam Pengiriman', const Color(0xFF168C9A)),
-      'DELIVERED' => ('Terkirim', const Color(0xFF27834A)),
-      'PICKED_UP' => ('Sudah diambil', const Color(0xFF25806F)),
-      'CANCELLED' => ('Dibatalkan', Colors.red),
+      'PENDING' => ('Belum Bayar', statusTone('PENDING').foreground),
+      'PAID' => ('Lunas', statusTone('PAID').foreground),
+      'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
+      'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
+      'COURIER_BOOKED' => ('Menunggu Kurir', statusTone('COURIER_BOOKED').foreground),
+      'SHIPPED' => ('Dalam Pengiriman', statusTone('SHIPPED').foreground),
+      'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
+      'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),
+      'CANCELLED' => ('Dibatalkan', statusTone('CANCELLED').foreground),
       _ => (order.status, GreenLoopColors.muted),
     };
 String _stepText(String step) => switch (step) {

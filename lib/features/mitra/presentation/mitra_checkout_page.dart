@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/delivery_address_picker.dart';
+import '../../../shared/format_labels.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../../shared/widgets/payment_celebration_dialog.dart';
 import '../data/mitra_shop_service.dart';
@@ -25,7 +26,6 @@ class MitraCheckoutPage extends StatefulWidget {
 }
 
 class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
-  static const _mapStart = LatLng(-6.3627, 106.82715);
   static const _factoryAddress =
       'Jl. Prof. Dr. Sudjono D. Pusponegoro (Jl. Prof. Dr. Nugroho Notosusanto), Pondok Cina, Kecamatan Beji, Kota Depok, Jawa Barat 16424/16425';
   final _name = TextEditingController();
@@ -57,6 +57,39 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
       widget.cart.subtotal +
           (_method == 'courier' ? (_selectedOption?.cost ?? 0) : 0);
 
+  /// Peta dibuka di alamat usaha Mitra; pabrik GreenLoop kalau belum ada.
+  LatLng _mapStart = const LatLng(-6.3627, 106.82715);
+  bool _startsAtProfile = false;
+  String _profileAddress = '';
+
+  // Data penerima diisi dari profil Mitra dan tetap bisa diubah.
+  @override
+  void initState() {
+    super.initState();
+    final user = widget.service.authService.currentUser;
+    final profile = user?.mitraProfile;
+    final picName = profile?.picName?.trim() ?? '';
+    _name.text = picName.isNotEmpty ? picName : user?.user.displayName ?? '';
+    final phone = (profile?.phoneNumber ?? '')
+        .replaceAll(RegExp(r'\D'), '')
+        .replaceFirst(RegExp(r'^62'), '0');
+    if (phone.startsWith('08')) _phone.text = phone;
+    _address.text = addressLabel([
+      profile?.addressDetail,
+      profile?.kelurahan,
+      profile?.kecamatan,
+      profile?.kota,
+      profile?.provinsi,
+    ]);
+    _profileAddress = _address.text;
+    final latitude = profile?.latitude;
+    final longitude = profile?.longitude;
+    if (latitude != null && longitude != null) {
+      _mapStart = LatLng(latitude, longitude);
+      _startsAtProfile = true;
+    }
+  }
+
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -72,8 +105,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     _searchDebounce?.cancel();
     final generation = ++_destinationSearchGeneration;
     setState(() {
+      // Titik yang sudah dikunci tetap dipakai walau wilayah ongkir diganti.
       _destination = null;
-      _shippingPoint = null;
       _options = const [];
       _selectedOption = null;
       _voucherPreview = null;
@@ -119,8 +152,14 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
     // selection, so changing the pin must not issue another destination lookup.
   }
 
+  /// Wilayah ongkir hanya menggeser peta kalau pin belum punya tempat pasti:
+  /// belum dikunci, dan bukan titik usaha untuk alamat yang masih sama.
+  bool get _pinFollowsRegion =>
+      _shippingPoint == null &&
+      !(_startsAtProfile && _address.text.trim() == _profileAddress);
+
   void _onDestinationInput(String query) {
-    setState(() => _mapAddressQuery = query);
+    if (_pinFollowsRegion) setState(() => _mapAddressQuery = query);
     _search(query);
   }
 
@@ -323,7 +362,8 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
         voucherCode: _voucher.text,
       );
       if (!mounted) return;
-      final confirmedByUser = await _showPaymentLink(result.paymentUrl);
+      final confirmedByUser =
+          result.alreadyPaid || await _showPaymentLink(result.paymentUrl);
       if (!mounted) return;
       if (confirmedByUser && result.orderId.isNotEmpty) {
         try {
@@ -568,7 +608,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                     controller: _destinationSearch,
                     onChanged: _onDestinationInput,
                     decoration: InputDecoration(
-                      labelText: 'Cari kelurahan atau kecamatan di Indonesia',
+                      labelText: 'Cari kelurahan atau kecamatan',
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _searching
                           ? const Padding(
@@ -602,7 +642,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                             setState(() {
                               _destination = d;
                               _destinationSearch.text = d.label;
-                              if (_shippingPoint == null) {
+                              if (_pinFollowsRegion) {
                                 _mapAddressQuery = d.label;
                               }
                               _destinations = const [];
@@ -643,7 +683,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 5),
                       child: Text(
-                        'Pin tersimpan bersama alamat: ${_shippingPoint!.coordinates}',
+                        'Titik peta tersimpan bersama alamat.',
                         style: const TextStyle(
                           fontSize: 11,
                           color: GreenLoopColors.forest2,
@@ -673,7 +713,10 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                           ),
                         ),
                         subtitle: Text(
-                          '${option.description}${option.eta.isNotEmpty ? ' · ${option.eta} hari' : ''}',
+                          [
+                            option.description,
+                            option.eta,
+                          ].where((part) => part.isNotEmpty).join(' · '),
                           style: const TextStyle(fontSize: 11),
                         ),
                         secondary: Text(
@@ -720,7 +763,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
                   label: Text(
                     _pickupDate == null
                         ? 'Pilih tanggal pengambilan'
-                        : _date(_pickupDate!),
+                        : dateLabel(_pickupDate!),
                   ),
                 ),
               ],
@@ -764,7 +807,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
               const SizedBox(height: 4),
               if (_voucherPreview != null) ...[
                 Text(
-                  'Voucher ${_voucherPreview!.title} diterapkan. Potongan dihitung server.',
+                  'Voucher ${voucherTitleLabel(_voucherPreview!.title)} diterapkan.',
                   style: const TextStyle(
                     fontSize: 11,
                     color: GreenLoopColors.green700,
@@ -837,7 +880,7 @@ class _MitraCheckoutPageState extends State<MitraCheckoutPage> {
             ),
             Expanded(
               flex: 2,
-              child: ElevatedButton.icon(
+              child: FilledButton.icon(
                 onPressed: _submitting ||
                         _method == 'courier' && (_searching || _quoting)
                     ? null
@@ -893,7 +936,7 @@ Widget _section(String title, Widget child) => Container(
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 12),
-      child,
+      Material(type: MaterialType.transparency, child: child),
     ],
   ),
 );
@@ -933,5 +976,3 @@ Widget _errorBox(String message) => Container(
 );
 String _rupiah(int value) =>
     'Rp ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
-String _date(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
