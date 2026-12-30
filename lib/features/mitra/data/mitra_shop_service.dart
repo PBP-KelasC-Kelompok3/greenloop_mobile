@@ -40,6 +40,24 @@ class ShopProduct {
   final int stock;
   final int weightGrams;
 
+  ShopProduct copyWith({int? favoriteCount, bool? isFavorited}) => ShopProduct(
+    id: id,
+    name: name,
+    category: category,
+    description: description,
+    imageUrl: imageUrl,
+    price: price,
+    priceB2c: priceB2c,
+    priceB2b: priceB2b,
+    favoriteCount: favoriteCount ?? this.favoriteCount,
+    isFavorited: isFavorited ?? this.isFavorited,
+    soldCount: soldCount,
+    averageRating: averageRating,
+    ratingCount: ratingCount,
+    stock: stock,
+    weightGrams: weightGrams,
+  );
+
   factory ShopProduct.fromJson(
     Map<String, dynamic> json,
     String baseUrl,
@@ -808,10 +826,7 @@ class MitraShopService {
   Future<void> cancelOrder(String orderId) async {
     try {
       _decode(
-        await _api.post(
-          '/katalog/api/orders/$orderId/cancel/',
-          body: const {},
-        ),
+        await _api.post('/katalog/api/orders/$orderId/cancel/', body: const {}),
       );
     } on ApiException catch (error) {
       if (error.statusCode < 500) rethrow;
@@ -850,9 +865,9 @@ class MitraShopService {
             );
             message =
                 (response.statusCode == 401 ||
-                        response.statusCode == 403 && missingCredentials)
-                    ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi checkout.'
-                    : value.trim();
+                    response.statusCode == 403 && missingCredentials)
+                ? 'Sesi akun tidak dikenali oleh server. Masuk kembali, lalu ulangi checkout.'
+                : value.trim();
             break;
           }
         }

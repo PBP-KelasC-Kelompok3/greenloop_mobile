@@ -363,10 +363,7 @@ class _ConsumerDashboardPageState extends State<ConsumerDashboardPage> {
                     onTap: widget.onOpenOrders,
                   ),
               const SizedBox(height: 18),
-              _consumerSectionHeading(
-                '\u{1F4AC}',
-                'Cerita dari konsumen',
-              ),
+              _consumerSectionHeading('\u{1F4AC}', 'Cerita dari konsumen'),
               const SizedBox(height: 9),
               if (_reviews.isEmpty)
                 const _DashboardNotice(
@@ -821,6 +818,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   String _category = 'Semua';
   String _sort = 'popular';
   bool _favoritesOnly = false;
+  final Set<int> _favoriteUpdates = <int>{};
 
   @override
   void initState() {
@@ -893,11 +891,32 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           .showSnackBar(SnackBar(content: Text(value)));
 
   Future<void> _toggleFavorite(ShopProduct product) async {
+    if (_favoriteUpdates.contains(product.id)) return;
+    setState(() => _favoriteUpdates.add(product.id));
     try {
-      await _service.toggleFavorite(product.id);
-      await _load();
+      final response = await _service.toggleFavorite(product.id);
+      if (!mounted) return;
+      final index = _products.indexWhere((item) => item.id == product.id);
+      if (index < 0) return;
+      final favorited =
+          response['is_favorited'] as bool? ??
+          response['favorited'] as bool? ??
+          !product.isFavorited;
+      final count = response['favorite_count'];
+      setState(() {
+        _products[index] = _products[index].copyWith(
+          isFavorited: favorited,
+          favoriteCount: count is num
+              ? count.toInt()
+              : (_products[index].favoriteCount + (favorited ? 1 : -1))
+                    .clamp(0, 1 << 31)
+                    .toInt(),
+        );
+      });
     } catch (e) {
       if (mounted) _message('$e');
+    } finally {
+      if (mounted) setState(() => _favoriteUpdates.remove(product.id));
     }
   }
 
@@ -1170,6 +1189,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                   final product = filteredProducts[index];
                                   return _ProductCard(
                                     product: product,
+                                    mitraCheckout: widget.mitraCheckout,
                                     onFavorite: () => _toggleFavorite(product),
                                     onOpen: () => showModalBottomSheet<void>(
                                       context: context,
@@ -1637,7 +1657,8 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
     final now = DateTime.now();
     final firstAvailableDate = _firstAvailablePickupDate(now);
     final selectedDate = _pickupDate;
-    final initialDate = selectedDate == null ||
+    final initialDate =
+        selectedDate == null ||
             selectedDate.isBefore(firstAvailableDate) ||
             selectedDate.weekday == DateTime.sunday
         ? firstAvailableDate
@@ -1669,8 +1690,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
 
   DateTime _firstAvailablePickupDate(DateTime now) {
     var date = DateUtils.dateOnly(now);
-    if (date.weekday == DateTime.sunday ||
-        !_isWithinFactoryPickupHours(now)) {
+    if (date.weekday == DateTime.sunday || !_isWithinFactoryPickupHours(now)) {
       date = date.add(const Duration(days: 1));
     }
     while (date.weekday == DateTime.sunday) {
@@ -1717,27 +1737,28 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         DateUtils.isSameDay(_pickupDate, DateTime.now()) &&
         !_isWithinFactoryPickupHours(DateTime.now())) {
       setState(
-        () => _error =
-            'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
+        () => _error = 'Pengambilan di pabrik hanya tersedia pukul 08.00–17.00 WIB. Silakan pilih jadwal hari lain.',
       );
       return;
     }
     if (_fulfillmentMethod == 'courier') {
       if (_destination == null) {
         setState(
-          () => _error =
-              'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
+          () => _error = 'Pilih wilayah tujuan dari hasil pencarian agar ongkir kurir bisa dihitung.',
         );
         return;
       }
       if (_address.text.trim().isEmpty) {
         setState(
-          () => _error = 'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
+          () => _error =
+              'Isi alamat jalan, nomor rumah, atau patokan pengiriman.',
         );
         return;
       }
       if (_shippingPoint == null) {
-        setState(() => _error = 'Tentukan dan konfirmasi titik alamat di peta.');
+        setState(
+          () => _error = 'Tentukan dan konfirmasi titik alamat di peta.',
+        );
         return;
       }
       if (_selected == null) {
@@ -1821,8 +1842,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       if (mounted) {
         setState(() {
           _error = '$e';
-          _checkoutOutcomeUncertain =
-              e is ApiException && e.statusCode >= 500;
+          _checkoutOutcomeUncertain = e is ApiException && e.statusCode >= 500;
         });
       }
     } finally {
@@ -2030,11 +2050,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                   key: const ValueKey('consumer-delivery-address-picker'),
                   initialPoint: _mapStart,
                   addressToLocate: _mapAddressQuery,
-                  searchLocations: (query) =>
-                      widget.service.searchMapLocations(
-                        query,
-                        region: _destination?.label ?? '',
-                      ),
+                  searchLocations: (query) => widget.service.searchMapLocations(
+                    query,
+                    region: _destination?.label ?? '',
+                  ),
                   onChanged: _onShippingPointChanged,
                 ),
                 if (_shippingPoint != null)
@@ -2290,14 +2309,16 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             Expanded(
               flex: 2,
               child: FilledButton.icon(
-                onPressed: _submitting ||
+                onPressed:
+                    _submitting ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? null
                     : _checkoutOutcomeUncertain
                     ? _checkOrdersBeforeRetry
                     : _submit,
-                icon: _submitting ||
+                icon:
+                    _submitting ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? const SizedBox(
@@ -3140,7 +3161,9 @@ class _TrackingSheetState extends State<_TrackingSheet> {
                                     ),
                                     if (order.shippingAddress.isNotEmpty)
                                       Text(
-                                        orderAddressLabel(order.shippingAddress),
+                                        orderAddressLabel(
+                                          order.shippingAddress,
+                                        ),
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -3518,11 +3541,13 @@ class _TimelineStep extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
+    this.mitraCheckout = false,
     required this.onOpen,
     required this.onAdd,
     required this.onFavorite,
   });
   final ShopProduct product;
+  final bool mitraCheckout;
   final VoidCallback onOpen, onAdd;
   final VoidCallback onFavorite;
   @override
@@ -3632,16 +3657,32 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton.filled(
-                onPressed: product.stock > 0 ? onAdd : null,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add, size: 18),
-                style: IconButton.styleFrom(
-                  backgroundColor: GreenLoopColors.forest2,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(32, 32),
+              if (mitraCheckout)
+                FilledButton.icon(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  icon: const Icon(Icons.add_shopping_cart, size: 14),
+                  label: const Text('Keranjang'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    minimumSize: const Size(0, 32),
+                    textStyle: const TextStyle(
+                      fontFamily: GreenLoopTypography.fontFamily,
+                      fontSize: 10,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+              else
+                IconButton.filled(
+                  onPressed: product.stock > 0 ? onAdd : null,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add, size: 18),
+                  style: IconButton.styleFrom(
+                    backgroundColor: GreenLoopColors.forest2,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(32, 32),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
@@ -4411,7 +4452,10 @@ String _month(int m) => const [
       'PAID' => ('Lunas', statusTone('PAID').foreground),
       'PROCESSING' => ('Diproses', statusTone('PROCESSING').foreground),
       'PACKED' => ('Dikemas', statusTone('PACKED').foreground),
-      'COURIER_BOOKED' => ('Menunggu Kurir', statusTone('COURIER_BOOKED').foreground),
+      'COURIER_BOOKED' => (
+        'Menunggu Kurir',
+        statusTone('COURIER_BOOKED').foreground,
+      ),
       'SHIPPED' => ('Dalam Pengiriman', statusTone('SHIPPED').foreground),
       'DELIVERED' => ('Terkirim', statusTone('DELIVERED').foreground),
       'PICKED_UP' => ('Sudah diambil', statusTone('PICKED_UP').foreground),
