@@ -793,10 +793,15 @@ class ConsumerCatalogPage extends StatefulWidget {
   const ConsumerCatalogPage({
     required this.authService,
     this.mitraCheckout = false,
+    this.onLoginRequired,
     super.key,
   });
   final AuthService? authService;
   final bool mitraCheckout;
+
+  /// Diisi untuk tamu yang belum masuk: produk tetap bisa dilihat, sedangkan
+  /// aksi yang butuh akun (keranjang, favorit) memanggil ini.
+  final VoidCallback? onLoginRequired;
 
   @override
   State<ConsumerCatalogPage> createState() => _ConsumerCatalogPageState();
@@ -820,6 +825,8 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   bool _favoritesOnly = false;
   final Set<int> _favoriteUpdates = <int>{};
 
+  bool get _isGuest => widget.onLoginRequired != null;
+
   @override
   void initState() {
     super.initState();
@@ -841,7 +848,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
     try {
       final results = await Future.wait([
         _service.products(search: _search.text, sort: _sort),
-        _service.cart(),
+        if (!_isGuest) _service.cart(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -850,7 +857,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           for (final product in _products)
             if (product.category.trim().isNotEmpty) product.category.trim(),
         ]);
-        _cartCount = (results[1] as ShopCart).count;
+        if (!_isGuest) _cartCount = (results[1] as ShopCart).count;
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -865,6 +872,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
   }
 
   Future<void> _add(ShopProduct product, {int quantity = 1}) async {
+    if (_isGuest) return widget.onLoginRequired!();
     try {
       await _service.add(product.id, quantity: quantity);
       if (mounted) {
@@ -891,6 +899,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
           .showSnackBar(SnackBar(content: Text(value)));
 
   Future<void> _toggleFavorite(ShopProduct product) async {
+    if (_isGuest) return widget.onLoginRequired!();
     if (_favoriteUpdates.contains(product.id)) return;
     setState(() => _favoriteUpdates.add(product.id));
     try {
@@ -951,15 +960,17 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
         actions: [
           IconButton(
             tooltip: 'Keranjang ($_cartCount)',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => ConsumerCartPage(
-                  authService: widget.authService,
-                  mitraCheckout: widget.mitraCheckout,
-                ),
-              ),
-            ).then((_) => _load()),
+            onPressed:
+                widget.onLoginRequired ??
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ConsumerCartPage(
+                      authService: widget.authService,
+                      mitraCheckout: widget.mitraCheckout,
+                    ),
+                  ),
+                ).then((_) => _load()),
             icon: Badge(
               isLabelVisible: _cartCount > 0,
               label: Text('$_cartCount'),
@@ -1053,7 +1064,9 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                   label: const Text('Favorit', style: TextStyle(fontSize: 10)),
                   avatar: const Icon(Icons.favorite, size: 14),
                   selected: _favoritesOnly,
-                  onSelected: (value) => setState(() => _favoritesOnly = value),
+                  onSelected: (value) => _isGuest
+                      ? widget.onLoginRequired!()
+                      : setState(() => _favoritesOnly = value),
                   visualDensity: VisualDensity.compact,
                   showCheckmark: false,
                 ),
@@ -1198,6 +1211,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                       builder: (_) => _ProductDetail(
                                         product: product,
                                         service: _service,
+                                        isGuest: _isGuest,
                                         onAdd: (quantity) async {
                                           Navigator.pop(context);
                                           await _add(
@@ -3696,9 +3710,11 @@ class _ProductDetail extends StatefulWidget {
     required this.product,
     required this.service,
     required this.onAdd,
+    this.isGuest = false,
   });
   final ShopProduct product;
   final MitraShopService service;
+  final bool isGuest;
   final ValueChanged<int> onAdd;
 
   @override
@@ -3718,7 +3734,8 @@ class _ProductDetailState extends State<_ProductDetail> {
   @override
   void initState() {
     super.initState();
-    _loadProductReviews();
+    // API ulasan hanya untuk akun yang sudah masuk.
+    if (!widget.isGuest) _loadProductReviews();
   }
 
   Future<void> _loadProductReviews() async {
@@ -3891,13 +3908,15 @@ class _ProductDetailState extends State<_ProductDetail> {
                       color: GreenLoopColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  _ProductReviewsSection(
-                    reviews: _reviews,
-                    loading: _reviewsLoading,
-                    error: _reviewsError,
-                    onRetry: _loadProductReviews,
-                  ),
+                  if (!widget.isGuest) ...[
+                    const SizedBox(height: 20),
+                    _ProductReviewsSection(
+                      reviews: _reviews,
+                      loading: _reviewsLoading,
+                      error: _reviewsError,
+                      onRetry: _loadProductReviews,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -3912,28 +3931,32 @@ class _ProductDetailState extends State<_ProductDetail> {
                 ),
                 child: Row(
                   children: [
-                    _QuantityControl(
-                      value: _quantity,
-                      minus: () => setState(
-                        () => _quantity = (_quantity - 1)
-                            .clamp(1, maxQuantity)
-                            .toInt(),
+                    if (!widget.isGuest) ...[
+                      _QuantityControl(
+                        value: _quantity,
+                        minus: () => setState(
+                          () => _quantity = (_quantity - 1)
+                              .clamp(1, maxQuantity)
+                              .toInt(),
+                        ),
+                        plus: () => setState(
+                          () => _quantity = (_quantity + 1)
+                              .clamp(1, maxQuantity)
+                              .toInt(),
+                        ),
                       ),
-                      plus: () => setState(
-                        () => _quantity = (_quantity + 1)
-                            .clamp(1, maxQuantity)
-                            .toInt(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: FilledButton(
                         onPressed: product.stock > 0
                             ? () => onAdd(_quantity)
                             : null,
-                        child: const Text(
-                          'Tambah ke Keranjang',
-                          style: TextStyle(fontSize: 12),
+                        child: Text(
+                          widget.isGuest
+                              ? 'Masuk untuk Membeli'
+                              : 'Tambah ke Keranjang',
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),
