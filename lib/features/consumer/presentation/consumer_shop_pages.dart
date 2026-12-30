@@ -3665,7 +3665,10 @@ class _ProductCard extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 7),
                     minimumSize: const Size(0, 32),
-                    textStyle: const TextStyle(fontSize: 10),
+                    textStyle: const TextStyle(
+                      fontFamily: GreenLoopTypography.fontFamily,
+                      fontSize: 10,
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
                 )
