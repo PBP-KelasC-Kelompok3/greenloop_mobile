@@ -3,6 +3,8 @@ import 'dart:convert';
 import '../../../core/network/api_client.dart';
 import '../../../shared/format_labels.dart';
 import '../../auth/services/auth_service.dart';
+import '../../waste_reward/data/reward_service.dart'
+    show OwnedRewardVoucher, rewardWholesaleMinItems;
 
 class ShopProduct {
   const ShopProduct({
@@ -384,6 +386,7 @@ class ConsumerCheckoutVoucher {
     required this.valueLabel,
     required this.minimumSubtotal,
     required this.isEligible,
+    this.kind = 'discount',
   });
 
   final int id;
@@ -393,6 +396,12 @@ class ConsumerCheckoutVoucher {
   final String valueLabel;
   final int minimumSubtotal;
   final bool isEligible;
+
+  /// `discount`, `shipping`, atau `wholesale`.
+  final String kind;
+
+  bool get isShipping => kind == 'shipping';
+  bool get isWholesale => kind == 'wholesale';
 
   factory ConsumerCheckoutVoucher.fromJson(Map<String, dynamic> json) =>
       ConsumerCheckoutVoucher(
@@ -772,6 +781,36 @@ class MitraShopService {
       },
     );
     return ShopVoucherPreview.fromJson(_decode(response));
+  }
+
+  /// Voucher hasil tukar poin milik Mitra yang belum dipakai dan belum
+  /// kedaluwarsa. Potongannya tetap dihitung server lewat
+  /// [previewRewardVoucher].
+  Future<List<ConsumerCheckoutVoucher>> mitraCheckoutVouchers({
+    required int subtotal,
+    required int itemCount,
+  }) async {
+    final data = _decode(await _api.get('/api/rewards/'));
+    return (data['owned_vouchers'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(OwnedRewardVoucher.fromJson)
+        .where((voucher) => voucher.available && voucher.code.isNotEmpty)
+        .map(
+          (voucher) => ConsumerCheckoutVoucher(
+            id: voucher.id,
+            code: voucher.code,
+            title: voucher.title,
+            description: voucher.code,
+            valueLabel: voucher.valueLabel,
+            minimumSubtotal: voucher.minimumSubtotal,
+            kind: voucher.kind,
+            isEligible:
+                subtotal >= voucher.minimumSubtotal &&
+                (voucher.kind != 'wholesale' ||
+                    itemCount >= rewardWholesaleMinItems),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<List<ConsumerCheckoutVoucher>> consumerCheckoutVouchers({

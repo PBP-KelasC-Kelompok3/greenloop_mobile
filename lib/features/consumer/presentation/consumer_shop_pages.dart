@@ -14,6 +14,8 @@ import '../../../core/widgets/delivery_address_picker.dart';
 import '../../auth/services/auth_service.dart';
 import '../../mitra/data/mitra_shop_service.dart';
 import '../../mitra/presentation/mitra_orders_page.dart';
+import '../../waste_reward/data/reward_service.dart'
+    show rewardWholesaleMinItems;
 import '../../../shared/theme/status_colors.dart';
 
 class ConsumerDashboardPage extends StatefulWidget {
@@ -1123,18 +1125,18 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
               border: Border.all(color: GreenLoopColors.border),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.info_outline,
                   size: 15,
                   color: GreenLoopColors.forest2,
                 ),
-                SizedBox(width: 7),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Harga yang tampil adalah harga Konsumen. Ongkir dihitung saat checkout.',
-                    style: TextStyle(
+                    'Harga yang tampil adalah harga ${widget.mitraCheckout ? 'grosir khusus Mitra' : 'Konsumen'}. Ongkir dihitung saat checkout.',
+                    style: const TextStyle(
                       fontSize: 9,
                       height: 1.25,
                       color: GreenLoopColors.forest2,
@@ -1212,6 +1214,7 @@ class _ConsumerCatalogPageState extends State<ConsumerCatalogPage> {
                                         product: product,
                                         service: _service,
                                         isGuest: _isGuest,
+                                        isMitra: widget.mitraCheckout,
                                         onAdd: (quantity) async {
                                           Navigator.pop(context);
                                           await _add(
@@ -1489,18 +1492,29 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   ConsumerCheckoutVoucher? _consumerVoucher;
   ShopVoucherPreview? _consumerVoucherPreview;
   bool _loadingConsumerVouchers = false, _applyingConsumerVoucher = false;
+  bool _voucherLoadFailed = false;
+  int _voucherGeneration = 0;
   String _fulfillmentMethod = 'courier';
   DateTime? _pickupDate;
   bool _searching = false, _quoting = false, _submitting = false;
   bool _checkoutOutcomeUncertain = false;
   String? _error;
 
+  int get _shippingCost =>
+      _fulfillmentMethod == 'courier' ? (_selected?.cost ?? 0) : 0;
+
+  int get _goodsDiscount => _consumerVoucherPreview?.goodsDiscount ?? 0;
+
+  /// Tidak pernah melebihi ongkir yang sedang tampil, sama seperti server.
+  int get _shippingDiscount => (_consumerVoucherPreview?.shippingDiscount ?? 0)
+      .clamp(0, _shippingCost)
+      .toInt();
+
   int get _totalDue {
-    final shipping = _fulfillmentMethod == 'courier'
-        ? (_selected?.cost ?? 0)
-        : 0;
-    final discount = _consumerVoucherPreview?.goodsDiscount ?? 0;
-    return (widget.cart.subtotal + shipping - discount)
+    return (widget.cart.subtotal +
+            _shippingCost -
+            _goodsDiscount -
+            _shippingDiscount)
         .clamp(0, 1 << 31)
         .toInt();
   }
@@ -1508,25 +1522,35 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   @override
   void initState() {
     super.initState();
-    if (!widget.mitraCheckout) _loadConsumerVouchers();
+    _loadConsumerVouchers();
   }
 
   Future<void> _loadConsumerVouchers() async {
-    setState(() => _loadingConsumerVouchers = true);
+    setState(() {
+      _loadingConsumerVouchers = true;
+      _voucherLoadFailed = false;
+    });
     try {
-      final vouchers = await widget.service.consumerCheckoutVouchers(
-        subtotal: widget.cart.subtotal,
-      );
+      final vouchers = widget.mitraCheckout
+          ? await widget.service.mitraCheckoutVouchers(
+              subtotal: widget.cart.subtotal,
+              itemCount: widget.cart.count,
+            )
+          : await widget.service.consumerCheckoutVouchers(
+              subtotal: widget.cart.subtotal,
+            );
       if (mounted) setState(() => _consumerVouchers = vouchers);
     } catch (_) {
       // The checkout remains usable when no consumer campaign is configured.
+      if (mounted) setState(() => _voucherLoadFailed = widget.mitraCheckout);
     } finally {
       if (mounted) setState(() => _loadingConsumerVouchers = false);
     }
   }
 
   Future<void> _applyConsumerVoucher(ConsumerCheckoutVoucher voucher) async {
-    if (!voucher.isEligible) return;
+    if (_voucherBlockedReason(voucher) != null) return;
+    final generation = ++_voucherGeneration;
     setState(() {
       _applyingConsumerVoucher = true;
       _consumerVoucher = voucher;
@@ -1536,12 +1560,16 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
       final preview = await widget.service.previewRewardVoucher(
         code: voucher.code,
         subtotal: widget.cart.subtotal,
-        shippingCost: _selected?.cost ?? 0,
-        wholesaleOrder: false,
+        shippingCost: _shippingCost,
+        wholesaleOrder:
+            widget.mitraCheckout &&
+            widget.cart.count >= rewardWholesaleMinItems,
       );
-      if (mounted) setState(() => _consumerVoucherPreview = preview);
+      if (mounted && generation == _voucherGeneration) {
+        setState(() => _consumerVoucherPreview = preview);
+      }
     } catch (error) {
-      if (mounted) {
+      if (mounted && generation == _voucherGeneration) {
         setState(() {
           _consumerVoucher = null;
           _consumerVoucherPreview = null;
@@ -1549,12 +1577,41 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _applyingConsumerVoucher = false);
+      if (mounted && generation == _voucherGeneration) {
+        setState(() => _applyingConsumerVoucher = false);
+      }
     }
   }
 
+  /// Alasan voucher belum bisa dipakai di pesanan ini, atau null bila bisa.
+  String? _voucherBlockedReason(ConsumerCheckoutVoucher voucher) {
+    final missing = voucher.minimumSubtotal - widget.cart.subtotal;
+    if (missing > 0) {
+      return 'Tambah belanja ${_money(missing)} lagi · min. ${_money(voucher.minimumSubtotal)}';
+    }
+    if (voucher.isWholesale && widget.cart.count < rewardWholesaleMinItems) {
+      return 'Khusus pesanan grosir min. $rewardWholesaleMinItems produk';
+    }
+    if (voucher.isShipping) {
+      if (_fulfillmentMethod != 'courier') {
+        return 'Hanya untuk pengiriman dengan kurir';
+      }
+      if (_selected == null) return 'Pilih layanan kurir dulu';
+    }
+    return voucher.isEligible ? null : 'Belum bisa dipakai di pesanan ini';
+  }
+
+  void _selectShipping(ShopShippingOption? option) {
+    setState(() => _selected = option);
+    // Potongan ongkir bergantung pada tarif kurir, jadi minta hitungan baru.
+    final voucher = _consumerVoucher;
+    if (voucher != null && voucher.isShipping) _applyConsumerVoucher(voucher);
+  }
+
   void _removeConsumerVoucher() {
+    _voucherGeneration++;
     setState(() {
+      _applyingConsumerVoucher = false;
       _consumerVoucher = null;
       _consumerVoucherPreview = null;
     });
@@ -1714,6 +1771,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
   }
 
   void _setFulfillmentMethod(String method) {
+    // Voucher ongkir akan hangus tanpa potongan bila barang diambil sendiri.
+    if (method == 'self_pickup' && (_consumerVoucher?.isShipping ?? false)) {
+      _removeConsumerVoucher();
+    }
     setState(() {
       _fulfillmentMethod = method;
       _error = null;
@@ -1807,7 +1868,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
             : null,
         shipping: _fulfillmentMethod == 'courier' ? _selected : null,
         pickupDate: _pickupDate,
-        voucherCode: widget.mitraCheckout ? '' : (_consumerVoucher?.code ?? ''),
+        voucherCode: _consumerVoucher?.code ?? '',
       );
       if (!mounted) return;
       final confirmedByUser =
@@ -2108,7 +2169,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                 else if (_options.isNotEmpty)
                   RadioGroup<ShopShippingOption>(
                     groupValue: _selected,
-                    onChanged: (value) => setState(() => _selected = value),
+                    onChanged: _selectShipping,
                     child: Column(
                       children: _options
                           .map(
@@ -2155,101 +2216,110 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
           ),
         ],
         const SizedBox(height: 10),
-        if (!widget.mitraCheckout) ...[
-          _section(
-            'Promo untukmu',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Pilih satu voucher. Potongannya langsung terlihat di ringkasan.',
-                  style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
-                ),
-                const SizedBox(height: 8),
-                if (_loadingConsumerVouchers)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(10),
-                      child: CircularProgressIndicator(strokeWidth: 2),
+        _section(
+          widget.mitraCheckout ? 'Voucher kamu' : 'Promo untukmu',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Pilih satu voucher. Potongannya langsung terlihat di ringkasan.',
+                style: TextStyle(fontSize: 11, color: GreenLoopColors.muted),
+              ),
+              const SizedBox(height: 8),
+              if (_loadingConsumerVouchers)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(10),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else if (_voucherLoadFailed)
+                TextButton.icon(
+                  onPressed: _loadConsumerVouchers,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Voucher belum dapat dimuat. Coba lagi'),
+                )
+              else if (_consumerVouchers.isEmpty)
+                Text(
+                  widget.mitraCheckout
+                      ? 'Belum ada voucher yang siap dipakai. Tukar poinmu di menu Reward.'
+                      : 'Belum ada voucher Konsumen yang aktif.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: GreenLoopColors.muted,
+                  ),
+                )
+              else
+                for (final voucher in _consumerVouchers)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    decoration: BoxDecoration(
+                      color: _voucherBlockedReason(voucher) == null
+                          ? const Color(0xFFF1F8F2)
+                          : GreenLoopColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _consumerVoucher?.id == voucher.id
+                            ? GreenLoopColors.forest2
+                            : GreenLoopColors.border,
+                      ),
                     ),
-                  )
-                else if (_consumerVouchers.isEmpty)
-                  const Text(
-                    'Belum ada voucher Konsumen yang aktif.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: GreenLoopColors.muted,
-                    ),
-                  )
-                else
-                  for (final voucher in _consumerVouchers)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 7),
-                      decoration: BoxDecoration(
-                        color: voucher.isEligible
-                            ? const Color(0xFFF1F8F2)
-                            : GreenLoopColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _consumerVoucher?.id == voucher.id
-                              ? GreenLoopColors.forest2
-                              : GreenLoopColors.border,
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        voucherTitleLabel(voucher.title, voucher.valueLabel),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      child: ListTile(
-                        dense: true,
-                        title: Text(
-                          voucherTitleLabel(voucher.title, voucher.valueLabel),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          voucher.isEligible
-                              ? (voucher.description.isEmpty
-                                    ? 'Min. belanja ${_money(voucher.minimumSubtotal)}'
-                                    : '${voucher.description} · min. ${_money(voucher.minimumSubtotal)}')
-                              : 'Tambah belanja ${_money(voucher.minimumSubtotal - widget.cart.subtotal)} lagi · min. ${_money(voucher.minimumSubtotal)}',
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                        trailing: _consumerVoucher?.id == voucher.id
-                            ? IconButton(
-                                tooltip: 'Hapus voucher',
-                                onPressed: _removeConsumerVoucher,
-                                icon: const Icon(Icons.close),
-                              )
-                            : TextButton(
-                                onPressed:
-                                    voucher.isEligible &&
-                                        !_applyingConsumerVoucher
-                                    ? () => _applyConsumerVoucher(voucher)
-                                    : null,
-                                child: Text(
-                                  _applyingConsumerVoucher &&
-                                          _consumerVoucher?.id == voucher.id
-                                      ? 'Memeriksa'
-                                      : 'Pakai',
-                                ),
+                      subtitle: Text(
+                        _voucherBlockedReason(voucher) ??
+                            [
+                              if (voucher.description.isNotEmpty)
+                                voucher.description,
+                              if (voucher.minimumSubtotal > 0 ||
+                                  !widget.mitraCheckout)
+                                '${voucher.description.isEmpty ? 'Min. belanja' : 'min.'} ${_money(voucher.minimumSubtotal)}',
+                            ].join(' · '),
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      trailing: _consumerVoucher?.id == voucher.id
+                          ? IconButton(
+                              tooltip: 'Hapus voucher',
+                              onPressed: _removeConsumerVoucher,
+                              icon: const Icon(Icons.close),
+                            )
+                          : TextButton(
+                              onPressed:
+                                  _voucherBlockedReason(voucher) == null &&
+                                      !_applyingConsumerVoucher
+                                  ? () => _applyConsumerVoucher(voucher)
+                                  : null,
+                              child: Text(
+                                _applyingConsumerVoucher &&
+                                        _consumerVoucher?.id == voucher.id
+                                    ? 'Memeriksa'
+                                    : 'Pakai',
                               ),
-                      ),
-                    ),
-                if (_consumerVoucherPreview != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Voucher ${voucherTitleLabel(_consumerVoucherPreview!.title)} diterapkan: -${_money(_consumerVoucherPreview!.goodsDiscount)}',
-                    style: const TextStyle(
-                      color: GreenLoopColors.forest2,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                            ),
                     ),
                   ),
-                ],
+              if (_consumerVoucherPreview != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Voucher ${voucherTitleLabel(_consumerVoucherPreview!.title)} diterapkan: -${_money(_goodsDiscount + _shippingDiscount)}',
+                  style: const TextStyle(
+                    color: GreenLoopColors.forest2,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
+        const SizedBox(height: 10),
         _section(
           'Ringkasan pembayaran',
           Column(
@@ -2266,11 +2336,10 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
                     ? 'Pilih kurir'
                     : _money(_selected!.cost),
               ),
-              if ((_consumerVoucherPreview?.goodsDiscount ?? 0) > 0)
-                _priceRow(
-                  'Diskon voucher',
-                  '-${_money(_consumerVoucherPreview!.goodsDiscount)}',
-                ),
+              if (_goodsDiscount > 0)
+                _priceRow('Diskon voucher', '-${_money(_goodsDiscount)}'),
+              if (_shippingDiscount > 0)
+                _priceRow('Diskon ongkir', '-${_money(_shippingDiscount)}'),
               const Divider(),
               _priceRow('Total', _money(_totalDue), bold: true),
               const SizedBox(height: 6),
@@ -2325,6 +2394,7 @@ class _ConsumerCheckoutPageState extends State<ConsumerCheckoutPage> {
               child: FilledButton.icon(
                 onPressed:
                     _submitting ||
+                        _applyingConsumerVoucher ||
                         _fulfillmentMethod == 'courier' &&
                             (_searching || _quoting)
                     ? null
@@ -3711,10 +3781,14 @@ class _ProductDetail extends StatefulWidget {
     required this.service,
     required this.onAdd,
     this.isGuest = false,
+    this.isMitra = false,
   });
   final ShopProduct product;
   final MitraShopService service;
   final bool isGuest;
+
+  /// Untuk Mitra, API mengirim harga grosir di [ShopProduct.price].
+  final bool isMitra;
   final ValueChanged<int> onAdd;
 
   @override
@@ -3840,32 +3914,45 @@ class _ProductDetailState extends State<_ProductDetail> {
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _PurchaseTypeCard(
-                          title: 'Ritel',
-                          price: product.priceB2c ?? product.price,
-                          note: 'Harga Konsumen',
-                          selected: _retailSelected,
-                          enabled: true,
-                          onTap: () => setState(() => _retailSelected = true),
-                        ),
+                  if (widget.isMitra)
+                    SizedBox(
+                      width: double.infinity,
+                      child: _PurchaseTypeCard(
+                        title: 'Grosir',
+                        price: product.price,
+                        note: 'Harga khusus Mitra',
+                        selected: true,
+                        enabled: true,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _PurchaseTypeCard(
-                          title: 'Grosir',
-                          price: product.priceB2b,
-                          note: 'Daftar sebagai Mitra',
-                          selected: false,
-                          enabled: false,
-                          onTap: () => setState(() => _showPartnerNote = true),
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _PurchaseTypeCard(
+                            title: 'Ritel',
+                            price: product.priceB2c ?? product.price,
+                            note: 'Harga Konsumen',
+                            selected: _retailSelected,
+                            enabled: true,
+                            onTap: () => setState(() => _retailSelected = true),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _PurchaseTypeCard(
+                            title: 'Grosir',
+                            price: product.priceB2b,
+                            note: 'Daftar sebagai Mitra',
+                            selected: false,
+                            enabled: false,
+                            onTap: () =>
+                                setState(() => _showPartnerNote = true),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (_showPartnerNote) ...[
                     const SizedBox(height: 8),
                     const Text(
