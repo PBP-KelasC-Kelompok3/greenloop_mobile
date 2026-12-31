@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import '../../../core/network/api_client.dart';
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/services/auth_service.dart';
@@ -86,13 +85,18 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
 
   Future<void> _setActive(AdminCourierItem courier) async {
     final activate = !courier.isActive;
+    final courierIdentity = courier.name.trim().isEmpty
+        ? '@${courier.username}'
+        : '${courier.name} (@${courier.username})';
     final okay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(activate ? 'Aktifkan akun kurir?' : 'Nonaktifkan akun kurir?'),
+        title: Text(
+          activate ? 'Aktifkan akun kurir?' : 'Nonaktifkan akun kurir?',
+        ),
         content: Text(
           activate
-              ? 'Akun @${courier.username} dapat login kembali setelah diaktifkan.'
+              ? 'Akun $courierIdentity dapat login kembali setelah diaktifkan.'
               : 'Akun @${courier.username} tidak dapat login dan status bertugasnya akan dimatikan. Riwayat penjemputan tetap tersimpan. Jika masih ada penjemputan aktif, sistem akan menolak perubahan ini.',
         ),
         actions: [
@@ -113,13 +117,18 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
     if (okay != true) return;
     setState(() => _saving = true);
     try {
-      final message = await _service.setCourierActive(courier.id, active: activate);
+      final message = await _service.setCourierActive(
+        courier.id,
+        active: activate,
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
       await _load();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -192,11 +201,15 @@ class _AdminCourierPageState extends State<AdminCourierPage> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  label: Text(_loading ? 'Menunggu' : 'Menunggu (${pending.length})'),
+                  label: Text(
+                    _loading ? 'Menunggu' : 'Menunggu (${pending.length})',
+                  ),
                 ),
                 ButtonSegment(
                   value: true,
-                  label: Text(_loading ? 'Disetujui' : 'Disetujui (${approved.length})'),
+                  label: Text(
+                    _loading ? 'Disetujui' : 'Disetujui (${approved.length})',
+                  ),
                 ),
               ],
               selected: {_showApproved},
@@ -354,10 +367,18 @@ class _CourierCard extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: saving ? null : onSetActive,
             style: OutlinedButton.styleFrom(
-              foregroundColor: courier.isActive ? Colors.red.shade700 : GreenLoopColors.forest2,
+              foregroundColor: courier.isActive
+                  ? Colors.red.shade700
+                  : GreenLoopColors.forest2,
             ),
-            icon: Icon(courier.isActive ? Icons.person_off_outlined : Icons.person_add_alt_1_outlined),
-            label: Text(courier.isActive ? 'Nonaktifkan akun' : 'Aktifkan kembali'),
+            icon: Icon(
+              courier.isActive
+                  ? Icons.person_off_outlined
+                  : Icons.person_add_alt_1_outlined,
+            ),
+            label: Text(
+              courier.isActive ? 'Nonaktifkan akun' : 'Aktifkan kembali',
+            ),
           ),
         ),
         if (!approved) ...[

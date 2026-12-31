@@ -75,17 +75,16 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   Future<void> _chooseDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    var initialDate = _date ?? today;
-    if (!_isDemo && initialDate.weekday == DateTime.sunday) {
-      initialDate = initialDate.add(const Duration(days: 1));
-    }
+    final firstAvailableDate = _firstDateWithAvailableSlot(today);
+    final initialDate = _date != null && _hasAvailableSlot(_date!)
+        ? _date!
+        : firstAvailableDate;
     final selected = await showDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: today,
       lastDate: DateTime(now.year + 1),
-      selectableDayPredicate: (day) =>
-          _isDemo || day.weekday != DateTime.sunday,
+      selectableDayPredicate: _hasAvailableSlot,
       helpText: 'Pilih tanggal penjemputan',
     );
     if (selected == null) return;
@@ -98,6 +97,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   bool _isSlotAvailable(DateTime date, String slot) {
     // Pemilih tanggal sudah menolak hari yang lewat.
     if (_isDemo) return true;
+    if (date.weekday == DateTime.sunday) return false;
     final parts = slot.substring(0, 5).split(':');
     final startsAt = DateTime(
       date.year,
@@ -107,6 +107,17 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
       int.parse(parts[1]),
     );
     return !startsAt.isBefore(DateTime.now().add(const Duration(minutes: 60)));
+  }
+
+  bool _hasAvailableSlot(DateTime date) =>
+      _slots.any((slot) => _isSlotAvailable(date, slot));
+
+  DateTime _firstDateWithAvailableSlot(DateTime date) {
+    var candidate = date;
+    while (!_hasAvailableSlot(candidate)) {
+      candidate = candidate.add(const Duration(days: 1));
+    }
+    return candidate;
   }
 
   void _onWeightChanged(String value) {
@@ -228,7 +239,7 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
           Text(
             _isDemo
                 ? 'Mode demo: lokasi, tanggal, dan jam bebas'
-                : 'Smart Pick-Up Scheduler',
+                : 'Area layanan penjemputan: Kota Depok',
             style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
           ),
         ],

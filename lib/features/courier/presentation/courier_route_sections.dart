@@ -95,6 +95,7 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     };
     final distanceText = '${navigation['distance_text'] ?? ''}'.trim();
     final instruction = '${navigation['instruction'] ?? 'Lanjutkan rute'}';
+    final hasArrived = instruction.trim().toLowerCase() == 'tiba di tujuan';
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
@@ -132,15 +133,16 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                     fontSize: 16,
                   ),
                 ),
-                Text(
-                  navigation['notice']?.toString() ??
-                      (distanceText.isEmpty
-                          ? 'Petunjuk langkah belum tersedia.'
-                          : instruction),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
+                if (!hasArrived)
+                  Text(
+                    navigation['notice']?.toString() ??
+                        (distanceText.isEmpty
+                            ? 'Petunjuk langkah belum tersedia.'
+                            : instruction),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
               ],
             ),
           ),
@@ -1087,11 +1089,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
+                  borderSide: const BorderSide(
+                    color: GreenLoopColors.fieldBorder,
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
+                  borderSide: const BorderSide(
+                    color: GreenLoopColors.fieldBorder,
+                  ),
                 ),
               ),
               onChanged: (_) => _update(() {}),

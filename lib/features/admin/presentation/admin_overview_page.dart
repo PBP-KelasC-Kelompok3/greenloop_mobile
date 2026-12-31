@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import '../../../shared/theme/greenloop_theme.dart';
 import '../../auth/presentation/auth_pages.dart';
 import '../../auth/services/auth_service.dart';
@@ -141,7 +140,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
             Text(
               _auth.currentUser?.isDemo ?? false
                   ? 'Mode Demo Aktif'
-                  : 'Area Pilot: Kota Depok',
+                  : 'Area Layanan: Kota Depok',
               style: const TextStyle(
                 fontSize: 12,
                 color: GreenLoopColors.muted,

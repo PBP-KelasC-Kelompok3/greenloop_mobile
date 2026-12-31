@@ -252,7 +252,10 @@ class CourierService {
       '/api/courier/route/demo/take/',
       fields: const {},
     );
-    return _planFromResponse(response, dutyOverride: _dutyOverride);
+    final plan = _planFromResponse(response, dutyOverride: true);
+    // Server menandai kurir sedang bertugas saat mengambil penjemputan.
+    _dutyOverride = true;
+    return plan;
   }
 
   // Kirim berat aktual dan koordinat sebagai bukti penyelesaian pickup.
