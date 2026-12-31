@@ -29,7 +29,7 @@ class _MitraFaqPageState extends State<MitraFaqPage> {
     'Kapan jadwal penjemputan bisa dipilih?': _FaqItem(
       category: 'Penjemputan',
       question: 'Kapan jadwal penjemputan bisa dipilih?',
-      answer: 'Pilih slot yang tersedia: 08.00–10.00, 10.00–12.00, 13.00–15.00, atau 15.00–17.00 WIB. Penjemputan tidak tersedia hari Minggu dan perlu diajukan minimal satu jam sebelum slot dimulai.',
+      answer: 'Pilih slot yang tersedia: 08.00–10.00, 10.00–12.00, 13.00–15.00, atau 15.00–17.00 WIB. Selama mode demo, semua slot hari ini dan hari Minggu juga bisa dipilih.',
     ),
     'Mengapa titik lokasi usaha harus disimpan?': _FaqItem(
       category: 'Akun & Lokasi',

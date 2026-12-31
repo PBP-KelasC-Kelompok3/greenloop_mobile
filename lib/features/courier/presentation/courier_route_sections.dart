@@ -95,7 +95,6 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     };
     final distanceText = '${navigation['distance_text'] ?? ''}'.trim();
     final instruction = '${navigation['instruction'] ?? 'Lanjutkan rute'}';
-    final hasArrived = instruction.trim().toLowerCase() == 'tiba di tujuan';
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
@@ -133,16 +132,15 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                     fontSize: 16,
                   ),
                 ),
-                if (!hasArrived)
-                  Text(
-                    navigation['notice']?.toString() ??
-                        (distanceText.isEmpty
-                            ? 'Petunjuk langkah belum tersedia.'
-                            : instruction),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
+                Text(
+                  navigation['notice']?.toString() ??
+                      (distanceText.isEmpty
+                          ? 'Petunjuk langkah belum tersedia.'
+                          : instruction),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
               ],
             ),
           ),
@@ -929,9 +927,9 @@ extension _CourierRouteSections on _CourierDashboardPageState {
     final canFinish =
         stop.isActive && (stop.isDemo || (distance != null && distance <= 100));
     final finishLabel = stop.isDemo
-        ? 'Selesaikan Penjemputan'
+        ? 'Selesaikan Penjemputan (Mode Demo)'
         : 'Selesai Pikap';
-    // Pada mode demo, kedua tombol ditumpuk agar tata letak tetap rapi.
+    // Label mode demo panjang, jadi di mode demo kedua tombol ditumpuk.
     final startButton = SizedBox(
       width: double.infinity,
       height: 44,
@@ -1089,15 +1087,11 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: GreenLoopColors.fieldBorder,
-                  ),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: GreenLoopColors.fieldBorder,
-                  ),
+                  borderSide: const BorderSide(color: GreenLoopColors.fieldBorder),
                 ),
               ),
               onChanged: (_) => _update(() {}),
@@ -1114,15 +1108,17 @@ extension _CourierRouteSections on _CourierDashboardPageState {
               ),
             ),
             const SizedBox(height: 8),
-            if (!stop.isDemo) ...[
-              Text(
-                distance == null
-                    ? 'Aktifkan lokasi agar kedatangan di lokasi mitra bisa diverifikasi.'
-                    : 'Selesaikan penjemputan setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
-                style: const TextStyle(color: _ink, fontSize: 12, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-            ],
+            Text(
+              stop.isDemo
+                  ? stop.isActive
+                        ? 'Mode demo: penjemputan bisa langsung diselesaikan tanpa pindah ke lokasi mitra.'
+                        : 'Mode demo: tekan Mulai Perjalanan, lalu penjemputan bisa langsung diselesaikan dari mana saja.'
+                  : distance == null
+                  ? 'Aktifkan lokasi agar kedatangan di lokasi mitra bisa diverifikasi.'
+                  : 'Selesaikan penjemputan setelah tiba dalam radius 100 m. Jarak saat ini sekitar ${distance.round()} m.',
+              style: const TextStyle(color: _ink, fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 12),
             if (stop.isDemo) ...[
               startButton,
               const SizedBox(height: 9),

@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 
 import '../../../core/network/api_client.dart';
 import '../../../shared/format_labels.dart';
@@ -151,10 +154,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           children: [
             Row(
               children: [
-                Text(
-                  'Pikap',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
+                Text('Pikap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 SizedBox(width: 6),
                 AdminFloatingEmoji(emoji: '\u{1F33F}', size: 18),
               ],
@@ -235,30 +235,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: _filters.entries.map((entry) {
-                final selected = _filter == entry.value;
-                return ChoiceChip(
-                  label: Text(
-                    '${adminEmojiForStatus(entry.value)} ${entry.key}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  selected: selected,
-                  // Tanda centang mengubah lebar dan menggeser filter lain.
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _filter = entry.value),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: const VisualDensity(
-                    horizontal: -2,
-                    vertical: -2,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                );
-              }).toList(),
+                spacing: 7,
+                runSpacing: 7,
+                children: _filters.entries.map((entry) {
+                  final selected = _filter == entry.value;
+                  return ChoiceChip(
+                      label: Text(
+                        '${adminEmojiForStatus(entry.value)} ${entry.key}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      selected: selected,
+                      // Tanda centang mengubah lebar dan menggeser filter lain.
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _filter = entry.value),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: const VisualDensity(
+                        horizontal: -2,
+                        vertical: -2,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                  );
+                }).toList(),
             ),
             const SizedBox(height: 8),
             if (_loading)
@@ -286,6 +286,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _PickupCard(
                     item: item,
+                    service: _service,
                     onTap: () => _showDetails(item),
                   ),
                 ),
@@ -303,6 +304,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       showDragHandle: true,
       builder: (context) => _PickupDetailsSheet(
         item: item,
+        service: _service,
         onApprove: item.status == 'PENDING'
             ? () {
                 Navigator.pop(context);
@@ -347,10 +349,7 @@ class _CountCard extends StatelessWidget {
             Expanded(
               child: Text(
                 '$count',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
             ),
             AdminFloatingEmoji(
@@ -377,9 +376,14 @@ class _CountCard extends StatelessWidget {
 }
 
 class _PickupCard extends StatelessWidget {
-  const _PickupCard({required this.item, required this.onTap});
+  const _PickupCard({
+    required this.item,
+    required this.service,
+    required this.onTap,
+  });
 
   final AdminPickupItem item;
+  final AdminPickupService service;
   final VoidCallback onTap;
 
   @override
@@ -412,8 +416,7 @@ class _PickupCard extends StatelessWidget {
                 ),
                 _StatusPill(
                   status: item.status,
-                  label:
-                      '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
+                  label: '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
                 ),
               ],
             ),
@@ -449,7 +452,8 @@ class _PickupCard extends StatelessWidget {
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: _PickupPhotoImage(
+                child: _AuthenticatedPickupPhoto(
+                  service: service,
                   photoUrl: item.photoUrl!,
                   width: double.infinity,
                   height: 132,
@@ -499,11 +503,13 @@ class _PickupCard extends StatelessWidget {
 class _PickupDetailsSheet extends StatelessWidget {
   const _PickupDetailsSheet({
     required this.item,
+    required this.service,
     this.onApprove,
     this.onReject,
   });
 
   final AdminPickupItem item;
+  final AdminPickupService service;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
 
@@ -531,8 +537,7 @@ class _PickupDetailsSheet extends StatelessWidget {
               ),
               _StatusPill(
                 status: item.status,
-                label:
-                    '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
+                label: '${adminEmojiForStatus(item.status)} ${item.statusLabel}',
               ),
             ],
           ),
@@ -540,7 +545,8 @@ class _PickupDetailsSheet extends StatelessWidget {
           if (item.photoUrl != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: _PickupPhotoImage(
+              child: _AuthenticatedPickupPhoto(
+                service: service,
                 photoUrl: item.photoUrl!,
                 width: double.infinity,
                 height: 210,
@@ -562,8 +568,7 @@ class _PickupDetailsSheet extends StatelessWidget {
           ),
           _DetailLine(
             label: 'Jadwal',
-            value:
-                '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
+            value: '${dateLabel(item.pickupDate)} · ${slotLabel(item.timeSlot)} WIB',
           ),
           _DetailLine(label: 'Armada pilihan mitra', value: item.vehicle),
           _DetailLine(
@@ -707,14 +712,16 @@ class _MessageCard extends StatelessWidget {
   );
 }
 
-class _PickupPhotoImage extends StatelessWidget {
-  const _PickupPhotoImage({
+class _AuthenticatedPickupPhoto extends StatefulWidget {
+  const _AuthenticatedPickupPhoto({
+    required this.service,
     required this.photoUrl,
     required this.height,
     required this.width,
     this.fallback = const _NoPhoto(),
   });
 
+  final AdminPickupService service;
   final String photoUrl;
   final double height;
   final double width;
@@ -723,19 +730,51 @@ class _PickupPhotoImage extends StatelessWidget {
   final Widget fallback;
 
   @override
-  Widget build(BuildContext context) => Image.network(
-    photoUrl,
-    width: width,
-    height: height,
-    fit: BoxFit.cover,
-    loadingBuilder: (context, child, progress) => progress == null
-        ? child
-        : SizedBox(
-            width: width,
-            height: height,
-            child: const Center(child: CircularProgressIndicator()),
-          ),
-    errorBuilder: (_, _, _) => fallback,
+  State<_AuthenticatedPickupPhoto> createState() =>
+      _AuthenticatedPickupPhotoState();
+}
+
+class _AuthenticatedPickupPhotoState extends State<_AuthenticatedPickupPhoto> {
+  late Future<List<int>> _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = widget.service.pickupPhoto(widget.photoUrl);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AuthenticatedPickupPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoUrl != widget.photoUrl ||
+        oldWidget.service != widget.service) {
+      _photo = widget.service.pickupPhoto(widget.photoUrl);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<int>>(
+    future: _photo,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return SizedBox(
+          width: widget.width,
+          height: widget.height,
+          child: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      final bytes = snapshot.data;
+      if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+        return widget.fallback;
+      }
+      return Image.memory(
+        Uint8List.fromList(bytes),
+        width: widget.width,
+        height: widget.height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => widget.fallback,
+      );
+    },
   );
 }
 
