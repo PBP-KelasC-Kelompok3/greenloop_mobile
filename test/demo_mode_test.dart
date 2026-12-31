@@ -11,6 +11,7 @@ import 'package:greenloop_mobile/features/courier/presentation/courier_page.dart
 import 'package:greenloop_mobile/features/mitra/data/mitra_pickup_service.dart';
 import 'package:greenloop_mobile/features/mitra/presentation/mitra_edit_pickup_page.dart';
 import 'package:greenloop_mobile/features/mitra/presentation/mitra_faq_page.dart';
+import 'package:greenloop_mobile/features/mitra/presentation/mitra_pickup_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -242,6 +243,43 @@ void main() {
             .first,
       );
       expect(slot.onTap != null, demo);
+    }
+  });
+
+  testWidgets('tanggal penjemputan bisa dipilih sampai setahun ke depan', (
+    tester,
+  ) async {
+    final auth = _courierAuth(demo: true);
+    final pages = <Widget>[
+      MitraPickupPage(authService: auth),
+      MitraEditPickupPage(
+        isDemo: true,
+        service: MitraPickupService(auth),
+        item: MitraPickupItem(
+          id: 1,
+          wasteType: 'MIXED_ORGANIC',
+          wasteTypeLabel: 'Organik Campuran',
+          estimatedWeight: 10,
+          pickupDate: DateTime.now(),
+          timeSlot: '08:00 - 10:00 WIB',
+          vehicle: 'Motor Box',
+          status: 'PENDING',
+          statusLabel: 'Menunggu',
+        ),
+      ),
+    ];
+    for (final page in pages) {
+      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: page));
+      await pumpFrames(tester);
+      await tester.tap(find.byIcon(Icons.calendar_month_outlined).first);
+      await pumpFrames(tester);
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(
+        picker.lastDate.difference(picker.firstDate).inDays,
+        greaterThanOrEqualTo(364),
+      );
     }
   });
 }
