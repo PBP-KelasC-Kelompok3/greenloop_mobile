@@ -99,7 +99,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       context: context,
       initialDate: initial,
       firstDate: today,
-      lastDate: DateTime(now.year + 1),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
       selectableDayPredicate: _hasAvailableSlot,
       helpText: 'Pilih tanggal penjemputan',
     );
