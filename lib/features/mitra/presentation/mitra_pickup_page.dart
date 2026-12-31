@@ -60,6 +60,9 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
     );
   }
 
+  bool get _isDemo =>
+      (widget.authService ?? defaultAuthService).currentUser?.isDemo ?? false;
+
   double get _weight => double.tryParse(_weightController.text) ?? 0;
   String get _recommendedVehicle => _weight <= 20 ? 'Motor Box' : 'Pickup Bak';
   @override
@@ -92,6 +95,8 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   }
 
   bool _isSlotAvailable(DateTime date, String slot) {
+    // Pemilih tanggal sudah menolak hari yang lewat.
+    if (_isDemo) return true;
     if (date.weekday == DateTime.sunday) return false;
     final parts = slot.substring(0, 5).split(':');
     final startsAt = DateTime(
@@ -105,7 +110,6 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
   }
 
   bool _hasAvailableSlot(DateTime date) =>
-      date.weekday != DateTime.sunday &&
       _slots.any((slot) => _isSlotAvailable(date, slot));
 
   DateTime _firstDateWithAvailableSlot(DateTime date) {
@@ -232,9 +236,11 @@ class _MitraPickupPageState extends State<MitraPickupPage> {
             'Ajukan Penjemputan',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
-          const Text(
-            'Area layanan penjemputan: Kota Depok',
-            style: TextStyle(fontSize: 10, color: GreenLoopColors.muted),
+          Text(
+            _isDemo
+                ? 'Mode demo: lokasi, tanggal, dan jam bebas'
+                : 'Area layanan penjemputan: Kota Depok',
+            style: const TextStyle(fontSize: 10, color: GreenLoopColors.muted),
           ),
         ],
       ),

@@ -92,7 +92,9 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final firstAvailableDate = _firstDateWithAvailableSlot(today);
-    final initial = _hasAvailableSlot(_date) ? _date : firstAvailableDate;
+    final initial = !_date.isBefore(today) && _hasAvailableSlot(_date)
+        ? _date
+        : firstAvailableDate;
     final selected = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -105,6 +107,8 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
   }
 
   bool _isSlotAvailable(DateTime date, String slot) {
+    // Pemilih tanggal sudah menolak hari yang lewat.
+    if (widget.isDemo) return true;
     if (date.weekday == DateTime.sunday) return false;
     final time = slot.substring(0, 5).split(':');
     final start = DateTime(
@@ -118,7 +122,6 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
   }
 
   bool _hasAvailableSlot(DateTime date) =>
-      date.weekday != DateTime.sunday &&
       _slots.any((slot) => _isSlotAvailable(date, slot));
 
   DateTime _firstDateWithAvailableSlot(DateTime date) {
@@ -159,7 +162,7 @@ class _MitraEditPickupPageState extends State<MitraEditPickupPage> {
       _message('Pengajuan hanya dapat diedit sebelum diverifikasi admin.');
       return;
     }
-    if (_date.weekday == DateTime.sunday) {
+    if (!widget.isDemo && _date.weekday == DateTime.sunday) {
       _message('Penjemputan tidak tersedia pada hari Minggu.');
       return;
     }

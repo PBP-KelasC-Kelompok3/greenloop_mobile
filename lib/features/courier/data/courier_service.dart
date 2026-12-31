@@ -246,6 +246,18 @@ class CourierService {
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }
 
+  // Mode demo: ambil satu pickup yang sudah disetujui dan belum dikerjakan.
+  Future<CourierPlan> takeDemoPickup() async {
+    final response = await _api.postForm(
+      '/api/courier/route/demo/take/',
+      fields: const {},
+    );
+    final plan = _planFromResponse(response, dutyOverride: true);
+    // Server menandai kurir sedang bertugas saat mengambil penjemputan.
+    _dutyOverride = true;
+    return plan;
+  }
+
   // Kirim berat aktual dan koordinat sebagai bukti penyelesaian pickup.
   Future<CourierPlan> finishPickup({
     required int id,
