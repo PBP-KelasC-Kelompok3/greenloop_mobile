@@ -39,6 +39,38 @@ void main() {
     expect(plan.directions.single['text'], 'Belok kiri');
   });
 
+  test('startPickup mengirim posisi supaya rute dari kurir tetap ada', () async {
+    final bodies = <Map<String, String>>[];
+    final service = CourierService(
+      ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/start/')) {
+            bodies.add(request.bodyFields);
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'csrf_token': 'token',
+                'plan': testCourierPlanJson,
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+      null,
+    );
+
+    await service.startPickup(7, latitude: -7.2575, longitude: 112.7521);
+    await service.startPickup(7);
+
+    expect(bodies.first, containsPair('lat', '-7.2575'));
+    expect(bodies.first, containsPair('lng', '112.7521'));
+    expect(bodies.last.containsKey('lat'), isFalse);
+  });
+
   test('weather memetakan label lokasi dari API', () {
     final weather = CourierWeather.fromJson({
       'location': 'Lokasi saat ini',

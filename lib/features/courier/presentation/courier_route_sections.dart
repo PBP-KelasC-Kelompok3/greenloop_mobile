@@ -509,6 +509,10 @@ extension _CourierRouteSections on _CourierDashboardPageState {
                       urlTemplate:
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'id.greenloop.mobile',
+                      // Tile yang batal dimuat saat peta bergeser bisa tersangkut kosong.
+                      tileProvider: NetworkTileProvider(
+                        abortObsoleteRequests: false,
+                      ),
                     ),
                     if (boundary.length > 2)
                       PolygonLayer(

@@ -213,21 +213,35 @@ class CourierService {
   }
 
   // Simpan status bertugas, lalu ambil kembali rute terbaru.
-  Future<CourierPlan> setDuty(bool onDuty) async {
+  Future<CourierPlan> setDuty(
+    bool onDuty, {
+    double? latitude,
+    double? longitude,
+  }) async {
     final response = await _api.postForm(
       '/api/courier/duty/',
       fields: {'on_duty': onDuty ? 'true' : 'false'},
     );
     final payload = _decode(response);
     _dutyOverride = payload['is_on_duty'] as bool? ?? onDuty;
-    return fetchPlan();
+    return fetchPlan(latitude: latitude, longitude: longitude);
   }
 
   // Mulai pickup berdasarkan ID tugas, lalu petakan respons menjadi plan.
-  Future<CourierPlan> startPickup(int id) async {
+  // Posisi ikut dikirim supaya rute dari posisi kurir tetap tergambar.
+  Future<CourierPlan> startPickup(
+    int id, {
+    double? latitude,
+    double? longitude,
+  }) async {
     final response = await _api.postForm(
       '/api/courier/route/$id/start/',
-      fields: const {},
+      fields: {
+        if (latitude != null && longitude != null) ...{
+          'lat': latitude.toString(),
+          'lng': longitude.toString(),
+        },
+      },
     );
     return _planFromResponse(response, dutyOverride: _dutyOverride);
   }

@@ -311,6 +311,10 @@ class _MitraLocationPickerState extends State<MitraLocationPicker> {
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.greenloop.mobile',
+                  // Tile yang batal dimuat saat peta bergeser bisa tersangkut kosong.
+                  tileProvider: NetworkTileProvider(
+                    abortObsoleteRequests: false,
+                  ),
                 ),
                 if (_depokBoundary.length > 2)
                   PolygonLayer(polygons: [

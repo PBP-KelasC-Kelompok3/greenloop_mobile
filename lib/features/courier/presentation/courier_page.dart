@@ -358,6 +358,7 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
               (insideDepok ? null : _outsideDepokNote);
           _error = null;
         });
+        if (insideDepok) _fitRouteToPosition(updatedPlan, position);
       }
     } on ApiException catch (error) {
       final message = await _service.userFacingError(error);
@@ -369,6 +370,32 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     } finally {
       if (mounted) setState(() => _refreshingLocation = false);
     }
+  }
+
+  // Tampilkan posisi kurir dan titik mitra sekaligus, walau jaraknya jauh.
+  void _fitRouteToPosition(CourierPlan plan, Position position) {
+    final points = <LatLng>[
+      LatLng(position.latitude, position.longitude),
+      for (final stop in plan.stops)
+        if (!stop.isDone && stop.latitude != null && stop.longitude != null)
+          LatLng(stop.latitude!, stop.longitude!),
+    ];
+    if (points.length < 2) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _routeMapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            // Sisakan ruang untuk kartu jarak di atas dan petunjuk di bawah.
+            padding: const EdgeInsets.fromLTRB(40, 80, 40, 130),
+            maxZoom: 16,
+          ),
+        );
+      } catch (_) {
+        // Map controller can still be attaching on the first frame.
+      }
+    });
   }
 
   bool _isInsideDepok(double latitude, double longitude) {
@@ -441,7 +468,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
     try {
-      final plan = await _service.setDuty(value);
+      final plan = await _service.setDuty(
+        value,
+        latitude: _lastRoutePosition?.latitude,
+        longitude: _lastRoutePosition?.longitude,
+      );
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -468,7 +499,11 @@ class _CourierDashboardPageState extends State<CourierDashboardPage> {
     if (_service == null || _saving) return;
     setState(() => _saving = true);
     try {
-      final plan = await _service.startPickup(stop.id);
+      final plan = await _service.startPickup(
+        stop.id,
+        latitude: _lastRoutePosition?.latitude,
+        longitude: _lastRoutePosition?.longitude,
+      );
       if (!mounted) return;
       setState(() {
         _plan = plan;

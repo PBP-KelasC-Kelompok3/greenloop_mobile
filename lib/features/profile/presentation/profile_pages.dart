@@ -458,6 +458,10 @@ class _MitraAddressCard extends StatelessWidget {
                           urlTemplate:
                               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.greenloop.mobile',
+                          // Tile yang batal dimuat saat peta bergeser bisa tersangkut kosong.
+                          tileProvider: NetworkTileProvider(
+                            abortObsoleteRequests: false,
+                          ),
                         ),
                         MarkerLayer(
                           markers: [
