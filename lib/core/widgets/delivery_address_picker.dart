@@ -414,6 +414,10 @@ class _DeliveryAddressPickerState extends State<DeliveryAddressPicker> {
                         urlTemplate:
                             'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
                         userAgentPackageName: 'com.example.greenloop_mobile',
+                        // Tile yang batal dimuat saat peta bergeser bisa tersangkut kosong.
+                        tileProvider: NetworkTileProvider(
+                          abortObsoleteRequests: false,
+                        ),
                       ),
                       RichAttributionWidget(
                         attributions: [
